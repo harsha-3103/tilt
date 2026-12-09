@@ -48,11 +48,13 @@ Instruction tags = first 8 bytes of sha256("global:<snake_name>"); the current I
 - Not yet seen live: partial reduce, take-profit, PreSwap, shorts. Tests cover them with modified real fixtures.
 
 ## Rules
-WHEN <action types> IF <fact> <op> <value> [AND ...] THEN info | warn | block, plus the trader's own words.
-v1 facts: action type, asset, side, leverage, risk % of account, has stop, stop moved away %, adding to loser,
-losses today, minutes since last loss, run-up 1h/4h, stop vs volatility, crowding (funding + OI), trending,
-US market open. Later: Heat score, market state.
-Safety: never block exits/reductions/tighter stops. Tightening is instant. Loosening/disabling is instant by default but needs a typed reason, shows the rule's receipts, and is logged (rule_changes) with time + recent context so the coach can spot loosening habits. Optional cool-down per trader (off / 15 min / 1 h / 24 h).
+WHEN <action types> IF <fact> <op> <value> [AND ...] THEN remind | pause | block, plus the trader's own words.
+v1 facts (17, catalog: packages/core/src/facts/catalog.ts): action type, asset, side, leverage (resulting position),
+size, risk % of account, has stop, stop moved away %, adding to loser, losses today, minutes since last loss,
+run-up 1h/4h, stop vs volatility, crowding (funding + OI), trending, US market open. Later: Heat score, market state.
+Missing input = fact undefined = rule "skipped: missing data", never fired. Unknown action = "unreadable".
+Safety: never block exits/reductions/tighter stops (close, reduce, set_stop, move_stop closer: enforced in
+check.ts before any rule runs). cancel_order is NOT exempt: cancelling the only stop leaves the position unprotected. Tightening is instant. Loosening/disabling is instant by default but needs a typed reason, shows the rule's receipts, and is logged (rule_changes) with time + recent context so the coach can spot loosening habits. Optional cool-down per trader (off / 15 min / 1 h / 24 h).
 
 ## CoinGecko (Analyst key, server only)
 OHLC/market chart ranges, derivatives underlyings + tickers, global fear & greed chart, wallet token balances,
