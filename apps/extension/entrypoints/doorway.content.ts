@@ -1,0 +1,125 @@
+// The doorway (MAIN world, jup.ag only, before the page's own scripts run).
+// Every wallet sign request passes through here:
+//   decide() in a few ms -> release (call the wallet) or reject at once with 4001 and show a card.
+// It NEVER holds a request waiting for the trader: Jupiter rejects requests held ~33 s as stale.
+import { defineContentScript } from "wxt/utils/define-content-script";
+import { APP_NAME, readback, type Action, type FactPosition, type Rule } from "@tilt/core";
+import { decide, releases, type ActionResult, type Decision } from "../lib/decide";
+import { FROM_BRIDGE, FROM_DOORWAY, JUP_MATCHES, type BridgeMessage, type DoorwayContext, type DoorwayMessage } from "../lib/messages";
+import { PassBook } from "../lib/pass";
+import { applySigned } from "../lib/positions";
+import { installWalletHooks, log } from "../lib/wallet-hooks";
+import type { FiredView } from "../ui/cards";
+import { hideCard, showCard } from "../ui/mount";
+
+export default defineContentScript({
+  matches: JUP_MATCHES,
+  runAt: "document_start",
+  world: "MAIN",
+  main() {
+    const w = window as unknown as { __tiltDoorway?: boolean };
+    if (w.__tiltDoorway) return;
+    w.__tiltDoorway = true;
+
+    let ctx: DoorwayContext | undefined; // cached; refreshed by the background every 60 s
+    const passes = new PassBook();
+    const post = (msg: DoorwayMessage) => window.postMessage(msg, location.origin);
+
+    // ---- context from the background, via the bridge ----
+    window.addEventListener("message", (ev) => {
+      if (ev.source !== window) return;
+      const msg = ev.data as BridgeMessage | undefined;
+      if (msg?.source !== FROM_BRIDGE || msg.type !== "context") return;
+      ctx = msg.context;
+    });
+    post({ source: FROM_DOORWAY, type: "hello" });
+
+    // ---- where the trader last clicked, so a reminder can appear next to it ----
+    let lastClick = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+    window.addEventListener("pointerdown", (e) => (lastClick = { x: e.clientX, y: e.clientY }), { capture: true, passive: true });
+
+    // ---- the decision, on every sign request ----
+    installWalletHooks(async (via, txs, run) => {
+      const t0 = performance.now();
+      const now = Date.now();
+      const d = decide(txs as Parameters<typeof decide>[0], ctx, passes, now);
+      const ms = performance.now() - t0;
+      log(`${via}: ${d.kind} in ${ms.toFixed(1)} ms`, summary(d), d.error ?? "");
+
+      if (!releases(d.kind)) {
+        showVerdictCard(d);
+        throw rejection();
+      }
+      if (d.kind === "remind") showCard({ kind: "remind", at: lastClick, items: fired(d.results, "remind") });
+      else if (d.kind === "unreadable") showCard({ kind: "toast", text: `${APP_NAME} couldn't read this trade.` });
+
+      const result = await run(); // throws if the trader rejects in the wallet: then nothing changed
+      trackPositions(d.results.map((r) => r.action));
+      return result;
+    });
+
+    function showVerdictCard(d: Decision) {
+      if (d.kind === "block") {
+        showCard({ kind: "block", items: fired(d.results, "block") });
+        return;
+      }
+      // Pause: Proceed grants one pass per paused action, then the trader clicks Jupiter again.
+      const paused = d.results.filter((r) => r.verdict.verdict === "pause" && !r.passed);
+      const items = fired(d.results, "pause");
+      showCard({
+        kind: "pause",
+        items,
+        onProceed: (reason) => {
+          passes.grant(paused.map((r) => r.action), Date.now());
+          post({ source: FROM_DOORWAY, type: "proceed", ruleIds: items.map((i) => i.ruleId), reason });
+          hideCard();
+          showCard({ kind: "toast", text: "One-time pass ready for 60 seconds. Click the button on Jupiter again." });
+        },
+      });
+    }
+
+    /** The rules behind this card, with their sentence and the trader's own words. */
+    function fired(results: ActionResult[], outcome: "remind" | "pause" | "block"): FiredView[] {
+      const rules = new Map<string, Rule>((ctx?.rules ?? []).map((r) => [r.id, r]));
+      return results
+        .flatMap((r) => r.verdict.fired)
+        .filter((f) => f.then === outcome)
+        .map((f) => {
+          const rule = rules.get(f.ruleId);
+          return { ruleId: f.ruleId, rule: rule ? readback(rule) : f.ruleId, traderWords: f.traderWords, reason: f.reason };
+        });
+    }
+
+    // TEMPORARY (the server replaces this): keep cached positions in step with signed trades,
+    // and send them to the background so a page reload doesn't forget them.
+    function trackPositions(actions: Action[]) {
+      if (!ctx || actions.length === 0) return;
+      const positions: FactPosition[] = applySigned(ctx.positions ?? [], actions, ctx.prices);
+      ctx = { ...ctx, positions };
+      post({ source: FROM_DOORWAY, type: "positions", positions });
+      log("positions now", positions);
+    }
+
+    log(`doorway loaded on ${location.hostname}`);
+  },
+});
+
+/** Same shape wallets use when the user clicks Reject, so jup.ag handles it as a normal cancel. */
+function rejection(): Error {
+  const e = new Error("User rejected the request.") as Error & { code: number };
+  e.code = 4001;
+  return e;
+}
+
+function summary(d: Decision) {
+  return d.results.map((r) => ({
+    type: r.action.type,
+    asset: r.action.asset,
+    side: r.action.side,
+    sizeUsd: r.action.sizeUsd,
+    leverage: r.action.leverage,
+    stop: r.action.stopPrice,
+    verdict: r.passed ? "pass (one-time pass)" : r.verdict.verdict,
+    skipped: r.verdict.skipped.map((s) => s.reason),
+  }));
+}

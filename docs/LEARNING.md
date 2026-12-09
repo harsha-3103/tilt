@@ -26,3 +26,15 @@ Three things to know:
 - The safety gate at the top of `check()` lets close, reduce, a first stop and a tighter stop through before any rule runs. Cancelling an order doesn't get that pass: cancelling your only stop can be blocked.
 Read first: `facts/catalog.ts` (the 17 facts in one list), then `test/rules.test.ts` (each real transaction and its verdict).
 Try it: change `FEE_RATE_ROUND_TRIP` in `compute.ts` to `0.002` and watch the risk test in `facts.test.ts` fail by the fee difference. Or change `LEAD.pause` in `readback.ts` to "Ask me twice" and see the readback tests change.
+
+## Module 3: the extension (doorway, bridge, background, cards)
+Sits on jup.ag and checks every trade before Phantom opens. Green trades go straight through. A pause or block is rejected right away (like clicking Reject in Phantom) and a card explains why. Nothing is ever held waiting for you.
+Flow: you click on jup.ag -> jup.ag asks the wallet to sign -> `lib/wallet-hooks.ts` catches the call -> `lib/decide.ts` (decode -> normalize -> facts -> check, about 0.1 ms) -> the doorway either calls the real wallet or throws error 4001 and shows a card from `ui/cards.tsx`. Context (rules, prices, losses today, positions) comes from `entrypoints/background.ts` through `entrypoints/bridge.content.ts`: on page load, and again every 60 s.
+Three parts, because Chrome splits them:
+- Doorway (`entrypoints/doorway.content.ts`, MAIN world): lives inside jup.ag's page, so it can wrap the wallet. It can't talk to the extension directly.
+- Bridge (ISOLATED world): same tab, but it can talk to the extension. It relays messages with `window.postMessage`.
+- Background: holds the context. For now that's DEMO data (`lib/demo.ts`); later it comes from the server.
+Proceed on the Slow down card gives a one-time pass (`lib/pass.ts`): same asset + side + action type, same size or smaller, 60 s, used up by the next matching request.
+TEMPORARY: `lib/positions.ts` updates positions from trades the wallet actually signed (open, stop, target, close), so "stop 58, then 55" gets blocked in a live test. The server replaces this.
+Read first: `entrypoints/doorway.content.ts` (about 100 lines, the whole story), then `lib/decide.ts`.
+Try it: in `lib/demo.ts`, change the leverage rule's `value: 5` to `2`, run `pnpm --filter @tilt/extension build`, reload the extension, and open a 3x trade: the Slow down card appears. Or change `MIN_REASON` in `ui/cards.tsx` to 20.

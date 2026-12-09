@@ -4,5 +4,6 @@ dist/
 .env.*
 !.env.example
 .wxt/
+.output/
 *.log
 .DS_Store
