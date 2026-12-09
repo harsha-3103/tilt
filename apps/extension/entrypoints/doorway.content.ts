@@ -45,6 +45,7 @@ export default defineContentScript({
       const d = decide(txs as Parameters<typeof decide>[0], ctx, passes, now);
       const ms = performance.now() - t0;
       log(`${via}: ${d.kind} in ${ms.toFixed(1)} ms`, summary(d), d.error ?? "");
+      for (const r of d.results) for (const why of r.passRefused ?? []) log(`pass refused: ${why}`);
 
       if (!releases(d.kind)) {
         showVerdictCard(d);

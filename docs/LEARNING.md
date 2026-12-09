@@ -38,3 +38,7 @@ Proceed on the Slow down card gives a one-time pass (`lib/pass.ts`): same asset 
 TEMPORARY: `lib/positions.ts` updates positions from trades the wallet actually signed (open, stop, target, close), so "stop 58, then 55" gets blocked in a live test. The server replaces this.
 Read first: `entrypoints/doorway.content.ts` (about 100 lines, the whole story), then `lib/decide.ts`.
 Try it: in `lib/demo.ts`, change the leverage rule's `value: 5` to `2`, run `pnpm --filter @tilt/extension build`, reload the extension, and open a 3x trade: the Slow down card appears. Or change `MIN_REASON` in `ui/cards.tsx` to 20.
+
+### Fix (9 Dec): the one-time pass now allows 2%
+Found live: after Proceed, the next click often got paused again. Jupiter rebuilds the trade at the fresh price on every click, so the retry came back a few cents bigger and failed "size <= original". Now size and collateral may be up to `PASS_TOLERANCE` (2%, in `lib/pass.ts`) above the paused trade. When a pass doesn't fit, the console says exactly why, e.g. `pass refused: size $60.62 > $59.20 + 2%`. The Slow down and Blocked cards also say that Jupiter's "User rejected the request" came from us, not from an error.
+Try it: set `PASS_TOLERANCE` to `0`, rebuild, and watch the console's "pass refused" lines when you retry a paused trade.

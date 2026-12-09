@@ -1,7 +1,7 @@
-// The one-time pass: same asset + side + action type, size <= the paused trade, 60 s, single use.
+// The one-time pass: same asset + side + action type, size and collateral at most 2% above the paused trade, 60 s, single use.
 import { describe, expect, it } from "vitest";
 import type { Action } from "@tilt/core";
-import { PASS_TTL_MS, PassBook, passFor, passMatches } from "../lib/pass";
+import { PASS_TOLERANCE, PASS_TTL_MS, PassBook, passFor, passMatches, passRefusal } from "../lib/pass";
 
 const NOW = Date.parse("2026-12-09T15:00:00Z");
 
@@ -24,8 +24,25 @@ describe("passMatches", () => {
     expect(passMatches(pass, action({ sizeUsd: 40 }), NOW + 1_000)).toBe(true);
   });
 
-  it("refuses a bigger trade", () => {
-    expect(passMatches(pass, action({ sizeUsd: 100.01 }), NOW)).toBe(false);
+  it("price moved up 0.5%: Jupiter's rebuilt trade still matches", () => {
+    const paused = action({ sizeUsd: 60.58, collateralUsd: 10 });
+    const retry = action({ sizeUsd: 60.58 * 1.005, collateralUsd: 10 * 1.005 });
+    expect(passMatches(passFor(paused, NOW), retry, NOW + 3_000)).toBe(true);
+  });
+
+  it("up to exactly 2% bigger matches; beyond that is refused", () => {
+    expect(passMatches(pass, action({ sizeUsd: 100 * (1 + PASS_TOLERANCE) }), NOW)).toBe(true);
+    expect(passMatches(pass, action({ sizeUsd: 102.01 }), NOW)).toBe(false);
+  });
+
+  it("size 5% larger is refused, with the reason in numbers", () => {
+    expect(passRefusal(pass, action({ sizeUsd: 105 }), NOW)).toBe("size $105.00 > $100.00 + 2%");
+  });
+
+  it("collateral more than 2% larger is refused too", () => {
+    const withCollateral = passFor(action({ collateralUsd: 20 }), NOW);
+    expect(passMatches(withCollateral, action({ collateralUsd: 20.3 }), NOW)).toBe(true);
+    expect(passRefusal(withCollateral, action({ collateralUsd: 21 }), NOW)).toBe("collateral $21.00 > $20.00 + 2%");
   });
 
   it("refuses a different asset, side or action type", () => {
@@ -65,6 +82,17 @@ describe("PassBook", () => {
     book.covers(action(), NOW);
     book.covers(action(), NOW);
     expect(book.size(NOW)).toBe(1);
+  });
+
+  it("check() explains each refusal", () => {
+    const book = new PassBook();
+    expect(book.check(action(), NOW)).toEqual({ ok: false, refused: [] }); // no passes at all
+    book.grant([action()], NOW);
+    expect(book.check(action({ sizeUsd: 105 }), NOW)).toEqual({ ok: false, refused: ["size $105.00 > $100.00 + 2%"] });
+    expect(book.check(action({ asset: "ETH" }), NOW)).toEqual({
+      ok: false,
+      refused: ["different trade: open long ETH, pass was for open long SOL"],
+    });
   });
 
   it("a non-matching request leaves the pass in place", () => {

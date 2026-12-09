@@ -56,6 +56,10 @@ function Modal({ title, tone, children }: { title: string; tone: "amber" | "red"
           {APP_NAME} · {title}
         </div>
         {children}
+        {/* We reject with the same error a wallet uses, so jup.ag shows its usual message. */}
+        <div className="mt-3 text-xs text-zinc-500">
+          Jupiter will show 'User rejected the request'. That was {APP_NAME}, not an error.
+        </div>
       </div>
     </div>
   );

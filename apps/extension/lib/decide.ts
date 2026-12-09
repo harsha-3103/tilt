@@ -22,6 +22,8 @@ export interface ActionResult {
   verdict: Verdict;
   /** A one-time pass covered this pause. */
   passed: boolean;
+  /** Paused, there were passes, and none fitted: why each one didn't (for the console). */
+  passRefused?: string[];
 }
 
 export interface Decision {
@@ -60,11 +62,13 @@ export function decide(txs: TxInput[], ctx: DoorwayContext | undefined, passes: 
   let kind: VerdictKind = "pass"; // a tx with no Perps instructions (e.g. a swap) just passes
   const results = actions.map((action): ActionResult => {
     const verdict = check(computeFacts(action, factCtx), rules);
-    const passed = verdict.verdict === "pause" && passes.covers(action, now);
+    const pass = verdict.verdict === "pause" ? passes.check(action, now) : undefined;
+    const passed = pass?.ok === true;
+    const passRefused = pass && !pass.ok && pass.refused.length ? pass.refused : undefined;
     // A pass lifts the pause only: a reminder that fired alongside it still shows.
     const effective = passed ? (verdict.fired.some((f) => f.then === "remind") ? "remind" : "pass") : verdict.verdict;
     kind = stricter(kind, effective);
-    return { action, verdict, passed };
+    return { action, verdict, passed, passRefused };
   });
 
   // Use passes up only when the request really goes through: if another action in the same
