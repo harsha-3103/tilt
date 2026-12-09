@@ -21,20 +21,31 @@ for trades made without the extension.
 | Web page | served by server | Phantom sign-in -> hands session to extension; install guide; judge mode |
 
 ## The standard Action (venue-neutral)
-{ venue, type: open|add|reduce|close|set_stop|move_stop|set_target|move_target, asset, side,
-  sizeUsd, collateralUsd, leverage, stopPrice?, prevStopPrice?, targetPrice?, txSignature?, raw }
+{ venue, type: open|add|reduce|close|set_stop|move_stop|set_target|move_target|cancel_order|unknown, asset, side,
+  sizeUsd, collateralUsd, collateralToken, collateralAmount, leverage, stopPrice?, prevStopPrice?, targetPrice?,
+  prevTargetPrice?, contextMissing, note?, txSignature?, raw }
 Rules and facts only ever see this, never Jupiter-specific fields. A new venue = a new adapter.
+asset "unknown" = market not in markets.ts (never guessed). contextMissing = label or prev price needed the
+trader's positions and we didn't have them. Code: packages/core/src/action.ts.
 
-## Jupiter Perps instructions seen live on jup.ag (8 Dec)
-- instantIncreasePosition (open/add; params: sizeUsdDelta, collateralTokenDelta|null, side, priceSlippage, requestTime)
-- instantCreateTpsl (set stop/target; triggerPrice, triggerAboveThreshold=false on a long = stop-loss)
-- closePositionRequest3 (disc 7a822112d32ca13a) + instantCreateTpsl = MOVE a stop (cancel old, create new)
-- instantDecreasePosition2 (disc a2bfc83e8b3eb011) = close/reduce
-- setTokenLedger; unknown 8b8deec529d3ac13 (with close); unknown c52656a5c71726ea (open with USDC collateral)
-- Each trade also has Ed25519SigVerify + program DoVEsk76QybCEHQGzkvYPWLQu9gzNoZZZt3TPiL597e (Jupiter server co-sign)
-- After signing, jup.ag POSTs the signed tx to perps-api.jup.ag/v1/transaction/execute
-- Values are 6-decimal USD. Program: PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu
-Get the CURRENT IDL first (anchor idl fetch, or Helius describeProgram); the community IDL in reference/ is older.
+## Jupiter Perps instructions (decoded from real mainnet txs, 9 Dec)
+Program PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu, one pool (JLP 5BUwFW4n...), custodies SOL/ETH/BTC +
+USDC/USDT/JUPUSD collateral (list: packages/core/src/adapters/jupiter/markets.ts). Values are 6-decimal USD.
+Instruction tags = first 8 bytes of sha256("global:<snake_name>"); the current IDL has no explicit discriminators.
+| Instruction | Tag | Action |
+|---|---|---|
+| instantIncreasePosition (sizeUsdDelta, collateralTokenDelta?, side, priceSlippage, requestTime) | a47e44b6dfa640b7 | open (no position) / add |
+| instantIncreasePositionPreSwap (amountIn, minAmountOut) | c52656a5c71726ea | pays collateral in USDC; pairs with the next increase |
+| instantDecreasePosition2 (collateralUsdDelta, sizeUsdDelta, priceSlippage, entirePosition?, ...) | a2bfc83e8b3eb011 | close if entirePosition, else reduce |
+| instantCreateTpsl (triggerPrice, triggerAboveThreshold, entirePosition, ...) | 7562427f1e3249b9 | long: below = stop, above = target (short: reversed) |
+| closePositionRequest3 (no args) | 7a822112d32ca13a | + instantCreateTpsl = move_stop / move_target; alone = cancel_order |
+| setTokenLedger, swapWithTokenLedger (minAmountOut) | e455b9704e4f4d02 / 8b8deec529d3ac13 | helpers, not actions |
+| anything else on the program | | unknown ("couldn't read this trade") |
+- Asset + side come from the position account address (a PDA of owner, pool, custody, collateral custody, side):
+  it is always in the message, while custody accounts usually sit in address lookup tables we can't read offline.
+- Each trade also has Ed25519SigVerify + program DoVEsk76QybCEHQGzkvYPWLQu9gzNoZZZt3TPiL597e (Jupiter server co-sign).
+- After signing, jup.ag POSTs the signed tx to perps-api.jup.ag/v1/transaction/execute.
+- Not yet seen live: partial reduce, take-profit, PreSwap, shorts. Tests cover them with modified real fixtures.
 
 ## Rules
 WHEN <action types> IF <fact> <op> <value> [AND ...] THEN info | warn | block, plus the trader's own words.

@@ -33,7 +33,14 @@ importers:
 
   apps/web: {}
 
-  packages/core: {}
+  packages/core:
+    dependencies:
+      '@noble/hashes':
+        specifier: ^1.8.2
+        version: 1.8.2
+      '@solana/web3.js':
+        specifier: ^1.99.0
+        version: 1.99.0(bufferutil@4.2.0)(typescript@5.9.3)
 
 packages:
 

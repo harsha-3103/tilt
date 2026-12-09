@@ -1,6 +1,6 @@
 // Save recent raw Jupiter Perps transactions for one wallet as test fixtures.
 // Files are named by main instruction. Prints only a count per kind (never the key).
-import { readFileSync, writeFileSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import bs58 from "bs58";
 
@@ -53,11 +53,14 @@ function kindOf(ixNames: string[]): string {
 
 const sigs: any[] = await rpc("getSignaturesForAddress", [WALLET, { limit: MAX_SIGS }]);
 mkdirSync(OUT, { recursive: true });
-for (const f of readdirSync(OUT)) if (f.endsWith(".json")) rmSync(`${OUT}/${f}`); // re-runs stay clean
+// Keep existing fixtures: tests depend on them, and they get renamed (open-, close-, ...) once decoded.
+// New ones arrive with rough names (increase-, decrease-, set-tpsl-) to rename after checking.
+const have = new Set(readdirSync(OUT).map((f) => f.replace(/\.json$/, "").split("-").pop()));
 
 const counts: Record<string, number> = {};
 for (const s of sigs) {
   if (s.err) continue; // failed transactions make misleading fixtures
+  if (have.has(s.signature.slice(0, 8))) continue;
   const tx = await rpc("getTransaction", [s.signature, { encoding: "json", maxSupportedTransactionVersion: 0 }]);
   if (!tx) continue;
   // Versioned txs keep some accounts in lookup tables; meta.loadedAddresses has them.
