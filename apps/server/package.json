@@ -9,7 +9,9 @@
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
-    "seed:dev": "tsx scripts/seed-dev.ts"
+    "seed:dev": "tsx scripts/seed-dev.ts",
+    "live:positions": "tsx scripts/live-positions.ts",
+    "snapshot:once": "tsx scripts/snapshot-once.ts"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",

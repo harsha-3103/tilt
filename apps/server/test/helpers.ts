@@ -7,17 +7,22 @@ import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createApp } from "../src/app";
+import type { LiveServices } from "../src/routes/context";
 import type { Db } from "../src/db/client";
 import * as schema from "../src/db/schema";
 
 const MIGRATIONS = fileURLToPath(new URL("../drizzle", import.meta.url));
 
-export async function testApp() {
-  const db = drizzle(new PGlite(), { schema });
-  await migrate(db, { migrationsFolder: MIGRATIONS });
-  const clock = { t: Date.parse("2026-12-09T15:00:00Z") };
-  const app = createApp(db as unknown as Db, { domain: "localhost:8787", uri: "http://localhost:8787", now: () => clock.t });
-  return { app, db, clock };
+export type Clock = { t: number };
+
+/** `live` builds the chain + CoinGecko services from the test db and clock (see live.test.ts). */
+export async function testApp(live?: (db: Db, clock: Clock) => LiveServices) {
+  const db = drizzle(new PGlite(), { schema }) as unknown as Db;
+  await migrate(db as never, { migrationsFolder: MIGRATIONS });
+  const clock: Clock = { t: Date.parse("2026-12-09T15:00:00Z") };
+  const services = live?.(db, clock);
+  const app = createApp(db, { domain: "localhost:8787", uri: "http://localhost:8787", now: () => clock.t }, services);
+  return { app, db, clock, live: services };
 }
 
 /** A throwaway Solana keypair: base58 address + a way to sign a message like a wallet would. */

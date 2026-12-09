@@ -3,10 +3,12 @@ import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { authRoutes, requireSession, type AuthConfig, type AuthVars } from "./auth";
 import type { Db } from "./db/client";
+import { accountRoutes, contextRoutes, type LiveServices } from "./routes/context";
 import { ruleRoutes } from "./routes/rules";
 import { verdictRoutes } from "./routes/verdicts";
 
-export function createApp(db: Db, cfg: AuthConfig) {
+/** `live` = the chain + CoinGecko services. Left out (as in the auth/rules tests), /v1/context answers 503. */
+export function createApp(db: Db, cfg: AuthConfig, live?: LiveServices) {
   const app = new Hono();
 
   app.get("/health", async (c) => {
@@ -24,6 +26,12 @@ export function createApp(db: Db, cfg: AuthConfig) {
   v1.use("*", requireSession(db, cfg));
   v1.route("/rules", ruleRoutes(db, cfg.now));
   v1.route("/verdicts", verdictRoutes(db));
+  if (live) {
+    v1.route("/context", contextRoutes(db, live, cfg.now));
+    v1.route("/account", accountRoutes(live));
+  } else {
+    v1.all("/context", (c) => c.json({ error: "live data not configured" }, 503));
+  }
   app.route("/v1", v1);
 
   // Never leak a stack trace (or anything in it) to the client.

@@ -1,7 +1,7 @@
 // The database tables. Drizzle turns this file into SQL migrations (pnpm db:generate).
 // Rules are stored as validated JSON (the same Rule type the checker reads), never as code.
-import { index, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import type { Action, FiredRule, Rule, VerdictKind } from "@tilt/core";
+import { doublePrecision, index, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import type { Action, FiredRule, MarketSnapshot, Rule, VerdictKind } from "@tilt/core";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
@@ -9,6 +9,8 @@ export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
   /** Solana wallet address (base58). The wallet IS the account: no email, no password. */
   wallet: text("wallet").notNull().unique(),
+  /** Set by the trader: replaces the computed account value. Null = use the computed one. */
+  manualAccountValueUsd: doublePrecision("manual_account_value_usd"),
   createdAt: createdAt(),
 });
 
@@ -96,3 +98,25 @@ export const missingFactRequests = pgTable("missing_fact_requests", {
   closestFact: text("closest_fact"),
   createdAt: createdAt(),
 });
+
+/**
+ * The CoinGecko market picture, one row per job tick while someone is using the app.
+ * Each part keeps its own fetch time (`fetchedAt`), because parts refresh on different schedules
+ * and a part that failed keeps its last good value: /v1/context drops parts that are too old.
+ */
+export const marketSnapshots = pgTable(
+  "market_snapshots",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    takenAt: timestamp("taken_at", { withTimezone: true }).notNull(),
+    /** USD price per symbol (SOL, ETH, BTC). */
+    prices: jsonb("prices").$type<Record<string, number>>().notNull(),
+    market: jsonb("market").$type<MarketSnapshot>().notNull(),
+    /** ms per part: prices, charts, derivatives, trending, fearGreed. */
+    fetchedAt: jsonb("fetched_at").$type<Partial<Record<SnapshotPart, number>>>().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("market_snapshots_taken_idx").on(t.takenAt)],
+);
+
+export type SnapshotPart = "prices" | "charts" | "derivatives" | "trending" | "fearGreed";
