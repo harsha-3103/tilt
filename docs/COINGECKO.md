@@ -2,7 +2,7 @@
 
 Checked 2026-12-09 06:49 UTC with `pnpm check:coingecko` (scripts/check-coingecko.ts),
 Pro API `https://pro-api.coingecko.com/api/v3`, header `x-cg-pro-api-key`. 10 calls in this run. Re-run to refresh; values are a snapshot.
-Data shown in the product must say "Data from CoinGecko". Never used to train models.
+Data shown in the product must say "Data by CoinGecko" (ATTRIBUTION in apps/server/src/services/coingecko.ts). Never used to train models.
 
 | Endpoint | Works? | Useful fields | Notes | Feeds |
 |---|---|---|---|---|
@@ -26,3 +26,13 @@ Data shown in the product must say "Data from CoinGecko". Never used to train mo
   not a wallet token, so account value = wallet balances + open positions' value.
 - **Fear & greed:** daily, history from 14 Aug 2024; the latest point is the previous day.
 - **Budget:** a 60 s snapshot of ~4 calls is ~173k calls/month, within the 500k credit.
+
+## Measured for the snapshot job (9 Dec, module 5)
+- `market_chart?days=1` returns 5-minute points (289) with the newest about 2 min old. `/market_chart/range` over
+  24 h came back HOURLY with the newest point 82 min old, so the job uses `days=1`. `interval=5m` is Enterprise-only (401).
+- `derivatives/underlyings` without `coin_ids`: 100 per page by default; with `per_page=250` there are 7 pages
+  (1,702 coins, 1,596 with a funding rate). Crowding = this coin's funding rank among all of them (unit-free).
+- How often underlyings change: polled once a minute for 9 minutes; values changed at 07:27, 07:29 and 07:34 UTC
+  (every 2-5 min, irregular). HTTP `cache-control: max-age=30`. The job refreshes it every 5 min.
+- `fear_and_greed_chart?days=1` returns one daily point (the previous day).
+- Tiered job (1 / 5 / 5 / 15 / 60 min, asleep when nobody uses the app): ~133k calls/month at most.
