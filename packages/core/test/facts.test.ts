@@ -43,6 +43,19 @@ describe("risk_pct_of_account", () => {
     const f = computeFacts(action("open-2D41JoPR.json", []), ctx([], { accountValueUsd: undefined }));
     expect(f.values.risk_pct_of_account).toBeUndefined();
   });
+
+  // A $0 account (empty wallet, or the server couldn't value it) must not make risk Infinity,
+  // which would fire every "risk > x" rule. Same for a negative or broken value.
+  for (const bad of [0, -50, Number.NaN, Number.POSITIVE_INFINITY]) {
+    it(`account value ${bad}: undefined, rule skipped, never infinite`, () => {
+      for (const fixture of ["open-2D41JoPR.json", "move-stop-2H2N4sZy.json"]) {
+        const pos = fixture.startsWith("open") ? [] : [solLong({ stopPrice: 58 })];
+        const f = computeFacts(action(fixture, pos), ctx(pos, { accountValueUsd: bad }));
+        expect(f.values.risk_pct_of_account).toBeUndefined();
+        expect(f.notes.risk_pct_of_account).toBeUndefined();
+      }
+    });
+  }
 });
 
 describe("stop facts", () => {

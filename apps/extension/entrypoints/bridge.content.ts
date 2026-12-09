@@ -41,13 +41,9 @@ export default defineContentScript({
         case "positions":
           void browser.runtime.sendMessage({ type: "positions", positions: msg.positions } satisfies RuntimeMessage);
           break;
-        case "proceed":
-          void browser.runtime.sendMessage({
-            type: "proceed",
-            ruleIds: msg.ruleIds,
-            reason: msg.reason,
-            url: location.href,
-          } satisfies RuntimeMessage);
+        case "verdict":
+          // The background adds the session token and POSTs it; the page never sees the token.
+          void browser.runtime.sendMessage({ type: "verdict", report: msg.report } satisfies RuntimeMessage);
           break;
       }
     });

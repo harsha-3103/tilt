@@ -6,7 +6,7 @@ import bs58 from "bs58";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
-import { createApp } from "../src/app";
+import { createApp, type AppOptions } from "../src/app";
 import type { LiveServices } from "../src/routes/context";
 import type { Db } from "../src/db/client";
 import * as schema from "../src/db/schema";
@@ -16,12 +16,12 @@ const MIGRATIONS = fileURLToPath(new URL("../drizzle", import.meta.url));
 export type Clock = { t: number };
 
 /** `live` builds the chain + CoinGecko services from the test db and clock (see live.test.ts). */
-export async function testApp(live?: (db: Db, clock: Clock) => LiveServices) {
+export async function testApp(live?: (db: Db, clock: Clock) => LiveServices, opts: AppOptions = {}) {
   const db = drizzle(new PGlite(), { schema }) as unknown as Db;
   await migrate(db as never, { migrationsFolder: MIGRATIONS });
   const clock: Clock = { t: Date.parse("2026-12-09T15:00:00Z") };
   const services = live?.(db, clock);
-  const app = createApp(db, { domain: "localhost:8787", uri: "http://localhost:8787", now: () => clock.t }, services);
+  const app = createApp(db, { domain: "localhost:8787", uri: "http://localhost:8787", now: () => clock.t }, services, opts);
   return { app, db, clock, live: services };
 }
 

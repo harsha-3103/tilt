@@ -14,7 +14,7 @@ export interface FiredView {
 
 export type CardSpec =
   | { kind: "remind"; at: { x: number; y: number }; items: FiredView[] }
-  | { kind: "pause"; items: FiredView[]; onProceed: (reason: string) => void }
+  | { kind: "pause"; items: FiredView[]; onProceed: (reason: string) => void; onCancel: () => void }
   | { kind: "block"; items: FiredView[] }
   | { kind: "toast"; text: string };
 
@@ -84,7 +84,13 @@ function SlowDown({ spec, onClose }: { spec: Extract<CardSpec, { kind: "pause" }
         {length} / {MIN_REASON} characters
       </div>
       <div className="mt-4 flex gap-2">
-        <button onClick={onClose} className="flex-1 rounded-lg bg-zinc-700 px-3 py-2 font-medium text-zinc-100 hover:bg-zinc-600">
+        <button
+          onClick={() => {
+            spec.onCancel();
+            onClose();
+          }}
+          className="flex-1 rounded-lg bg-zinc-700 px-3 py-2 font-medium text-zinc-100 hover:bg-zinc-600"
+        >
           Don't trade
         </button>
         <button

@@ -1,11 +1,12 @@
-// TEMPORARY: the server will replace this.
+// The bridge between a signed trade and the server's next refresh (about a minute).
 //
-// Until the server watches the chain, the doorway keeps the trader's positions up to date
-// itself, from the trades the wallet actually SIGNED (a request the trader rejects in Phantom
-// changes nothing). That's what lets "stop at 58, then try 55" be caught as a looser stop.
+// The doorway updates the trader's positions itself from the trades the wallet actually SIGNED
+// (a request the trader rejects in Phantom changes nothing). That's what lets "stop at 58, then
+// try 55 ten seconds later" be caught as a looser stop. Once the server has read the chain again,
+// its positions replace these (lib/sync.ts, withLocalPositions).
 //
 // Rough on purpose: entry = the price in the context at signing time, and a reduce shrinks
-// collateral in proportion. Good enough for live testing, not for real accounting.
+// collateral in proportion. Fine for a minute, not for accounting.
 import type { Action, FactPosition } from "@tilt/core";
 
 export function applySigned(

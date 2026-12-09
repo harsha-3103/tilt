@@ -1,0 +1,2 @@
+@import "tailwindcss";
+/* Light/dark follows the system setting (Tailwind's default `dark:` uses prefers-color-scheme). */

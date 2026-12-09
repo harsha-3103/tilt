@@ -3,10 +3,15 @@
 //   doorway (page, MAIN world)  <-- window.postMessage -->  bridge (ISOLATED world)
 //   bridge                      <-- chrome.runtime     -->  background
 //
-// window.postMessage is visible to jup.ag's own scripts too, so nothing sent this way is secret,
-// and anything the page could fake (positions, proceed reasons) is only demo data for now.
+//   popup                       <-- chrome.runtime     -->  background
+//   Connect page (server)       -- runtime.sendMessage(EXTENSION_ID) -->  background (external)
+//
+// window.postMessage is visible to jup.ag's own scripts too, so nothing secret ever goes this way:
+// the session token stays in the background. The page could fake positions or a verdict report,
+// but that only fools its own checks / adds a row to its own trader's log.
 import { APP_NAME } from "@tilt/core/name";
 import type { FactPosition, MarketSnapshot, Rule, TodaySummary } from "@tilt/core";
+import type { VerdictReport } from "./verdict-report";
 
 /** Where the extension runs. Kept narrow on purpose. */
 export const JUP_MATCHES = ["*://jup.ag/*", "*://*.jup.ag/*"];
@@ -34,9 +39,10 @@ export interface DoorwayContext {
 /** Page -> bridge. */
 export type DoorwayMessage =
   | { source: typeof FROM_DOORWAY; type: "hello" }
-  // TEMPORARY (until the server watches the chain): positions the doorway updated after a signed trade.
+  // Positions the doorway updated after a signed trade: used until the server catches up (lib/sync.ts).
   | { source: typeof FROM_DOORWAY; type: "positions"; positions: FactPosition[] }
-  | { source: typeof FROM_DOORWAY; type: "proceed"; ruleIds: string[]; reason: string };
+  // A decision and what the trader did (released / cancelled / proceeded + reason).
+  | { source: typeof FROM_DOORWAY; type: "verdict"; report: VerdictReport };
 
 /** Bridge -> page. */
 export interface BridgeMessage {
@@ -45,9 +51,31 @@ export interface BridgeMessage {
   context: DoorwayContext;
 }
 
-/** Bridge <-> background (chrome.runtime messages). */
+/** Bridge <-> background, and popup -> background (chrome.runtime messages). */
 export type RuntimeMessage =
   | { type: "get-context" }
   | { type: "context"; context: DoorwayContext }
   | { type: "positions"; positions: FactPosition[] }
-  | { type: "proceed"; ruleIds: string[]; reason: string; url: string };
+  | { type: "verdict"; report: VerdictReport }
+  // popup
+  | { type: "status" }
+  | { type: "set-demo"; demo: boolean }
+  | { type: "sign-out" };
+
+/** What the popup shows. */
+export interface Status {
+  /** Signed-in wallet; absent = not signed in. */
+  wallet?: string;
+  demo: boolean;
+  /** Active rules in the last server answer. */
+  activeRules?: number;
+  lastSyncAt?: number;
+  /** The last sync failed: why (server down, ...). */
+  error?: string;
+}
+
+/** Connect page -> background (chrome.runtime.onMessageExternal). */
+export interface ExternalMessage {
+  type: "session";
+  token: string;
+}

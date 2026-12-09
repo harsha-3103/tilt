@@ -1,15 +1,41 @@
 // The whole HTTP API in one place. Built from a database + config so tests can run it in memory.
+import { serveStatic } from "@hono/node-server/serve-static";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
-import { authRoutes, requireSession, type AuthConfig, type AuthVars } from "./auth";
+import { cors } from "hono/cors";
+import { CONNECT_PATH, EXTENSION_ORIGIN } from "@tilt/core/config";
+import { authRoutes, requireSession, signOut, type AuthConfig, type AuthVars } from "./auth";
 import type { Db } from "./db/client";
 import { accountRoutes, contextRoutes, type LiveServices } from "./routes/context";
 import { ruleRoutes } from "./routes/rules";
 import { verdictRoutes } from "./routes/verdicts";
 
+export interface AppOptions {
+  /** Built Connect page (apps/web/dist). Left out in tests: /connect then answers 404. */
+  webDir?: string;
+}
+
+/**
+ * The only origins a browser may call us from: our extension (pinned ID) and our own
+ * Connect page (cfg.uri). jup.ag and every other site get no CORS headers, so the browser blocks them.
+ */
+export const allowedOrigins = (cfg: AuthConfig) => [EXTENSION_ORIGIN, new URL(cfg.uri).origin];
+
 /** `live` = the chain + CoinGecko services. Left out (as in the auth/rules tests), /v1/context answers 503. */
-export function createApp(db: Db, cfg: AuthConfig, live?: LiveServices) {
+export function createApp(db: Db, cfg: AuthConfig, live?: LiveServices, opts: AppOptions = {}) {
   const app = new Hono();
+  const origins = allowedOrigins(cfg);
+
+  // Tokens travel in the Authorization header, not cookies, so no credentials mode is needed.
+  app.use(
+    "*",
+    cors({
+      origin: (origin) => (origins.includes(origin) ? origin : null),
+      allowMethods: ["GET", "POST", "PUT", "DELETE"],
+      allowHeaders: ["content-type", "authorization"],
+      maxAge: 600,
+    }),
+  );
 
   app.get("/health", async (c) => {
     try {
@@ -24,6 +50,9 @@ export function createApp(db: Db, cfg: AuthConfig, live?: LiveServices) {
 
   const v1 = new Hono<AuthVars>();
   v1.use("*", requireSession(db, cfg));
+  // Who this token belongs to: the extension checks a token from the Connect page with it.
+  v1.get("/me", (c) => c.json({ wallet: c.get("wallet") }));
+  v1.post("/sign-out", signOut(db));
   v1.route("/rules", ruleRoutes(db, cfg.now));
   v1.route("/verdicts", verdictRoutes(db));
   if (live) {
@@ -33,6 +62,14 @@ export function createApp(db: Db, cfg: AuthConfig, live?: LiveServices) {
     v1.all("/context", (c) => c.json({ error: "live data not configured" }, 503));
   }
   app.route("/v1", v1);
+
+  // The Connect page: a static Vite build. Every path under /connect without a file gets index.html.
+  if (opts.webDir) {
+    const root = opts.webDir;
+    app.get(CONNECT_PATH, (c) => c.redirect(`${CONNECT_PATH}/`));
+    app.use(`${CONNECT_PATH}/*`, serveStatic({ root, rewriteRequestPath: (p) => p.slice(CONNECT_PATH.length) }));
+    app.get(`${CONNECT_PATH}/*`, serveStatic({ root, path: "index.html" }));
+  }
 
   // Never leak a stack trace (or anything in it) to the client.
   app.onError((err, c) => {

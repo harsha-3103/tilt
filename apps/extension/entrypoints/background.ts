@@ -1,63 +1,267 @@
-// Background service worker. For now it serves DEMO context (lib/demo.ts); later it will
-// sync from the server every 60 s. It hands context to each jup.ag tab when the tab asks,
-// and pushes a fresh copy to all jup.ag tabs every minute.
+// Background service worker. It holds the session token (the page never sees it) and:
+//   - takes the session from the Connect page (onMessageExternal, our server's origin only)
+//   - syncs GET /v1/context every 60 s, and right away when a jup.ag tab loads
+//   - hands the context to every jup.ag tab (through the bridge)
+//   - POSTs every verdict the doorway reports to /v1/verdicts
+//   - in Demo mode, serves the made-up demo context instead (lib/demo.ts) and sends nothing
 import { defineBackground } from "wxt/utils/define-background";
 import { browser } from "wxt/browser";
 import { APP_NAME, type FactPosition } from "@tilt/core";
+import { CONNECT_PATH, SERVER_URL } from "@tilt/core/config";
 import { demoContext } from "../lib/demo";
-import { JUP_MATCHES, type RuntimeMessage } from "../lib/messages";
+import { JUP_MATCHES, type DoorwayContext, type ExternalMessage, type RuntimeMessage, type Status } from "../lib/messages";
+import { fetchContext, fetchMe, postVerdict, ServerError, SignedOutError, signOutOnServer } from "../lib/server";
+import { timeZone, toDoorwayContext, withLocalPositions, type LocalPositions } from "../lib/sync";
+import type { VerdictReport } from "../lib/verdict-report";
 
-const ALARM = "push-context";
+const ALARM = "sync-context";
+/** A jup.ag tab loading triggers a refresh, but not more often than this (several tabs, reloads). */
+const MIN_REFRESH_GAP_MS = 5_000;
+/** A cached context older than this has its prices and market dropped: better "missing" than stale. */
+const MAX_CONTEXT_AGE_MS = 5 * 60_000;
+const MAX_QUEUED_VERDICTS = 200;
 
-// storage.session survives the worker going to sleep, and clears when the browser restarts
-// or the extension is reloaded: exactly the life we want for demo data.
+// ---- storage ----
+// local   = survives browser restarts: the session, the Demo switch, verdicts not sent yet.
+// session = cleared on browser restart / extension reload: caches.
+interface Session {
+  token: string;
+  wallet: string;
+}
+interface ServerCache {
+  context: DoorwayContext;
+  /** When the fetch started: decides whether a local position update is newer (lib/sync.ts). */
+  fetchStartedAt: number;
+  lastSyncAt: number;
+  activeRules: number;
+  error?: string;
+}
 interface DemoState {
   startedAt: number;
   positions: FactPosition[];
 }
-async function loadState(): Promise<DemoState> {
-  const { demo } = (await browser.storage.session.get("demo")) as { demo?: DemoState };
+interface Stored {
+  session?: Session;
+  demoMode?: boolean;
+  verdictQueue?: VerdictReport[];
+}
+interface Cached {
+  server?: ServerCache;
+  local?: LocalPositions;
+  demo?: DemoState;
+}
+
+const getLocal = () => browser.storage.local.get(null) as Promise<Stored>;
+const getCached = () => browser.storage.session.get(null) as Promise<Cached>;
+
+async function demoState(): Promise<DemoState> {
+  const { demo } = await getCached();
   if (demo) return demo;
   const fresh: DemoState = { startedAt: Date.now(), positions: [] }; // demo: no open positions at start
   await browser.storage.session.set({ demo: fresh });
   return fresh;
 }
 
-async function currentContext() {
-  const s = await loadState();
-  return demoContext(s.positions, s.startedAt, Date.now());
+// ---- the context every jup.ag tab gets ----
+async function currentContext(): Promise<DoorwayContext> {
+  const now = Date.now();
+  const { session, demoMode } = await getLocal();
+  if (demoMode) {
+    const s = await demoState();
+    return demoContext(s.positions, s.startedAt, now);
+  }
+  const { server, local } = await getCached();
+  // Signed out, or the first sync hasn't answered yet: no rules, so nothing is held up.
+  if (!session || !server) return { demo: false, rules: [], sentAt: now };
+
+  let ctx = withLocalPositions(server.context, server.fetchStartedAt, local).context;
+  if (now - server.lastSyncAt > MAX_CONTEXT_AGE_MS) {
+    // Server unreachable for a while: keep rules and positions, drop the fast-moving numbers,
+    // so rules needing them are skipped instead of judged on old prices.
+    ctx = { ...ctx, prices: undefined, market: undefined, accountValueUsd: undefined };
+  }
+  return ctx;
 }
 
 async function pushToAllTabs() {
-  const context = await currentContext();
-  const msg: RuntimeMessage = { type: "context", context };
+  const msg: RuntimeMessage = { type: "context", context: await currentContext() };
   for (const tab of await browser.tabs.query({ url: JUP_MATCHES })) {
     if (tab.id !== undefined) browser.tabs.sendMessage(tab.id, msg).catch(() => {}); // tab without our bridge yet
+  }
+}
+
+// ---- sync with the server ----
+let inFlight: Promise<void> | undefined;
+let lastStart = 0;
+
+/** Fetch /v1/context (at most one at a time), store it, push it to the tabs. */
+function refresh(force = true): Promise<void> {
+  if (inFlight) return inFlight;
+  if (!force && Date.now() - lastStart < MIN_REFRESH_GAP_MS) return Promise.resolve();
+  lastStart = Date.now();
+  inFlight = doRefresh().finally(() => (inFlight = undefined));
+  return inFlight;
+}
+
+async function doRefresh() {
+  const { session, demoMode } = await getLocal();
+  if (demoMode || !session) return pushToAllTabs();
+  const started = Date.now();
+  try {
+    const body = await fetchContext(session.token, timeZone());
+    const fetched = Date.now();
+    const context = toDoorwayContext(body, fetched);
+    const { local } = await getCached();
+    const server: ServerCache = { context, fetchStartedAt: started, lastSyncAt: fetched, activeRules: body.rules.length };
+    await browser.storage.session.set({ server });
+    // The server has caught up with the last signed trade: its positions are the truth now.
+    if (local && !withLocalPositions(context, started, local).keepLocal) await browser.storage.session.remove("local");
+  } catch (e) {
+    if (e instanceof SignedOutError) {
+      await forgetSession();
+    } else {
+      const { server } = await getCached();
+      const error = e instanceof ServerError ? e.message : "server unreachable";
+      console.warn(`[${APP_NAME}] sync failed: ${error}`);
+      if (server) await browser.storage.session.set({ server: { ...server, error } });
+    }
+  }
+  await pushToAllTabs();
+  void flushVerdicts();
+}
+
+async function forgetSession() {
+  await browser.storage.local.remove(["session", "verdictQueue"]);
+  await browser.storage.session.remove(["server", "local"]);
+}
+
+// ---- verdicts ----
+// Queued in storage first, so a verdict made while the server is down (or the worker goes to
+// sleep mid-request) is sent on the next sync instead of lost. One flush at a time.
+let queueLock: Promise<unknown> = Promise.resolve();
+const withQueue = <T>(fn: () => Promise<T>) => (queueLock = queueLock.then(fn, fn)) as Promise<T>;
+
+async function reportVerdict(report: VerdictReport) {
+  const { session, demoMode } = await getLocal();
+  if (demoMode || !session) {
+    // Demo verdicts are judged on made-up numbers: they'd only mislead the coach.
+    console.log(`[${APP_NAME}] verdict not sent (${demoMode ? "demo mode" : "signed out"}):`, report.verdict, report.choice);
+    return;
+  }
+  await withQueue(async () => {
+    const { verdictQueue = [] } = await getLocal();
+    await browser.storage.local.set({ verdictQueue: [...verdictQueue, report].slice(-MAX_QUEUED_VERDICTS) });
+  });
+  await flushVerdicts();
+}
+
+function flushVerdicts() {
+  return withQueue(async () => {
+    const { session, verdictQueue = [] } = await getLocal();
+    if (!session) return;
+    let sent = 0;
+    for (const report of verdictQueue) {
+      try {
+        await postVerdict(session.token, report);
+      } catch (e) {
+        if (e instanceof SignedOutError) return forgetSession();
+        // The server refused this one as invalid: retrying won't help, so drop it and say why.
+        if (e instanceof ServerError && e.status >= 400 && e.status < 500) console.warn(`[${APP_NAME}] verdict refused: ${e.message}`);
+        else break; // network or server error: keep it and the rest for the next sync
+      }
+      sent++;
+    }
+    if (sent) await browser.storage.local.set({ verdictQueue: verdictQueue.slice(sent) });
+  });
+}
+
+// ---- popup ----
+async function status(): Promise<Status> {
+  const { session, demoMode } = await getLocal();
+  const { server } = await getCached();
+  return {
+    wallet: session?.wallet,
+    demo: demoMode === true,
+    activeRules: session ? server?.activeRules : undefined,
+    lastSyncAt: session ? server?.lastSyncAt : undefined,
+    error: session ? server?.error : undefined,
+  };
+}
+
+async function signOut() {
+  const { session } = await getLocal();
+  if (session) await signOutOnServer(session.token).catch(() => {}); // offline: the token still expires in 7 days
+  await forgetSession();
+  await pushToAllTabs();
+}
+
+// ---- the Connect page hands over a session ----
+const SERVER_ORIGIN = new URL(SERVER_URL).origin;
+
+async function acceptSession(token: string): Promise<{ ok: true; wallet: string } | { ok: false; error: string }> {
+  try {
+    // Ask the server whose token this is, rather than trusting what the page says.
+    const { wallet } = await fetchMe(token);
+    await browser.storage.local.set({ session: { token, wallet } satisfies Session, verdictQueue: [] });
+    await browser.storage.session.remove(["server", "local"]); // the previous wallet's data
+    void refresh();
+    return { ok: true, wallet };
+  } catch (e) {
+    return { ok: false, error: e instanceof SignedOutError ? "The server didn't accept this session." : "Couldn't reach the server." };
   }
 }
 
 export default defineBackground(() => {
   browser.alarms.create(ALARM, { periodInMinutes: 1 });
   browser.alarms.onAlarm.addListener((a) => {
-    if (a.name === ALARM) void pushToAllTabs();
+    if (a.name === ALARM) void refresh();
   });
 
-  browser.runtime.onMessage.addListener((raw, sender, sendResponse) => {
+  browser.runtime.onMessageExternal.addListener((raw, sender, sendResponse) => {
+    // The manifest lets only our server's pages reach us; check the exact origin and page anyway.
+    const fromConnect = sender.origin === SERVER_ORIGIN && sender.url?.startsWith(`${SERVER_ORIGIN}${CONNECT_PATH}`);
+    const msg = raw as ExternalMessage;
+    if (!fromConnect || msg?.type !== "session" || typeof msg.token !== "string") return false;
+    acceptSession(msg.token).then(sendResponse);
+    return true; // keeps the channel open for the async answer
+  });
+
+  browser.runtime.onMessage.addListener((raw, _sender, sendResponse) => {
     const msg = raw as RuntimeMessage;
     switch (msg.type) {
       case "get-context":
+        // A jup.ag tab just loaded: answer with what we have now, and fetch fresh data for it.
         currentContext().then(sendResponse);
-        return true; // keeps the channel open for the async answer
+        void refresh(false);
+        return true;
       case "positions":
-        // TEMPORARY: the doorway tells us what changed after a signed trade. The server replaces this.
-        loadState()
-          .then((s) => browser.storage.session.set({ demo: { ...s, positions: msg.positions } }))
-          .then(pushToAllTabs);
+        // After a signed trade: use the doorway's positions until the server has caught up.
+        (async () => {
+          if ((await getLocal()).demoMode) {
+            const s = await demoState();
+            await browser.storage.session.set({ demo: { ...s, positions: msg.positions } });
+          } else {
+            await browser.storage.session.set({ local: { positions: msg.positions, at: Date.now() } satisfies LocalPositions });
+          }
+          await pushToAllTabs();
+        })();
         return false;
-      case "proceed":
-        // Later: sent to the server so the coach can see the reasons. For now, the worker console.
-        console.log(`[${APP_NAME}] proceed on ${msg.url}`, msg.ruleIds, JSON.stringify(msg.reason));
+      case "verdict":
+        void reportVerdict(msg.report);
         return false;
+      case "status":
+        status().then(sendResponse);
+        return true;
+      case "set-demo":
+        browser.storage.local
+          .set({ demoMode: msg.demo })
+          .then(() => refresh())
+          .then(status)
+          .then(sendResponse);
+        return true;
+      case "sign-out":
+        signOut().then(status).then(sendResponse);
+        return true;
       default:
         return false;
     }

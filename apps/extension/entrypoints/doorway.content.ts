@@ -9,6 +9,7 @@ import { FROM_BRIDGE, FROM_DOORWAY, JUP_MATCHES, type BridgeMessage, type Doorwa
 import { passReadyText } from "../lib/labels";
 import { PassBook } from "../lib/pass";
 import { applySigned } from "../lib/positions";
+import { verdictReport, worthReporting, type Choice } from "../lib/verdict-report";
 import { installWalletHooks, log } from "../lib/wallet-hooks";
 import type { FiredView } from "../ui/cards";
 import { hideCard, showCard } from "../ui/mount";
@@ -35,6 +36,19 @@ export default defineContentScript({
     });
     post({ source: FROM_DOORWAY, type: "hello" });
 
+    // ---- verdict reports (the background POSTs them to /v1/verdicts) ----
+    const report = (d: Decision, decidedAt: number, choice: Choice, reason?: string) => {
+      if (worthReporting(d)) post({ source: FROM_DOORWAY, type: "verdict", report: verdictReport(d, choice, decidedAt, reason) });
+    };
+    // A Slow down card waiting for the trader. If they never answer it (a new request replaces
+    // the card, or they leave the page), it's recorded as cancelled: the trade didn't happen.
+    let pendingPause: { d: Decision; at: number } | undefined;
+    const settlePause = (choice: Choice, reason?: string) => {
+      if (pendingPause) report(pendingPause.d, pendingPause.at, choice, reason);
+      pendingPause = undefined;
+    };
+    window.addEventListener("pagehide", () => settlePause("cancelled"));
+
     // ---- where the trader last clicked, so a reminder can appear next to it ----
     let lastClick = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
     window.addEventListener("pointerdown", (e) => (lastClick = { x: e.clientX, y: e.clientY }), { capture: true, passive: true });
@@ -47,11 +61,16 @@ export default defineContentScript({
       const ms = performance.now() - t0;
       log(`${via}: ${d.kind} in ${ms.toFixed(1)} ms`, summary(d), d.error ?? "");
       for (const r of d.results) for (const why of r.passRefused ?? []) log(`pass refused: ${why}`);
+      settlePause("cancelled"); // a new request while a Slow down card was open: that one was dropped
 
       if (!releases(d.kind)) {
+        if (d.kind === "block") report(d, now, "cancelled"); // a block has no way through
+        else pendingPause = { d, at: now };
         showVerdictCard(d);
         throw rejection();
       }
+      // "released" = handed to the wallet. The trader may still reject it in Phantom.
+      report(d, now, "released");
       if (d.kind === "remind") showCard({ kind: "remind", at: lastClick, items: fired(d.results, "remind") });
       else if (d.kind === "unreadable") showCard({ kind: "toast", text: `${APP_NAME} couldn't read this trade.` });
 
@@ -78,10 +97,11 @@ export default defineContentScript({
             paused.map((r) => ({ action: r.action, ruleIds: pauseRuleIds(r.verdict) })),
             Date.now(),
           );
-          post({ source: FROM_DOORWAY, type: "proceed", ruleIds: items.map((i) => i.ruleId), reason });
+          settlePause("proceeded", reason);
           hideCard();
           showCard({ kind: "toast", text: passReadyText(paused.map((r) => r.action)) });
         },
+        onCancel: () => settlePause("cancelled"),
       });
     }
 
@@ -102,8 +122,9 @@ export default defineContentScript({
         });
     }
 
-    // TEMPORARY (the server replaces this): keep cached positions in step with signed trades,
-    // and send them to the background so a page reload doesn't forget them.
+    // Keep cached positions in step with a signed trade right away, so a quick follow-up (set a
+    // stop, then move it) is judged against the new position. The background uses these until the
+    // server's next refresh has caught up with the chain, then the server's positions win.
     function trackPositions(actions: Action[]) {
       if (!ctx || actions.length === 0) return;
       const positions: FactPosition[] = applySigned(ctx.positions ?? [], actions, ctx.prices);

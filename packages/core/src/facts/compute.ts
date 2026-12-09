@@ -151,7 +151,10 @@ export function computeFacts(a: Action, ctx: FactContext): Facts {
   if (res.stop !== undefined) v.has_stop = res.stop !== null;
 
   // Risk: what hitting the stop costs, as % of account. No stop = the whole collateral is at risk.
-  if (ctx.accountValueUsd && res.stop !== undefined) {
+  // An account value of 0, negative, NaN or Infinity can't be divided by: the fact stays undefined
+  // and the rule is skipped, never fired on an infinite or negative "risk".
+  const account = ctx.accountValueUsd;
+  if (account !== undefined && Number.isFinite(account) && account > 0 && res.stop !== undefined) {
     let loss: number | undefined;
     if (res.stop === null) {
       loss = res.collateralUsd;
@@ -161,8 +164,8 @@ export function computeFacts(a: Action, ctx: FactContext): Facts {
       notes.risk_pct_of_account = `${money(loss)} if the stop at ${money(res.stop)} hits`;
     }
     if (loss !== undefined) {
-      v.risk_pct_of_account = (loss / ctx.accountValueUsd) * 100;
-      notes.risk_pct_of_account += ` of ${money(ctx.accountValueUsd)}`;
+      v.risk_pct_of_account = (loss / account) * 100;
+      notes.risk_pct_of_account += ` of ${money(account)}`;
     }
   }
 

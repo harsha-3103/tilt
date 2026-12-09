@@ -1,0 +1,39 @@
+// Every call the extension makes to the server, in one file. Only the background imports it:
+// the session token must never reach the jup.ag page.
+import { SERVER_URL } from "@tilt/core/config";
+import type { ServerContext } from "./sync";
+import type { VerdictReport } from "./verdict-report";
+
+/** 401: the session expired or was signed out elsewhere. The background then forgets the token. */
+export class SignedOutError extends Error {}
+
+/** The server answered, but refused (4xx) or failed (5xx). Network failures are plain TypeErrors. */
+export class ServerError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+async function call<T>(token: string, path: string, init: RequestInit = {}): Promise<T> {
+  const res = await fetch(`${SERVER_URL}${path}`, {
+    ...init,
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json", ...init.headers },
+  });
+  if (res.status === 401) throw new SignedOutError("session expired");
+  const body = (await res.json().catch(() => ({}))) as T & { error?: string };
+  if (!res.ok) throw new ServerError(body.error ?? `server answered ${res.status}`, res.status);
+  return body;
+}
+
+export const fetchMe = (token: string) => call<{ wallet: string }>(token, "/v1/me");
+
+export const fetchContext = (token: string, tz: string) =>
+  call<ServerContext>(token, `/v1/context?tz=${encodeURIComponent(tz)}`);
+
+export const postVerdict = (token: string, report: VerdictReport) =>
+  call<{ id: string }>(token, "/v1/verdicts", { method: "POST", body: JSON.stringify(report) });
+
+export const signOutOnServer = (token: string) => call<{ ok: true }>(token, "/v1/sign-out", { method: "POST" });

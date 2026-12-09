@@ -125,6 +125,15 @@ export function authRoutes(db: Db, cfg: AuthConfig) {
   return app;
 }
 
+/** POST /v1/sign-out: ends this session on the server too, so a copied token stops working. */
+export function signOut(db: Db): MiddlewareHandler<AuthVars> {
+  return async (c) => {
+    const token = c.req.header("authorization")!.match(/^Bearer (\S+)$/)![1]!; // requireSession already checked it
+    await db.delete(sessions).where(eq(sessions.tokenHash, sha256(token)));
+    return c.json({ ok: true });
+  };
+}
+
 /** Guards /v1: a valid, unexpired session or 401. */
 export function requireSession(db: Db, cfg: AuthConfig): MiddlewareHandler<AuthVars> {
   return async (c, next) => {
