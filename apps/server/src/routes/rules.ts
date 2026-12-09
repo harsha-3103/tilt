@@ -1,0 +1,122 @@
+// The trader's rulebook.
+//   GET  /v1/rules               list (with the plain-English readback)
+//   POST /v1/rules               lock a new rule
+//   POST /v1/rules/:id/tighten   instant, but only if the change is PROVEN tighter (compareRules)
+//   POST /v1/rules/:id/loosen    instant, needs a reason (10+ chars), logged
+//   POST /v1/rules/:id/disable   instant, needs a reason (10+ chars), logged
+// Every rule goes through RuleSchema before it touches the database.
+import { randomUUID } from "node:crypto";
+import { and, asc, eq } from "drizzle-orm";
+import { Hono } from "hono";
+import { z } from "zod";
+import { compareRules, readback, RuleSchema, type Rule } from "@tilt/core";
+import type { AuthVars } from "../auth";
+import type { Db } from "../db/client";
+import { ruleChanges, rules } from "../db/schema";
+
+export const MIN_REASON = 10;
+
+/** What a client sends: a rule without the server-owned id and timestamps. */
+const RuleInput = RuleSchema.omit({ id: true, createdAt: true, updatedAt: true });
+const ChangeBody = z.object({ rule: RuleInput });
+const ReasonText = z
+  .string()
+  .trim()
+  .min(MIN_REASON, `a reason of at least ${MIN_REASON} characters is required to loosen or disable a rule`);
+const LoosenBody = z.object({ rule: RuleInput, reason: ReasonText });
+const DisableBody = z.object({ reason: ReasonText });
+
+/** Zod's first message, for a short error the UI can show. */
+const firstIssue = (e: z.ZodError) => {
+  const i = e.issues[0];
+  return i ? `${i.path.join(".") || "body"}: ${i.message}` : "invalid body";
+};
+
+const view = (r: typeof rules.$inferSelect) => ({ ...r.rule, status: r.status, readback: readback(r.rule) });
+
+export function ruleRoutes(db: Db, now: () => number) {
+  const app = new Hono<AuthVars>();
+  const body = async (c: { req: { json(): Promise<unknown> } }) => c.req.json().catch(() => null);
+
+  /** The user's ACTIVE rule, or undefined. Other users' rules look exactly like missing ones. */
+  async function activeRule(userId: string, id: string) {
+    const [r] = await db.select().from(rules).where(and(eq(rules.id, id), eq(rules.userId, userId))).limit(1);
+    return r && r.status === "active" ? r : undefined;
+  }
+
+  app.get("/", async (c) => {
+    const rows = await db.select().from(rules).where(eq(rules.userId, c.get("userId"))).orderBy(asc(rules.createdAt));
+    return c.json({ rules: rows.map(view) });
+  });
+
+  app.post("/", async (c) => {
+    const parsed = RuleInput.safeParse(await body(c));
+    if (!parsed.success) return c.json({ error: firstIssue(parsed.error) }, 400);
+    const at = new Date(now()).toISOString();
+    const rule: Rule = RuleSchema.parse({ ...parsed.data, id: randomUUID(), createdAt: at, updatedAt: at });
+    const userId = c.get("userId");
+    const [row] = await db.insert(rules).values({ id: rule.id, userId, rule }).returning();
+    await db.insert(ruleChanges).values({ ruleId: rule.id, userId, kind: "create", newRule: rule });
+    return c.json({ rule: view(row!) }, 201);
+  });
+
+  /** Shared by tighten and loosen: validate, compare, save, log. */
+  async function change(userId: string, id: string, input: z.infer<typeof RuleInput>, kind: "tighten" | "loosen", reason?: string) {
+    const current = await activeRule(userId, id);
+    if (!current) return { status: 404 as const, error: "no active rule with that id" };
+    const next: Rule = RuleSchema.parse({
+      ...input,
+      id,
+      createdAt: current.rule.createdAt,
+      updatedAt: new Date(now()).toISOString(),
+    });
+    const direction = compareRules(current.rule, next);
+    if (direction === "same") return { status: 400 as const, error: "nothing changed" };
+    if (kind === "tighten" && direction !== "tighter")
+      return {
+        status: 409 as const,
+        error: `this change isn't clearly tighter (${direction}): use loosen, with a reason`,
+      };
+    const [row] = await db
+      .update(rules)
+      .set({ rule: next, updatedAt: new Date(now()) })
+      .where(eq(rules.id, id))
+      .returning();
+    await db.insert(ruleChanges).values({ ruleId: id, userId, kind, oldRule: current.rule, newRule: next, reason });
+    return { status: 200 as const, rule: view(row!), direction };
+  }
+
+  app.post("/:id/tighten", async (c) => {
+    const parsed = ChangeBody.safeParse(await body(c));
+    if (!parsed.success) return c.json({ error: firstIssue(parsed.error) }, 400);
+    const r = await change(c.get("userId"), c.req.param("id"), parsed.data.rule, "tighten");
+    return "error" in r ? c.json({ error: r.error }, r.status) : c.json({ rule: r.rule });
+  });
+
+  app.post("/:id/loosen", async (c) => {
+    const parsed = LoosenBody.safeParse(await body(c));
+    if (!parsed.success) return c.json({ error: firstIssue(parsed.error) }, 400);
+    const r = await change(c.get("userId"), c.req.param("id"), parsed.data.rule, "loosen", parsed.data.reason);
+    return "error" in r ? c.json({ error: r.error }, r.status) : c.json({ rule: r.rule, direction: r.direction });
+  });
+
+  app.post("/:id/disable", async (c) => {
+    const parsed = DisableBody.safeParse(await body(c));
+    if (!parsed.success) return c.json({ error: firstIssue(parsed.error) }, 400);
+    const userId = c.get("userId");
+    const id = c.req.param("id");
+    const current = await activeRule(userId, id);
+    if (!current) return c.json({ error: "no active rule with that id" }, 404);
+    const [row] = await db
+      .update(rules)
+      .set({ status: "disabled", updatedAt: new Date(now()) })
+      .where(eq(rules.id, id))
+      .returning();
+    await db
+      .insert(ruleChanges)
+      .values({ ruleId: id, userId, kind: "disable", oldRule: current.rule, reason: parsed.data.reason });
+    return c.json({ rule: view(row!) });
+  });
+
+  return app;
+}

@@ -51,3 +51,13 @@ A pass used to waive any pause on a matching retry. Now it remembers which pause
 The console says why, e.g. `pass refused: new pause rule no-chasing (pass only waives demo-max-5x)`.
 Read: the "the retry after Proceed" tests at the bottom of `test/decide.test.ts`.
 Try it: in test (3), change `runUp1hPct: 4` to `2` and watch the retry go through, because the no-chasing rule no longer fires.
+
+## Module 4: the server (sign-in, rules, verdicts)
+A small Hono API on Node with a Postgres database (Neon). It knows who you are (your wallet), keeps your rulebook, and records what the doorway decided.
+Flow:
+- Sign-in: the app asks `POST /auth/nonce` for a one-time message, your wallet signs it, and `POST /auth/verify` checks the ed25519 signature with Node's own crypto. You get back a random token, and only its sha256 is stored, valid 7 days. Every `/v1` route needs `Authorization: Bearer <token>`.
+- Rules: every rule goes through `RuleSchema` (from core) before it's saved. Tightening is instant, but only if `compareRules()` (core) can PROVE the new rule is stricter: it fires everywhere the old one did, and its outcome is at least as strong. So "tighten" can't be used to loosen quietly. Loosen and disable need a 10+ character reason. Every change lands in `rule_changes` (old, new, reason, time) for the coach.
+- `POST /v1/verdicts` stores the doorway's verdict and what you chose (released / cancelled / proceeded + reason).
+Two database URLs: the app uses `DATABASE_URL_POOLED` (Neon's pooler, many short connections), and migrations use `DATABASE_URL` (direct). Tests never touch Neon: they run the real migrations on PGlite, a Postgres that lives in memory.
+Read first: `apps/server/src/app.ts` (every route on one screen), then `src/auth.ts`, then `test/rules.test.ts`.
+Try it: change `MIN_REASON` in `src/routes/rules.ts` to 30 and run `pnpm test`. The "loosen with a reason" test still passes, because its reason is long enough. Then shorten that reason and watch it fail.
