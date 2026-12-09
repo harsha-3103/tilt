@@ -10,6 +10,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
     "seed:dev": "tsx scripts/seed-dev.ts",
+    "seed:wallet": "tsx scripts/seed-wallet.ts",
     "live:positions": "tsx scripts/live-positions.ts",
     "snapshot:once": "tsx scripts/snapshot-once.ts"
   },
