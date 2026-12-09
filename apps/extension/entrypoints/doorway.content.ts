@@ -4,7 +4,7 @@
 // It NEVER holds a request waiting for the trader: Jupiter rejects requests held ~33 s as stale.
 import { defineContentScript } from "wxt/utils/define-content-script";
 import { APP_NAME, readback, type Action, type FactPosition, type Rule } from "@tilt/core";
-import { decide, releases, type ActionResult, type Decision } from "../lib/decide";
+import { decide, pauseRuleIds, releases, type ActionResult, type Decision } from "../lib/decide";
 import { FROM_BRIDGE, FROM_DOORWAY, JUP_MATCHES, type BridgeMessage, type DoorwayContext, type DoorwayMessage } from "../lib/messages";
 import { PassBook } from "../lib/pass";
 import { applySigned } from "../lib/positions";
@@ -65,13 +65,18 @@ export default defineContentScript({
         return;
       }
       // Pause: Proceed grants one pass per paused action, then the trader clicks Jupiter again.
+      // The card shows only rules not acknowledged yet; the new pass waives ALL of this
+      // action's pause rules (the earlier ones were already acknowledged on the previous card).
       const paused = d.results.filter((r) => r.verdict.verdict === "pause" && !r.passed);
       const items = fired(d.results, "pause");
       showCard({
         kind: "pause",
         items,
         onProceed: (reason) => {
-          passes.grant(paused.map((r) => r.action), Date.now());
+          passes.grant(
+            paused.map((r) => ({ action: r.action, ruleIds: pauseRuleIds(r.verdict) })),
+            Date.now(),
+          );
           post({ source: FROM_DOORWAY, type: "proceed", ruleIds: items.map((i) => i.ruleId), reason });
           hideCard();
           showCard({ kind: "toast", text: "One-time pass ready for 60 seconds. Click the button on Jupiter again." });
@@ -82,9 +87,14 @@ export default defineContentScript({
     /** The rules behind this card, with their sentence and the trader's own words. */
     function fired(results: ActionResult[], outcome: "remind" | "pause" | "block"): FiredView[] {
       const rules = new Map<string, Rule>((ctx?.rules ?? []).map((r) => [r.id, r]));
+      const seen = new Set<string>();
       return results
-        .flatMap((r) => r.verdict.fired)
-        .filter((f) => f.then === outcome)
+        .flatMap((r) => r.verdict.fired.filter((f) => !r.acknowledged?.includes(f.ruleId)))
+        .filter((f) => {
+          if (f.then !== outcome || seen.has(f.ruleId)) return false; // one line per rule, even if two actions fired it
+          seen.add(f.ruleId);
+          return true;
+        })
         .map((f) => {
           const rule = rules.get(f.ruleId);
           return { ruleId: f.ruleId, rule: rule ? readback(rule) : f.ruleId, traderWords: f.traderWords, reason: f.reason };

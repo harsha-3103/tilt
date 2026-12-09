@@ -2,10 +2,13 @@
 //
 // After a pause, the trader writes a reason and clicks Proceed. That grants ONE pass, valid for
 // 60 seconds, for the same asset + side + action type, at the same size or smaller (plus a small
-// tolerance, PASS_TOLERANCE, because Jupiter re-prices the retry). The trader
-// then clicks Jupiter's button again; that request matches the pass, is released instantly,
-// and uses the pass up. A bigger trade, a different market, or a request after 60 s gets checked
-// normally again. Passes never cover "block".
+// tolerance, PASS_TOLERANCE, because Jupiter re-prices the retry). The trader then clicks
+// Jupiter's button again.
+//
+// The retry is ALWAYS checked again. The pass only waives the pause rule(s) the trader
+// acknowledged on the card. If the retry now breaks a block rule, or a pause rule they haven't
+// acknowledged, it's handled like any other request and the pass is kept. Only a retry that
+// goes through uses the pass up.
 import type { Action } from "@tilt/core";
 
 export const PASS_TTL_MS = 60_000;
@@ -24,16 +27,25 @@ export interface OneTimePass {
   maxSizeUsd?: number;
   /** The paused trade's collateral in USD, when known. */
   maxCollateralUsd?: number;
+  /** The pause rules the trader acknowledged. Only these are waived. */
+  waives: string[];
   expiresAt: number;
 }
 
-export function passFor(a: Action, now: number): OneTimePass {
+/** What Proceed acknowledged: one paused action and the pause rules shown for it. */
+export interface Acknowledged {
+  action: Action;
+  ruleIds: string[];
+}
+
+export function passFor({ action: a, ruleIds }: Acknowledged, now: number): OneTimePass {
   return {
     asset: a.asset,
     side: a.side,
     type: a.type,
     maxSizeUsd: a.sizeUsd,
     maxCollateralUsd: a.collateralUsd,
+    waives: [...ruleIds],
     expiresAt: now + PASS_TTL_MS,
   };
 }
@@ -49,8 +61,8 @@ function amountRefusal(label: string, original: number | undefined, retry: numbe
   return undefined;
 }
 
-/** Why this pass does NOT cover this action, or undefined if it does. */
-export function passRefusal(p: OneTimePass, a: Action, now: number): string | undefined {
+/** Why this pass doesn't fit this TRADE (ignoring rules), or undefined if it does. */
+function tradeRefusal(p: OneTimePass, a: Action, now: number): string | undefined {
   if (now >= p.expiresAt) return `expired ${Math.round((now - p.expiresAt) / 1000)} s ago`;
   if (p.asset !== a.asset || p.side !== a.side || p.type !== a.type)
     return `different trade: ${a.type} ${a.side} ${a.asset}, pass was for ${p.type} ${p.side} ${p.asset}`;
@@ -58,39 +70,57 @@ export function passRefusal(p: OneTimePass, a: Action, now: number): string | un
   return amountRefusal("size", p.maxSizeUsd, a.sizeUsd) ?? amountRefusal("collateral", p.maxCollateralUsd, a.collateralUsd);
 }
 
-export const passMatches = (p: OneTimePass, a: Action, now: number) => passRefusal(p, a, now) === undefined;
+/**
+ * Why this pass does NOT waive this request, or undefined if it does.
+ * `pauseRuleIds` = the pause rules the checker fired on the retry: every one must be acknowledged.
+ */
+export function passRefusal(p: OneTimePass, a: Action, pauseRuleIds: string[], now: number): string | undefined {
+  const trade = tradeRefusal(p, a, now);
+  if (trade) return trade;
+  const fresh = pauseRuleIds.filter((id) => !p.waives.includes(id));
+  if (fresh.length) return `new pause rule ${fresh.join(", ")} (pass only waives ${p.waives.join(", ") || "nothing"})`;
+  return undefined;
+}
+
+export const passMatches = (p: OneTimePass, a: Action, pauseRuleIds: string[], now: number) =>
+  passRefusal(p, a, pauseRuleIds, now) === undefined;
+
+export type PassCheck =
+  | { ok: true }
+  | {
+      ok: false;
+      /** Why each pass didn't fit (empty = no passes at all). */
+      refused: string[];
+      /** Rules already acknowledged by a pass that fits the trade: the new card needn't repeat them. */
+      acknowledged: string[];
+    };
 
 /** The doorway's passes. In memory only: a page reload drops them, which is fine for 60 s passes. */
 export class PassBook {
   private passes: OneTimePass[] = [];
 
-  grant(actions: Action[], now: number): void {
+  grant(acks: Acknowledged[], now: number): void {
     this.prune(now);
-    for (const a of actions) this.passes.push(passFor(a, now));
+    for (const ack of acks) this.passes.push(passFor(ack, now));
   }
 
-  /**
-   * Is there a live pass for this action? Doesn't use it up.
-   * When there isn't, `refused` says why each pass didn't fit (empty = no passes at all).
-   */
-  check(a: Action, now: number): { ok: true } | { ok: false; refused: string[] } {
+  /** Does a live pass waive every pause rule that fired on this action? Doesn't use it up. */
+  check(a: Action, pauseRuleIds: string[], now: number): PassCheck {
     const refused: string[] = [];
+    const acknowledged = new Set<string>();
     for (const p of this.passes) {
-      const why = passRefusal(p, a, now);
+      const why = passRefusal(p, a, pauseRuleIds, now);
       if (why === undefined) return { ok: true };
       refused.push(why);
+      if (!tradeRefusal(p, a, now)) p.waives.forEach((id) => acknowledged.add(id));
     }
-    return { ok: false, refused };
+    return { ok: false, refused, acknowledged: [...acknowledged] };
   }
 
-  covers(a: Action, now: number): boolean {
-    return this.check(a, now).ok;
-  }
-
-  /** Use up the pass for this action. Returns false if there was none. */
-  consume(a: Action, now: number): boolean {
+  /** Use up the pass that waives this request. Returns false if there was none. */
+  consume(a: Action, pauseRuleIds: string[], now: number): boolean {
     this.prune(now);
-    const i = this.passes.findIndex((p) => passMatches(p, a, now));
+    const i = this.passes.findIndex((p) => passMatches(p, a, pauseRuleIds, now));
     if (i < 0) return false;
     this.passes.splice(i, 1);
     return true;

@@ -1,7 +1,8 @@
 // The doorway's full decision on REAL Jupiter transactions, with the demo rules and context.
 import { describe, expect, it } from "vitest";
-import { demoContext } from "../lib/demo";
-import { decide } from "../lib/decide";
+import { RuleSchema, type Rule } from "@tilt/core";
+import { DEMO_RULES, demoContext } from "../lib/demo";
+import { decide, pauseRuleIds } from "../lib/decide";
 import { PassBook } from "../lib/pass";
 import { loadFixture, toBytes } from "../../../packages/core/test/helpers/fixtures";
 
@@ -37,7 +38,7 @@ describe("decide (demo rules)", () => {
     const first = decide([bytes("open-2D41JoPR.json")], ctx, passes, NOW);
     expect(first.kind).toBe("pause");
 
-    passes.grant(first.results.map((r) => r.action), NOW);
+    passes.grant(first.results.map((r) => ({ action: r.action, ruleIds: pauseRuleIds(r.verdict) })), NOW);
     const second = decide([bytes("open-2D41JoPR.json")], ctx, passes, NOW + 10_000);
     expect(second.kind).toBe("remind"); // the pause is lifted; the 2-losses reminder still shows
     expect(second.results[0]!.passed).toBe(true);
@@ -61,5 +62,83 @@ describe("decide (demo rules)", () => {
     const warmMs = (performance.now() - t0) / 20;
     console.log(`decide: first call ${coldMs.toFixed(1)} ms, then ${warmMs.toFixed(2)} ms`);
     expect(warmMs).toBeLessThan(50);
+  });
+});
+
+// Proceed waives only the pause rule(s) the trader saw. The retry is always checked again.
+describe("decide: the retry after Proceed", () => {
+  const T = "2026-12-09T00:00:00.000Z";
+  const rule = (r: Omit<Rule, "createdAt" | "updatedAt">) => RuleSchema.parse({ ...r, createdAt: T, updatedAt: T });
+  const thirdLossBlocks = rule({
+    id: "third-loss-blocks",
+    when: ["open", "add"],
+    if: [{ fact: "losses_today", op: ">=", value: 3 }],
+    then: "block",
+    traderWords: "Three losses and I'm done for the day.",
+  });
+  const noChasing = rule({
+    id: "no-chasing",
+    when: ["open", "add"],
+    if: [{ fact: "run_up_1h_pct", op: ">", value: 3 }],
+    then: "pause",
+    traderWords: "Don't chase a pump.",
+  });
+  const rules = [...DEMO_RULES, thirdLossBlocks, noChasing];
+  const tx = () => bytes("open-2D41JoPR.json");
+
+  // The fixture's add on a small SOL long -> leverage above 5x -> only "demo-max-5x" pauses at first.
+  const base = () => ({
+    ...demoContext([{ ...solLong, sizeUsd: 133.859281, collateralUsd: 10 }], NOW, NOW),
+    rules,
+    today: { lossesToday: 2, lastLossAt: NOW - 3 * 3_600_000 },
+    market: { assets: { SOL: { runUp1hPct: 1 } } },
+  });
+
+  /** First click pauses on max-5x; the trader writes a reason and clicks Proceed. */
+  function pausedThenProceed() {
+    const passes = new PassBook();
+    const first = decide([tx()], base(), passes, NOW);
+    expect(first.kind).toBe("pause");
+    expect(pauseRuleIds(first.results[0]!.verdict)).toEqual(["demo-max-5x"]);
+    passes.grant(first.results.map((r) => ({ action: r.action, ruleIds: pauseRuleIds(r.verdict) })), NOW);
+    return passes;
+  }
+
+  it("(1) same pause rule again -> released, pass used up", () => {
+    const passes = pausedThenProceed();
+    const retry = decide([tx()], base(), passes, NOW + 5_000);
+    expect(retry.kind).toBe("remind"); // pause waived; the demo 2-losses reminder still shows
+    expect(retry.results[0]!.passed).toBe(true);
+    expect(passes.size(NOW + 5_000)).toBe(0);
+  });
+
+  it("(2) retry now breaks a block rule -> blocked, pass kept", () => {
+    const passes = pausedThenProceed();
+    // A third loss closed meanwhile and the context refreshed.
+    const ctx = { ...base(), today: { lossesToday: 3, lastLossAt: NOW - 3 * 3_600_000 } };
+    const retry = decide([tx()], ctx, passes, NOW + 5_000);
+    expect(retry.kind).toBe("block");
+    expect(retry.results[0]!.passed).toBe(false);
+    expect(passes.size(NOW + 5_000)).toBe(1);
+  });
+
+  it("(3) retry now breaks a different pause rule -> new Slow down for that rule, pass kept", () => {
+    const passes = pausedThenProceed();
+    // CoinGecko refresh: SOL ran up 4% in the last hour.
+    const ctx = { ...base(), market: { assets: { SOL: { runUp1hPct: 4 } } } };
+    const retry = decide([tx()], ctx, passes, NOW + 5_000);
+    const r = retry.results[0]!;
+    expect(retry.kind).toBe("pause");
+    expect(r.passed).toBe(false);
+    expect(pauseRuleIds(r.verdict)).toEqual(["demo-max-5x", "no-chasing"]);
+    expect(r.acknowledged).toEqual(["demo-max-5x"]); // the new card shows only no-chasing
+    expect(r.passRefused).toEqual(["new pause rule no-chasing (pass only waives demo-max-5x)"]);
+    expect(passes.size(NOW + 5_000)).toBe(1);
+
+    // Proceed on the new card waives both; the next retry goes through.
+    passes.grant([{ action: r.action, ruleIds: pauseRuleIds(r.verdict) }], NOW + 6_000);
+    const third = decide([tx()], ctx, passes, NOW + 8_000);
+    expect(third.kind).toBe("remind");
+    expect(third.results[0]!.passed).toBe(true);
   });
 });

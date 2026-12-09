@@ -42,3 +42,12 @@ Try it: in `lib/demo.ts`, change the leverage rule's `value: 5` to `2`, run `pnp
 ### Fix (9 Dec): the one-time pass now allows 2%
 Found live: after Proceed, the next click often got paused again. Jupiter rebuilds the trade at the fresh price on every click, so the retry came back a few cents bigger and failed "size <= original". Now size and collateral may be up to `PASS_TOLERANCE` (2%, in `lib/pass.ts`) above the paused trade. When a pass doesn't fit, the console says exactly why, e.g. `pass refused: size $60.62 > $59.20 + 2%`. The Slow down and Blocked cards also say that Jupiter's "User rejected the request" came from us, not from an error.
 Try it: set `PASS_TOLERANCE` to `0`, rebuild, and watch the console's "pass refused" lines when you retry a paused trade.
+
+### Change (9 Dec): a pass waives only the rules you acknowledged
+A pass used to waive any pause on a matching retry. Now it remembers which pause rule(s) were on the Slow down card when you clicked Proceed (`waives` in `lib/pass.ts`), and the retry always goes through the checker again:
+- Same pause rule(s) only: released, pass used up.
+- A block rule fires now (say a third loss closed meanwhile): Blocked card, pass kept.
+- A different pause rule fires now (say SOL ran up 4% in the last hour): a new Slow down card showing only the new rule, pass kept. Proceed there waives all the pause rules for that trade.
+The console says why, e.g. `pass refused: new pause rule no-chasing (pass only waives demo-max-5x)`.
+Read: the "the retry after Proceed" tests at the bottom of `test/decide.test.ts`.
+Try it: in test (3), change `runUp1hPct: 4` to `2` and watch the retry go through, because the no-chasing rule no longer fires.
