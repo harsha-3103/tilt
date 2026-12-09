@@ -20,9 +20,20 @@ interface IdlTypeDef {
   type: { kind: "struct"; fields: IdlField[] } | { kind: "enum"; variants: { name: string; fields?: (IdlField | IdlType)[] }[] };
 }
 interface IdlInstruction { name: string; accounts: { name: string }[]; args: IdlField[] }
-const idl = idlJson as unknown as { instructions: IdlInstruction[]; types: IdlTypeDef[] };
+const idl = idlJson as unknown as {
+  instructions: IdlInstruction[];
+  types: IdlTypeDef[];
+  accounts: IdlTypeDef[];
+  events: { name: string; fields: IdlField[] }[];
+};
 
-const TYPES = new Map(idl.types.map((t) => [t.name, t.type]));
+// Types, account layouts and event layouts all decode the same way, so they share one table.
+// Names don't collide in this IDL (accounts: Position, PositionRequest...; events: ...Event).
+const TYPES = new Map<string, IdlTypeDef["type"]>([
+  ...idl.types.map((t) => [t.name, t.type] as const),
+  ...idl.accounts.map((t) => [t.name, t.type] as const),
+  ...idl.events.map((e) => [e.name, { kind: "struct" as const, fields: e.fields }] as const),
+]);
 
 const hex = (u8: Uint8Array) => Array.from(u8, (b) => b.toString(16).padStart(2, "0")).join("");
 
@@ -165,6 +176,19 @@ function dec(type: IdlType, buf: Uint8Array, st: { o: number }): unknown {
   });
   return { [variant.name]: r };
 }
+
+/**
+ * Decode one named IDL struct (an account like "Position" or an event like
+ * "InstantDecreasePositionEvent") starting at byte `offset`. Throws if the bytes are too short.
+ */
+export function decodeStruct(name: string, buf: Uint8Array, offset = 0): Record<string, unknown> {
+  if (!TYPES.has(name)) throw new Error(`unknown IDL struct ${name}`);
+  return dec({ defined: name }, buf, { o: offset }) as Record<string, unknown>;
+}
+
+/** Anchor's 8-byte tag: sha256("<namespace>:<Name>"). Accounts use "account", events "event". */
+export const anchorTag = (namespace: string, name: string) =>
+  hex(sha256(new TextEncoder().encode(`${namespace}:${name}`)).subarray(0, 8));
 
 function decodePerps(data: Uint8Array, accountAt: (i: number) => string, accountIdx: number[]): RawInstruction {
   const disc = hex(data.subarray(0, 8));

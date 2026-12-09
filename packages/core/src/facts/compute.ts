@@ -23,12 +23,20 @@ export interface AssetMarket {
   /** Typical price move in %, used to judge if a stop sits inside normal noise. */
   volatilityPct?: number;
   fundingCrowdingPct?: number;
+  /** Open-interest change over 24 h, %. Shown to the trader; no rule uses it yet. */
+  oiChange24hPct?: number;
+  /** Position on CoinGecko's trending list (1 = top). Absent = not trending or no list. */
+  trendingRank?: number;
 }
 
 export interface MarketSnapshot {
   assets: Record<string, AssetMarket>;
   /** Symbols on CoinGecko's trending list. Absent = we don't have the list. */
   trending?: string[];
+  /** Latest daily CoinGecko fear & greed reading (0-100). Shown only; no fact uses it yet. */
+  fearGreed?: { value: number; label: string; at: number };
+  /** When this snapshot was taken, ms. */
+  at?: number;
 }
 
 export interface FactContext {

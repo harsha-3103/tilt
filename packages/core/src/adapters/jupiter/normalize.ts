@@ -3,6 +3,7 @@
 // entirePosition" becomes "close". Anything we can't map with certainty becomes "unknown".
 import type { Action, RawInstruction, Side } from "../../action";
 import type { DecodedTx } from "./decode";
+import { triggerKind } from "./accounts";
 import { custodyByAddress, identifyPosition, type PositionKey } from "./markets";
 
 /** One open position the trader holds, as the extension knows it (mirrored from the server). */
@@ -157,9 +158,8 @@ export function normalize(tx: DecodedTx, opts: NormalizeOptions = {}): Action[] 
           actions.push(unknown([ix], "couldn't tell which position this stop/target is for"));
           break;
         }
-        // Long: a trigger BELOW price is the stop. Short: ABOVE is the stop.
-        const above = p.triggerAboveThreshold === true;
-        const isStop = key.side === "long" ? !above : above;
+        // Long: a trigger BELOW price is the stop. Short: ABOVE is the stop. (Shared with accounts.ts.)
+        const isStop = triggerKind(key.side, p.triggerAboveThreshold === true) === "stop";
         const price = usd(p.triggerPrice);
         const cancelIdx = pendingCancels.findIndex((c) => c.accounts.position === ix.accounts.position);
         const cancel = cancelIdx >= 0 ? pendingCancels.splice(cancelIdx, 1)[0] : undefined;
