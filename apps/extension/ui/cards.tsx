@@ -96,7 +96,7 @@ function SlowDown({ spec, onClose }: { spec: Extract<CardSpec, { kind: "pause" }
         </button>
       </div>
       <div className="mt-2 text-xs text-zinc-500">
-        Proceed gives you one pass for 60 seconds. Then click the button on Jupiter again.
+        Proceed gives you a one-time pass. Then click the button on Jupiter again.
       </div>
     </Modal>
   );

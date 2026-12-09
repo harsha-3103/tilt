@@ -6,6 +6,7 @@ import { defineContentScript } from "wxt/utils/define-content-script";
 import { APP_NAME, readback, type Action, type FactPosition, type Rule } from "@tilt/core";
 import { decide, pauseRuleIds, releases, type ActionResult, type Decision } from "../lib/decide";
 import { FROM_BRIDGE, FROM_DOORWAY, JUP_MATCHES, type BridgeMessage, type DoorwayContext, type DoorwayMessage } from "../lib/messages";
+import { passReadyText } from "../lib/labels";
 import { PassBook } from "../lib/pass";
 import { applySigned } from "../lib/positions";
 import { installWalletHooks, log } from "../lib/wallet-hooks";
@@ -79,7 +80,7 @@ export default defineContentScript({
           );
           post({ source: FROM_DOORWAY, type: "proceed", ruleIds: items.map((i) => i.ruleId), reason });
           hideCard();
-          showCard({ kind: "toast", text: "One-time pass ready for 60 seconds. Click the button on Jupiter again." });
+          showCard({ kind: "toast", text: passReadyText(paused.map((r) => r.action)) });
         },
       });
     }
