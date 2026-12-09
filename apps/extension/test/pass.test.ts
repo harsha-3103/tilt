@@ -84,6 +84,18 @@ describe("PassBook", () => {
     expect(book.consume(action(), [LEV], NOW + 6_000)).toBe(false);
   });
 
+  it("a consumed pass never matches again, even for the identical trade", () => {
+    const book = new PassBook();
+    book.grant([ack()], NOW);
+    expect(book.consume(action(), [LEV], NOW + 1_000)).toBe(true);
+    // Same asset, side, type, size and rule, still inside the 60 s: nothing left to match.
+    for (const t of [NOW + 1_000, NOW + 2_000, NOW + PASS_TTL_MS - 1]) {
+      expect(book.check(action(), [LEV], t)).toEqual({ ok: false, refused: [], acknowledged: [] });
+      expect(book.consume(action(), [LEV], t)).toBe(false);
+    }
+    expect(book.size(NOW + 2_000)).toBe(0);
+  });
+
   it("check() looks without using the pass up", () => {
     const book = new PassBook();
     book.grant([ack()], NOW);

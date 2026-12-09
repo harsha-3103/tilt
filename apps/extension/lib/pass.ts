@@ -95,20 +95,25 @@ export type PassCheck =
       acknowledged: string[];
     };
 
-/** The doorway's passes. In memory only: a page reload drops them, which is fine for 60 s passes. */
+/**
+ * The doorway's passes. IN MEMORY ONLY, on purpose: never chrome.storage, localStorage or the
+ * server. A pass is a 60 s, single-use exception; storing it anywhere would let it outlive the
+ * moment (survive a reload, be replayed or edited). A page reload simply drops it.
+ * `#passes` is a real JS private field, so not even code holding the PassBook can read it.
+ */
 export class PassBook {
-  private passes: OneTimePass[] = [];
+  #passes: OneTimePass[] = [];
 
   grant(acks: Acknowledged[], now: number): void {
     this.prune(now);
-    for (const ack of acks) this.passes.push(passFor(ack, now));
+    for (const ack of acks) this.#passes.push(passFor(ack, now));
   }
 
   /** Does a live pass waive every pause rule that fired on this action? Doesn't use it up. */
   check(a: Action, pauseRuleIds: string[], now: number): PassCheck {
     const refused: string[] = [];
     const acknowledged = new Set<string>();
-    for (const p of this.passes) {
+    for (const p of this.#passes) {
       const why = passRefusal(p, a, pauseRuleIds, now);
       if (why === undefined) return { ok: true };
       refused.push(why);
@@ -120,19 +125,19 @@ export class PassBook {
   /** Use up the pass that waives this request. Returns false if there was none. */
   consume(a: Action, pauseRuleIds: string[], now: number): boolean {
     this.prune(now);
-    const i = this.passes.findIndex((p) => passMatches(p, a, pauseRuleIds, now));
+    const i = this.#passes.findIndex((p) => passMatches(p, a, pauseRuleIds, now));
     if (i < 0) return false;
-    this.passes.splice(i, 1);
+    this.#passes.splice(i, 1);
     return true;
   }
 
   /** How many passes are still live. For tests and the console log. */
   size(now: number): number {
     this.prune(now);
-    return this.passes.length;
+    return this.#passes.length;
   }
 
   private prune(now: number): void {
-    this.passes = this.passes.filter((p) => now < p.expiresAt);
+    this.#passes = this.#passes.filter((p) => now < p.expiresAt);
   }
 }

@@ -112,6 +112,14 @@ describe("decide: the retry after Proceed", () => {
     expect(passes.size(NOW + 5_000)).toBe(0);
   });
 
+  it("after the pass is used, the identical trade pauses again", () => {
+    const passes = pausedThenProceed();
+    expect(decide([tx()], base(), passes, NOW + 5_000).results[0]!.passed).toBe(true);
+    const again = decide([tx()], base(), passes, NOW + 6_000); // same bytes, same context, inside 60 s
+    expect(again.kind).toBe("pause");
+    expect(again.results[0]!.passed).toBe(false);
+  });
+
   it("(2) retry now breaks a block rule -> blocked, pass kept", () => {
     const passes = pausedThenProceed();
     // A third loss closed meanwhile and the context refreshed.
