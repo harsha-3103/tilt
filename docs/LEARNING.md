@@ -101,3 +101,7 @@ Things to know:
 - **/health** is always 200 while the process runs, with `db: true/false` (ping capped at 2 s), so a database blip doesn't get a healthy server restarted.
 Read first: `Dockerfile` (short, commented), then `apps/server/src/index.ts`.
 Try it: `PORT=8788 NODE_ENV=production PUBLIC_URL= pnpm start` and read the one-line error. Then set `PUBLIC_URL=http://localhost:8788` and `curl localhost:8788/health`.
+
+### Change (10 Dec): the extension talks to the live server
+`SERVER_URL` (core `config.ts`) is now the Railway URL unless the extension was built with `TILT_SERVER_URL` (`pnpm --filter @tilt/extension build:local`). WXT bakes the choice in at build time (`define` in `wxt.config.ts`); in tests and on the server the constant isn't defined, so `typeof` makes the code fall back to live. The manifest always lists both servers, so the extension ID never changes. Everything about deploying: `docs/DEPLOY.md`.
+Try it: run `pnpm --filter @tilt/extension build:local` and look for `[build] extension talks to http://localhost:8787` in the output, then `build` again and see the live URL.

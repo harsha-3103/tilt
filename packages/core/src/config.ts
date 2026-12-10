@@ -1,11 +1,31 @@
 // Where the parts of the app find each other. Shared by the extension, the server and the web page.
 // Nothing here is secret: a manifest public key and a URL are both visible to anyone who installs us.
 
+/** The deployed server on Railway (see docs/DEPLOY.md). Must equal PUBLIC_URL there. */
+export const LIVE_SERVER_URL = "https://tiltserver-production.up.railway.app";
+/** `pnpm --filter @tilt/server dev` on this machine. */
+export const LOCAL_SERVER_URL = "http://localhost:8787";
+
+/** An http(s) origin with no trailing slash, or undefined if `url` isn't one. */
+export function normalizeServerUrl(url: string | undefined): string | undefined {
+  const v = url?.trim();
+  if (!v || !/^https?:\/\/[^/\s]+\/?$/.test(v)) return undefined;
+  return v.replace(/\/$/, "");
+}
+
+// Build-time switch for the extension: `TILT_SERVER_URL=http://localhost:8787 pnpm build`
+// makes WXT replace __TILT_SERVER_URL__ with that string (apps/extension/wxt.config.ts).
+// Anywhere it isn't replaced (tests, the server, the web page) it doesn't exist: typeof keeps
+// that from throwing, and the live server is used.
+declare const __TILT_SERVER_URL__: string | undefined;
+const buildOverride = typeof __TILT_SERVER_URL__ === "string" ? __TILT_SERVER_URL__ : undefined;
+
 /**
- * The server. The ONE place to change it: localhost now, the Railway URL later.
- * The extension calls it; the server serves /connect from it; CORS trusts its origin.
+ * The server the extension talks to: the live one, unless the build said otherwise.
+ * The extension calls it, the popup opens its /connect page, and the background accepts a session
+ * only from its origin. The manifest lists BOTH origins, so switching never changes the extension ID.
  */
-export const SERVER_URL = "http://localhost:8787";
+export const SERVER_URL = normalizeServerUrl(buildOverride) ?? LIVE_SERVER_URL;
 
 /** The page where the trader signs in with their wallet and hands the session to the extension. */
 export const CONNECT_PATH = "/connect";

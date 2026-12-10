@@ -20,7 +20,7 @@ checkEnv(); // exits with the missing variable NAMES if anything required is uns
 const port = Number(process.env.PORT) || 8787;
 const hostname = "0.0.0.0";
 // The public URL of this server: the sign-in message's domain, and the one web origin CORS allows.
-// Must match SERVER_URL in core/config.ts (what the extension calls).
+// Must match LIVE_SERVER_URL in core/config.ts on Railway (what the extension calls).
 const publicUrl = process.env.PUBLIC_URL!;
 
 // The built Connect page (`pnpm --filter web build`). In production a missing build is a broken
