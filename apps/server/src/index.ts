@@ -1,11 +1,11 @@
-// Starts the API: `pnpm --filter @tilt/server dev` (reloads on save) or `start`.
+// Starts the API: `pnpm --filter @tilt/server dev` (reloads on save) or `start` (also on Railway).
+import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { serve } from "@hono/node-server";
-import { SERVER_URL } from "@tilt/core/config";
 import { APP_NAME } from "@tilt/core";
 import { createApp } from "./app";
 import { connect } from "./db/client";
-import { loadEnv, required } from "./env";
+import { checkEnv, loadEnv, required } from "./env";
 import { createSnapshotJob } from "./jobs/marketSnapshot";
 import { createAccount } from "./services/account";
 import { coinGeckoFromEnv } from "./services/coingecko";
@@ -14,20 +14,34 @@ import { createPositions } from "./services/positions";
 import { createToday } from "./services/today";
 
 loadEnv();
-const port = Number(process.env.PORT ?? 8787);
-// On Railway, PUBLIC_URL is set to the same URL as SERVER_URL in core/config.ts.
-const publicUrl = process.env.PUBLIC_URL ?? SERVER_URL;
-// The built Connect page (`pnpm --filter @tilt/web build`).
+checkEnv(); // exits with the missing variable NAMES if anything required is unset
+
+// Railway injects PORT. 0.0.0.0 = accept connections from outside the container, not just localhost.
+const port = Number(process.env.PORT) || 8787;
+const hostname = "0.0.0.0";
+// The public URL of this server: the sign-in message's domain, and the one web origin CORS allows.
+// Must match SERVER_URL in core/config.ts (what the extension calls).
+const publicUrl = process.env.PUBLIC_URL!;
+
+// The built Connect page (`pnpm --filter web build`). In production a missing build is a broken
+// deploy: fail now rather than answer 404 at /connect.
 const WEB_DIR = fileURLToPath(new URL("../../web/dist", import.meta.url));
+if (!existsSync(WEB_DIR)) {
+  if (process.env.NODE_ENV === "production") {
+    console.error("apps/web/dist is missing: run the root `pnpm build` before `pnpm start`.");
+    process.exit(1);
+  }
+  console.warn("apps/web/dist not built yet: /connect will 404 (run `pnpm --filter web build`).");
+}
 
 const db = connect(required("DATABASE_URL_POOLED"));
 const cg = coinGeckoFromEnv();
 const rpc = heliusFromEnv();
 const job = createSnapshotJob({ db, cg });
 const live = { job, positions: createPositions(rpc), today: createToday(rpc), account: createAccount(db, cg) };
-const app = createApp(db, { domain: new URL(publicUrl).host, uri: publicUrl, now: Date.now }, live, { webDir: WEB_DIR });
+const app = createApp(db, { domain: new URL(publicUrl).host, uri: publicUrl, now: Date.now }, live, { webDir: existsSync(WEB_DIR) ? WEB_DIR : undefined });
 
 // The job ticks every minute but sleeps until a /v1/context call says someone is using the app.
 job.start();
 
-serve({ fetch: app.fetch, port }, () => console.log(`${APP_NAME} server on ${publicUrl}`));
+serve({ fetch: app.fetch, port, hostname }, () => console.log(`${APP_NAME} server listening on ${hostname}:${port}, public URL ${publicUrl}`));

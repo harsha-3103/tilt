@@ -10,6 +10,21 @@ import { accountRoutes, contextRoutes, type LiveServices } from "./routes/contex
 import { ruleRoutes } from "./routes/rules";
 import { verdictRoutes } from "./routes/verdicts";
 
+export const HEALTH_DB_TIMEOUT_MS = 2_000;
+
+/** `select 1`, but give up after HEALTH_DB_TIMEOUT_MS so a hung connection can't stall /health. */
+async function dbAnswers(db: Db): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<false>((r) => (timer = setTimeout(() => r(false), HEALTH_DB_TIMEOUT_MS)));
+  try {
+    return await Promise.race([db.execute(sql`select 1`).then(() => true), timeout]);
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export interface AppOptions {
   /** Built Connect page (apps/web/dist). Left out in tests: /connect then answers 404. */
   webDir?: string;
@@ -37,14 +52,9 @@ export function createApp(db: Db, cfg: AuthConfig, live?: LiveServices, opts: Ap
     }),
   );
 
-  app.get("/health", async (c) => {
-    try {
-      await db.execute(sql`select 1`);
-      return c.json({ ok: true, db: "ok", time: new Date(cfg.now()).toISOString() });
-    } catch {
-      return c.json({ ok: false, db: "down", time: new Date(cfg.now()).toISOString() }, 503);
-    }
-  });
+  // Railway's healthcheck. Always 200 while the process is up: a Neon blip shouldn't get a
+  // healthy server restarted. `db` says whether the database answered within HEALTH_DB_TIMEOUT_MS.
+  app.get("/health", async (c) => c.json({ ok: true, db: await dbAnswers(db) }));
 
   app.route("/auth", authRoutes(db, cfg));
 

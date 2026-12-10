@@ -100,6 +100,14 @@ describe("/v1 needs a session", () => {
     const { app } = await testApp();
     const res = await app.request("/health");
     expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ ok: true, db: "ok" });
+    expect(await res.json()).toEqual({ ok: true, db: true });
+  });
+
+  it("/health stays 200 with db: false when the database is down", async () => {
+    const { app, db } = await testApp();
+    await (db as unknown as { $client: { close: () => Promise<void> } }).$client.close(); // PGlite: shut the database
+    const res = await app.request("/health");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, db: false });
   });
 });

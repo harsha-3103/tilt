@@ -2,7 +2,14 @@
   "name": "tilt",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@12.28.0",
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
+    "build": "pnpm install --frozen-lockfile && pnpm --filter web build && pnpm --filter server build",
+    "start": "pnpm --filter server start",
+    "migrate": "pnpm --filter server db:migrate",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "fetch:idl": "tsx scripts/fetch-idl.ts",

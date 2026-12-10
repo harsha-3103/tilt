@@ -89,3 +89,15 @@ Flow:
 Dev shortcut: after signing in once, `pnpm --filter @tilt/server seed:wallet <YOUR_WALLET>` locks the 3 demo rules for your real wallet, straight in the database (`src/dev/seedDemoRules.ts`). Run it twice and nothing doubles: a rule with the same WHEN / IF / THEN is skipped.
 Read first: `entrypoints/background.ts` (top comment, then `doRefresh`), then `lib/sync.ts`, then `apps/web/src/connect.ts`.
 Try it: change `LOCAL_HOLD_MS` in `lib/sync.ts` to `0` and run `pnpm test`: the "local wins" test fails, because the server now always wins, even a refresh that started 2 seconds after your trade. Or change `SERVER_URL` in `packages/core/src/config.ts` when the Railway URL exists: that one line moves the extension, the Connect page link and CORS together.
+
+## Module 7: deploying the server to Railway (one service)
+One service serves everything: the API, the Connect page at `/connect`, and the jobs.
+Flow on Railway: the `Dockerfile` at the repo root is picked up automatically -> `pnpm run build` (install from the lockfile, build `apps/web` into `apps/web/dist`, typecheck the server) -> before each deploy goes live, Railway runs the **pre-deploy command** `pnpm migrate` (migrations once per deploy, on the direct `DATABASE_URL`) -> `pnpm start` -> Railway waits for `GET /health` to answer 2xx.
+Things to know:
+- **Why a Dockerfile, not railway.json**: Railway deprecated `railway.json` (new services can't use it, and it stops being read on 1 Jan 2027). Its replacement, `.railway/railway.ts`, needs the Railway CLI and its docs don't yet show a pre-deploy command. A Dockerfile is always used when present. The two settings it can't hold (pre-deploy command, healthcheck path) are set once in the dashboard.
+- **No compile step for core**: the server runs TypeScript with `tsx` (now a runtime dependency), so `@tilt/core`'s `.ts` source resolves as-is. `pnpm --filter server build` is a strict typecheck, so a type error fails the deploy.
+- **Boot checks** (`src/env.ts`): if any of `DATABASE_URL_POOLED`, `COINGECKO_API_KEY`, `HELIUS_API_KEY`, `PUBLIC_URL` is missing, the server exits with one line naming only the missing ones. In production it also refuses to start without the Connect build.
+- **PUBLIC_URL** is the server's public address: the sign-in message's domain, and the only web origin CORS allows (plus the pinned extension). It must equal `SERVER_URL` in `packages/core/src/config.ts`, which is what the extension calls.
+- **/health** is always 200 while the process runs, with `db: true/false` (ping capped at 2 s), so a database blip doesn't get a healthy server restarted.
+Read first: `Dockerfile` (short, commented), then `apps/server/src/index.ts`.
+Try it: `PORT=8788 NODE_ENV=production PUBLIC_URL= pnpm start` and read the one-line error. Then set `PUBLIC_URL=http://localhost:8788` and `curl localhost:8788/health`.

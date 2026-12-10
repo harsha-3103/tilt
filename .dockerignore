@@ -1,0 +1,15 @@
+# Secrets never go into the image: Railway passes them as environment variables.
+.env
+.env.*
+!.env.example
+**/.dev-session
+
+# Rebuilt inside the image.
+**/node_modules
+**/dist
+**/.output
+**/.wxt
+
+.git
+.DS_Store
+*.log
