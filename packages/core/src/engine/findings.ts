@@ -1,7 +1,7 @@
 // The findings JSON: the ONLY thing the AI coach sees about a trader's record. Every number here is
 // computed by the engine; the only text is the engine's own template sentence and fixed labels.
 import type { Episode } from "./record/episodes";
-import { runDiscovery, TESTS, type Label, type TestId } from "./record/engine";
+import { runDiscovery, SEVERE_LOSS_DEFINITION, TESTS, type Label, type TestId } from "./record/engine";
 import type { EpisodeFacts } from "./behaviour/episode-facts";
 
 export const ENGINE_VERSION = "v3-minimal" as const;
@@ -34,9 +34,9 @@ export interface TestFinding {
   label: Label;
   descriptiveOnly: boolean;
   n_in: number;
-  bad_in: number;
+  severe_loss_in: number;
   n_out: number;
-  bad_out: number;
+  severe_loss_out: number;
   rate_in: number | null;
   rate_out: number | null;
   shrunk_in: number;
@@ -56,6 +56,9 @@ export interface TestFinding {
 
 export interface Findings {
   engineVersion: typeof ENGINE_VERSION;
+  /** The outcome every test counts: a severe-loss outcome (see outcomeDefinition). */
+  outcomeName: "severe_loss";
+  outcomeDefinition: typeof SEVERE_LOSS_DEFINITION;
   computedAt: number;
   seed: number;
   B: number;
@@ -65,7 +68,8 @@ export interface Findings {
     episodes: number;
     completeEpisodes: number;
     closedWithOutcome: number;
-    bad: number;
+    /** Closed episodes with a severe-loss outcome. */
+    severeLoss: number;
     liquidated: number;
     baseRate: number;
     sessions: number;
@@ -104,10 +108,12 @@ export function buildFindings(input: FindingsInput): Findings {
   const descriptiveOnly = new Set<TestId>(DESCRIPTIVE_ONLY);
   const d = runDiscovery(input.episodes, input.facts, { seed: input.seed, B: input.B, descriptiveOnly });
   const q = bhAdjusted(d.tests.map((t) => t.pForBh));
-  const closed = input.episodes.filter((e) => e.bad !== null);
+  const closed = input.episodes.filter((e) => e.severeLoss !== null);
   const h = input.history;
   return {
     engineVersion: ENGINE_VERSION,
+    outcomeName: "severe_loss",
+    outcomeDefinition: SEVERE_LOSS_DEFINITION,
     computedAt: input.now,
     seed: input.seed,
     B: d.B,
@@ -117,7 +123,7 @@ export function buildFindings(input: FindingsInput): Findings {
       episodes: input.episodes.length,
       completeEpisodes: input.episodes.filter((e) => e.complete).length,
       closedWithOutcome: d.closedKnown,
-      bad: d.badTotal,
+      severeLoss: d.severeLossTotal,
       liquidated: closed.filter((e) => e.liquidated).length,
       baseRate: d.p0,
       sessions: d.sessions,
@@ -133,11 +139,11 @@ export function buildFindings(input: FindingsInput): Findings {
         label: c.label,
         descriptiveOnly: descriptiveOnly.has(c.test_id),
         n_in: c.n_in,
-        bad_in: c.bad_in,
+        severe_loss_in: c.severe_loss_in,
         n_out: c.n_out,
-        bad_out: c.bad_out,
-        rate_in: c.n_in ? c.bad_in / c.n_in : null,
-        rate_out: c.n_out ? c.bad_out / c.n_out : null,
+        severe_loss_out: c.severe_loss_out,
+        rate_in: c.n_in ? c.severe_loss_in / c.n_in : null,
+        rate_out: c.n_out ? c.severe_loss_out / c.n_out : null,
         shrunk_in: c.shrunk_in,
         shrunk_out: c.shrunk_out,
         comparison_score: c.comparison_score,

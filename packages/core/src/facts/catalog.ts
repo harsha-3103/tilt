@@ -285,11 +285,11 @@ const defs: FactDef[] = [
     description: "A stop moved further from price while the position is under water.",
   },
   {
-    id: "day_loss_pct", verified: true, label: "today's loss",
+    id: "day_loss_pct", verified: true, label: "Daily trading damage (realised)",
     kind: "number",
     unit: "pct",
     range: { min: 0, max: 100 },
-    subject: "today's realised loss",
+    subject: "my daily trading damage (realised)",
     description: "Net realised loss today as % of the account value first seen today (\"since first seen today\").",
   },
   {

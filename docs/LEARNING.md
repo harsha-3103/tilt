@@ -123,9 +123,9 @@ A separate lab that implements the frozen math spec (`math-lab/SPEC.md`, v3-mini
   - today's loss
 - **Layer 3, "your record" (`src/core/episodes/`, `src/core/discovery/`).**
   - Your history is split into **episodes** (first open → full close).
-  - Each episode is marked **bad** if it lost half its collateral or more, or was liquidated.
-  - Then **8 fixed questions** are asked, e.g. "do trades opened within 15 min of a loss go badly more often?"
-  - A result only becomes a **pattern** if it passes a luck check. That check shuffles labels only inside the same week, so a bad *week* can't masquerade as a bad *habit*. It must also hold in both halves of your history.
+  - Each episode is marked as a **severe-loss outcome** if it lost at least 50% of the collateral committed, or was liquidated.
+  - Then **8 fixed questions** are asked, e.g. "are trades opened within 15 min of a loss associated with more severe-loss outcomes in your history?"
+  - A result only becomes a **pattern** if it passes a luck check. That check shuffles labels only inside the same week, so a rough *week* can't masquerade as a *habit*. It must also hold in both halves of your history.
   - Otherwise the result is an **early sign** (counts only, no rule suggested) or **not enough data**.
 
 **What the simulations showed:**

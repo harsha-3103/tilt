@@ -32,9 +32,9 @@ export interface CoachJson {
   test_id: TestId;
   condition: string;
   n_in: number;
-  bad_in: number;
+  severe_loss_in: number;
   n_out: number;
-  bad_out: number;
+  severe_loss_out: number;
   shrunk_in: number;
   shrunk_out: number;
   comparison_score: number | null;
@@ -65,7 +65,7 @@ export interface TestResult {
 export interface DiscoveryResult {
   episodesTotal: number;
   closedKnown: number;
-  badTotal: number;
+  severeLossTotal: number;
   p0: number;
   sessions: number;
   weeks: number;
@@ -101,7 +101,7 @@ export function sessionIndex(sessions: { start: number }[], t: number): number {
 export interface Row {
   id: string;
   openAt: number;
-  bad: boolean;
+  severeLoss: boolean;
   session: number;
   /** Week the episode's SESSION starts in (a session is never split across weeks). */
   week: number;
@@ -112,33 +112,40 @@ export interface Row {
 export function rowsOf(eps: Episode[], facts: Record<string, EpisodeFacts>): Row[] {
   const sessions = sessionsOf(eps);
   return eps
-    .filter((e) => e.bad !== null)
+    .filter((e) => e.severeLoss !== null)
     .sort((a, b) => a.openAt - b.openAt)
     .map((e) => {
       const s = sessionIndex(sessions, e.openAt);
       const f = facts[e.id]!;
-      return { id: e.id, openAt: e.openAt, bad: e.bad!, session: s, week: weekStart(sessions[s]?.start ?? e.openAt), labels: TESTS.map((t) => f[t.key] as boolean | null) };
+      return { id: e.id, openAt: e.openAt, severeLoss: e.severeLoss!, session: s, week: weekStart(sessions[s]?.start ?? e.openAt), labels: TESTS.map((t) => f[t.key] as boolean | null) };
     });
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** The coach's template sentence: restates counts only; never a warning when the group did better. */
-export function sentence(t: (typeof TESTS)[number], c: Pick<CoachJson, "n_in" | "bad_in" | "n_out" | "bad_out" | "label">): string {
-  const tail = "an observation from your history, not a prediction.";
+/** What "severe-loss outcome" means, word for word wherever it is shown. */
+export const SEVERE_LOSS_DEFINITION = "lost at least 50% of the collateral committed, or liquidated";
+/** Every finding ends with this. */
+export const FINDING_TAIL = "An observation from your history, not proof.";
+const share = (x: number, n: number) => `${x} of ${n} ${n === 1 ? "trade" : "trades"} (${Math.round((x / n) * 100)}%)`;
+
+/**
+ * The coach's template sentence: counts next to every rate; "associated with … in your history",
+ * never "causes"; neutral (never a warning) when the group did no worse; always ends with FINDING_TAIL.
+ */
+export function sentence(t: (typeof TESTS)[number], c: Pick<CoachJson, "n_in" | "severe_loss_in" | "n_out" | "severe_loss_out" | "label">): string {
   if (c.label === "not enough data")
-    return `${plural(c.n_in, "trade", "trades")} so far ${t.cond}: not enough to say anything yet (5 are needed).`;
-  if (c.n_out === 0) return `All ${c.n_in} of your trades with a known outcome ${t.cond}, so there is nothing to compare them with. ${cap(tail)}`;
-  const rin = c.bad_in / c.n_in;
-  const rout = c.bad_out / c.n_out;
-  const head = `${c.bad_in} of your ${c.n_in} trades that ${t.cond} went badly (lost half the stake or more)`;
-  if (rin < rout) return `${head}: less often than your other trades (${c.bad_out} of ${c.n_out}). ${cap(tail)}`;
-  if (rin === rout) return `${head}: about as often as your other trades (${c.bad_out} of ${c.n_out}). ${cap(tail)}`;
+    return `${plural(c.n_in, "trade", "trades")} so far ${t.cond}: not enough to say anything yet (5 are needed). ${FINDING_TAIL}`;
+  if (c.n_out === 0) return `All ${c.n_in} of your trades with a known outcome ${t.cond}, so there is nothing to compare them with. ${FINDING_TAIL}`;
+  const rin = c.severe_loss_in / c.n_in;
+  const rout = c.severe_loss_out / c.n_out;
+  const head = `Trades that ${t.cond}: ${share(c.severe_loss_in, c.n_in)} had a severe-loss outcome (${SEVERE_LOSS_DEFINITION}), vs ${share(c.severe_loss_out, c.n_out)} of your other trades`;
+  if (rin < rout) return `${head}. In your history this group had severe losses less often, so there is no link to report. ${FINDING_TAIL}`;
+  if (rin === rout) return `${head}. In your history the rates are the same, so there is no link to report. ${FINDING_TAIL}`;
   if (c.label === "pattern")
-    return `${head}, vs ${c.bad_out} of ${c.n_out} otherwise. Pattern: this held up under the luck check and in both halves of your history. It is associated with bad outcomes; ${tail}`;
-  return `${head}, vs ${c.bad_out} of ${c.n_out} otherwise. Early sign: ${tail}`;
+    return `${head}. In your history this is associated with more severe-loss outcomes; it held up under the luck check and in both halves of your history. ${FINDING_TAIL}`;
+  return `${head}. Early sign: in your history this is associated with more severe-loss outcomes, but it hasn't passed every check. ${FINDING_TAIL}`;
 }
-const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 
 export interface EngineOptions {
   B?: number;
@@ -154,14 +161,14 @@ export function runTests(rows: Row[], opts: EngineOptions = {}): Omit<DiscoveryR
   const B = opts.B ?? B_REAL;
   const seed = opts.seed ?? 1;
   const N = rows.length;
-  const badTotal = rows.filter((r) => r.bad).length;
-  const p0 = baseRate(badTotal, N);
+  const severeLossTotal = rows.filter((r) => r.severeLoss).length;
+  const p0 = baseRate(severeLossTotal, N);
   const partial = TESTS.map((t, k) => {
     const elig = rows.filter((r) => r.labels[k] !== null);
-    const obs: Obs[] = elig.map((r) => ({ label: r.labels[k]!, bad: r.bad, week: r.week, session: r.session }));
+    const obs: Obs[] = elig.map((r) => ({ label: r.labels[k]!, severeLoss: r.severeLoss, week: r.week, session: r.session }));
     const inG = elig.filter((r) => r.labels[k]);
     const outG = elig.filter((r) => !r.labels[k]);
-    const nIn = inG.length, xIn = inG.filter((r) => r.bad).length, nOut = outG.length, xOut = outG.filter((r) => r.bad).length;
+    const nIn = inG.length, xIn = inG.filter((r) => r.severeLoss).length, nOut = outG.length, xOut = outG.filter((r) => r.severeLoss).length;
     const tObs = tStat(obs);
     // Permute only when the test can be a pattern at all; otherwise p stays unreported (= 1 in BH).
     let perm: PermResult | null = null;
@@ -192,14 +199,14 @@ export function runTests(rows: Row[], opts: EngineOptions = {}): Omit<DiscoveryR
       { name: "passed the null simulation", pass: !opts.descriptiveOnly?.has(x.t.id), detail: opts.descriptiveOnly?.has(x.t.id) ? "descriptive only" : "ok" },
     ];
     const label: Label = x.nIn < MIN_IN_EARLY ? "not enough data" : gates.every((g) => g.pass) ? "pattern" : "early sign";
-    const examples = [...x.inG].sort((a, b) => Number(b.bad) - Number(a.bad) || b.openAt - a.openAt).slice(0, 3).map((r) => r.id);
+    const examples = [...x.inG].sort((a, b) => Number(b.severeLoss) - Number(a.severeLoss) || b.openAt - a.openAt).slice(0, 3).map((r) => r.id);
     const coachBase = {
       test_id: x.t.id,
       condition: x.t.cond,
       n_in: x.nIn,
-      bad_in: x.xIn,
+      severe_loss_in: x.xIn,
       n_out: x.nOut,
-      bad_out: x.xOut,
+      severe_loss_out: x.xOut,
       shrunk_in: shrunk(x.xIn, x.nIn, p0),
       shrunk_out: shrunk(x.xOut, x.nOut, p0),
       comparison_score: opts.fast || x.nOut === 0 || x.nIn === 0 ? null : comparisonScore(x.xIn, x.nIn, x.xOut, x.nOut, p0, M),
@@ -223,7 +230,7 @@ export function runTests(rows: Row[], opts: EngineOptions = {}): Omit<DiscoveryR
       nullLabels: rows.length - x.elig.length,
     };
   });
-  return { closedKnown: N, badTotal, p0, weeks: new Set(rows.map((r) => r.week)).size, B, seed, tests };
+  return { closedKnown: N, severeLossTotal, p0, weeks: new Set(rows.map((r) => r.week)).size, B, seed, tests };
 }
 const fmtT = (t: number | null) => (t === null ? "n/a" : `${(t * 100).toFixed(1)} pts`);
 

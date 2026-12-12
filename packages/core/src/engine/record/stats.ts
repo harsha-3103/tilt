@@ -45,7 +45,7 @@ export function probit(p: number): number {
 export const M = 10;
 
 /** Trader base rate, smoothed so it is never exactly 0 or 1: p0 = (B + 0.5) / (N + 1). */
-export const baseRate = (bad: number, n: number) => (bad + 0.5) / (n + 1);
+export const baseRate = (severe: number, n: number) => (severe + 0.5) / (n + 1);
 
 /** Shrunk rate θ̂ = (x + m·p0) / (n + m). */
 export const shrunk = (x: number, n: number, p0: number, m = M) => (x + m * p0) / (n + m);
@@ -99,14 +99,14 @@ export function comparisonScore(xIn: number, nIn: number, xOut: number, nOut: nu
 /** One eligible episode as the test sees it. */
 export interface Obs {
   label: boolean;
-  bad: boolean;
+  severeLoss: boolean;
   week: number;
   session: number;
 }
 
 export interface Unit {
   n: number;
-  bad: number;
+  severeLosses: number;
 }
 interface Week {
   units: Unit[];
@@ -123,11 +123,11 @@ export interface PermResult {
   weeksBySession: number;
 }
 
-/** T = bad rate in − bad rate out. Null when either side is empty. */
-export function tStat(obs: Pick<Obs, "label" | "bad">[]): number | null {
+/** T = severe-loss rate in − severe-loss rate out. Null when either side is empty. */
+export function tStat(obs: Pick<Obs, "label" | "severeLoss">[]): number | null {
   let nIn = 0, xIn = 0, nOut = 0, xOut = 0;
   for (const o of obs) {
-    if (o.label) { nIn++; if (o.bad) xIn++; } else { nOut++; if (o.bad) xOut++; }
+    if (o.label) { nIn++; if (o.severeLoss) xIn++; } else { nOut++; if (o.severeLoss) xOut++; }
   }
   return nIn && nOut ? xIn / nIn - xOut / nOut : null;
 }
@@ -148,7 +148,7 @@ export function strata(obs: Obs[]): Week[] {
     const groups = constant ? [...sessions.values()] : list.map((o) => [o]);
     const inU = groups.filter((g) => g[0]!.label);
     const outU = groups.filter((g) => !g[0]!.label);
-    const toUnit = (g: Obs[]): Unit => ({ n: g.length, bad: g.filter((o) => o.bad).length });
+    const toUnit = (g: Obs[]): Unit => ({ n: g.length, severeLosses: g.filter((o) => o.severeLoss).length });
     out.push({ units: [...inU.map(toUnit), ...outU.map(toUnit)], inCount: inU.length, bySession: constant });
   }
   return out;
@@ -163,11 +163,11 @@ export function permutationTest(obs: Obs[], B: number, r: () => number): PermRes
   if (tObs === null) return null;
   const ws = strata(obs);
   const informative = ws.filter((w) => w.inCount > 0 && w.inCount < w.units.length);
-  // Totals are fixed; only the in-group's (n, bad) changes, so T needs two sums per permutation.
+  // Totals are fixed; only the in-group's (n, severe losses) changes, so T needs two sums per permutation.
   let N = 0, X = 0, nFixed = 0, xFixed = 0;
   for (const w of ws) {
-    for (const u of w.units) { N += u.n; X += u.bad; }
-    if (w.inCount === w.units.length) for (const u of w.units) { nFixed += u.n; xFixed += u.bad; }
+    for (const u of w.units) { N += u.n; X += u.severeLosses; }
+    if (w.inCount === w.units.length) for (const u of w.units) { nFixed += u.n; xFixed += u.severeLosses; }
   }
   const idx = informative.map((w) => Int32Array.from(w.units.keys()));
   let hits = 0;
@@ -182,7 +182,7 @@ export function permutationTest(obs: Obs[], B: number, r: () => number): PermRes
         const pick = i + Math.floor(r() * (ix.length - i));
         const tmp = ix[i]!; ix[i] = ix[pick]!; ix[pick] = tmp;
         const u = w.units[ix[i]!]!;
-        nIn += u.n; xIn += u.bad;
+        nIn += u.n; xIn += u.severeLosses;
       }
     }
     const nOut = N - nIn;

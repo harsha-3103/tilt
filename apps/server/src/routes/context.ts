@@ -105,7 +105,7 @@ async function engineBlock(db: Db, live: LiveServices, userId: string, wallet: s
   if (live.dayStart) {
     const ds = await live.dayStart.get(userId, tz, ctx.accountValueUsd);
     if (ds) eng.dayStart = ds;
-    else why.push("no account value seen today yet: today's loss % unknown");
+    else why.push("no account value seen today yet: daily trading damage (realised) unknown");
   }
 
   return { eng, findings, why };

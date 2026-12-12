@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { rowsOf } from "../src/engine/record/engine";
 import { calibrateNull, nullHistory, runNull, templateOf } from "../src/engine/record/sim";
 import { fgPoints, replayAsset, type HourRow } from "../src/engine/weather/replay";
-import { plain, runWallet, same, type WalletFixture } from "./helpers/engine";
+import { fromLab, plain, runWallet, same, type WalletFixture } from "./helpers/engine";
 
 const DIR = new URL("./fixtures/engine/", import.meta.url);
 const gz = <T>(name: string): T => JSON.parse(gunzipSync(readFileSync(new URL(name, DIR))).toString("utf8")) as T;
@@ -24,10 +24,10 @@ const results = new Map(fx.wallets.map((w) => [w.label, runWallet(w, fx.seed)]))
 describe.skipIf(!HAVE_REAL)(`engine parity with the math lab on 4 real wallets${HAVE_REAL ? "" : ` (skipped: ${HOW})`}`, () => {
   for (const w of fx.wallets) {
     const r = () => results.get(w.label)!;
-    it(`${w.label}: episodes identical (${w.expected.episodes.length})`, () => expect(same(plain(r().eps), w.expected.episodes)).toBeNull());
-    it(`${w.label}: T1-T8 facts and Layer 2 history facts identical`, () => expect(same(plain(r().facts), w.expected.facts)).toBeNull());
+    it(`${w.label}: episodes identical (${w.expected.episodes.length})`, () => expect(same(plain(r().eps), fromLab(w.expected.episodes))).toBeNull());
+    it(`${w.label}: T1-T8 facts and Layer 2 history facts identical`, () => expect(same(plain(r().facts), fromLab(w.expected.facts))).toBeNull());
     it(`${w.label}: discovery identical (counts, shrinkage, score, p, BH, halves, labels, coach JSON)`, () =>
-      expect(same(plain(r().discovery), w.expected.discovery)).toBeNull());
+      expect(same(plain(r().discovery), fromLab(w.expected.discovery))).toBeNull());
   }
 
   it("PnL reconciles with Jupiter's own fields on all 599 closed episodes", () => {
@@ -45,9 +45,9 @@ describe.skipIf(!HAVE_REAL)(`engine parity with the math lab on 4 real wallets${
     const { eps, facts } = results.get("Wallet A")!;
     const tpl = templateOf(rowsOf(eps, facts));
     const par = calibrateNull(tpl);
-    expect(same(plain(par), sim.nullPar)).toBeNull();
+    expect(same(plain(par), fromLab(sim.nullPar))).toBeNull();
     const run = runNull(sim.histories, (r) => nullHistory(tpl, par, r), sim.seed);
-    expect(same(plain(run), sim.result)).toBeNull();
+    expect(same(plain(run), fromLab(sim.result))).toBeNull();
     expect(run.anyPatternRate).toBeLessThan(0.1);
   });
 });
