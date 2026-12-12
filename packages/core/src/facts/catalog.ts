@@ -21,6 +21,19 @@ export const FACT_IDS = [
   "funding_crowding_pct",
   "trending",
   "us_market_open",
+  // v3-minimal engine facts (math lab, verified). The coach offers these.
+  "cooldown_min",
+  "risk_pct",
+  "collateral_exposure_pct",
+  "size_ratio",
+  "chase_z",
+  "no_stop_at_open",
+  "added_to_loser",
+  "stop_widened_underwater",
+  "day_loss_pct",
+  "volatility",
+  "trend",
+  "mood",
 ] as const;
 
 export type FactId = (typeof FACT_IDS)[number];
@@ -50,6 +63,13 @@ interface Base {
    * Readback skips the "when I ..." part if a rule targets nothing else. Omitted = any action.
    */
   onlyFor?: readonly ActionType[];
+  /**
+   * An older fact that overlaps a verified v3-minimal fact. Kept unchanged so existing rules behave
+   * exactly as before; the coach doesn't offer it for new rules.
+   */
+  legacy?: true;
+  /** Computed by the v3-minimal engine (ported from the math lab, parity-tested). */
+  verified?: true;
 }
 export interface NumberFact extends Base {
   kind: "number";
@@ -97,7 +117,7 @@ const defs: FactDef[] = [
     description: "USD size this action opens, adds or reduces (not the whole position).",
   },
   {
-    id: "risk_pct_of_account", label: "risk",
+    id: "risk_pct_of_account", legacy: true, label: "risk",
     kind: "number",
     unit: "pct",
     range: { min: 0, max: 100 },
@@ -123,7 +143,7 @@ const defs: FactDef[] = [
     description: "How far a moved stop went from the old one, in %. Positive = further from price (looser).",
   },
   {
-    id: "adding_to_loser", label: "adding to loser",
+    id: "adding_to_loser", legacy: true, label: "adding to loser",
     kind: "boolean",
     subject: "adding to a loser",
     whenTrue: "I add to a losing position",
@@ -131,7 +151,7 @@ const defs: FactDef[] = [
     description: "True when adding to a position that is currently under water.",
   },
   {
-    id: "losses_today", label: "losses today",
+    id: "losses_today", legacy: true, label: "losses today",
     kind: "number",
     unit: "count",
     range: { min: 0, max: 100 },
@@ -139,7 +159,7 @@ const defs: FactDef[] = [
     description: "Number of losing trades closed today.",
   },
   {
-    id: "minutes_since_last_loss", label: "time since last loss",
+    id: "minutes_since_last_loss", legacy: true, label: "time since last loss",
     kind: "number",
     unit: "minutes",
     range: { min: 0, max: 10_080 },
@@ -147,7 +167,7 @@ const defs: FactDef[] = [
     description: "Minutes since the last losing trade closed.",
   },
   {
-    id: "run_up_1h_pct", label: "1h move",
+    id: "run_up_1h_pct", legacy: true, label: "1h move",
     kind: "number",
     unit: "pct",
     range: { min: -100, max: 1000 },
@@ -155,7 +175,7 @@ const defs: FactDef[] = [
     description: "Price change of the asset over the last hour, in % (negative = down). CoinGecko.",
   },
   {
-    id: "run_up_4h_pct", label: "4h move",
+    id: "run_up_4h_pct", legacy: true, label: "4h move",
     kind: "number",
     unit: "pct",
     range: { min: -100, max: 1000 },
@@ -163,7 +183,7 @@ const defs: FactDef[] = [
     description: "Price change of the asset over the last 4 hours, in % (negative = down). CoinGecko.",
   },
   {
-    id: "stop_vs_volatility", label: "stop distance vs typical move",
+    id: "stop_vs_volatility", legacy: true, label: "stop distance vs typical move",
     kind: "number",
     unit: "ratio",
     range: { min: 0, max: 100 },
@@ -171,7 +191,7 @@ const defs: FactDef[] = [
     description: "Stop distance divided by the asset's typical move. Below 1 = the stop sits inside normal noise.",
   },
   {
-    id: "funding_crowding_pct", label: "crowding",
+    id: "funding_crowding_pct", legacy: true, label: "crowding",
     kind: "number",
     unit: "pct",
     range: { min: 0, max: 100 },
@@ -193,6 +213,105 @@ const defs: FactDef[] = [
     whenTrue: "the US stock market is open",
     whenFalse: "the US stock market is closed",
     description: "Mon-Fri 9:30-16:00 New York time. Holidays are not counted.",
+  },
+  // ---------- v3-minimal engine facts (verified in the math lab) ----------
+  {
+    id: "cooldown_min", verified: true, label: "time since last losing close",
+    kind: "number",
+    unit: "minutes",
+    range: { min: 0, max: 10_080 },
+    subject: "the time since my last losing trade closed",
+    description: "Minutes since the last position closed with a net loss after fees. Unknown if there's none on record.",
+  },
+  {
+    id: "risk_pct", verified: true, label: "risk",
+    kind: "number",
+    unit: "pct",
+    range: { min: 0, max: 100 },
+    subject: "my planned risk",
+    description: "With a stop only: (size x distance from entry to stop + estimated fees) as % of account value.",
+  },
+  {
+    id: "collateral_exposure_pct", verified: true, label: "capital committed",
+    kind: "number",
+    unit: "pct",
+    range: { min: 0, max: 100 },
+    subject: "the capital I commit",
+    description: "Without a stop only: collateral as % of account value. Capital committed, not risk.",
+  },
+  {
+    id: "size_ratio", verified: true, label: "size vs my usual",
+    kind: "number",
+    unit: "ratio",
+    range: { min: 0, max: 1000 },
+    onlyFor: ["open"],
+    subject: "my opening size compared to my usual",
+    description: "Opening size divided by the median of my previous (up to 19) opening sizes. Needs 5 earlier openings.",
+  },
+  {
+    id: "chase_z", verified: true, label: "chase score",
+    kind: "number",
+    unit: "ratio",
+    range: { min: -100, max: 100 },
+    onlyFor: ["open", "add"],
+    subject: "how hard I'm chasing the last hour's move",
+    description: "The last hour's move in my direction, in units of normal hourly volatility. Above 2 = chasing. CoinGecko.",
+  },
+  {
+    id: "no_stop_at_open", verified: true, label: "no stop at open",
+    kind: "boolean",
+    onlyFor: ["open"],
+    subject: "opening without a stop",
+    whenTrue: "I open without a stop",
+    whenFalse: "I open with a stop",
+    description: "An open with no stop attached in the same transaction.",
+  },
+  {
+    id: "added_to_loser", verified: true, label: "adding to a loser",
+    kind: "boolean",
+    onlyFor: ["add"],
+    subject: "adding to a losing position",
+    whenTrue: "I add to a losing position",
+    whenFalse: "I add to a position that isn't losing",
+    description: "An add while the position is under water at the current price.",
+  },
+  {
+    id: "stop_widened_underwater", verified: true, label: "stop widened under water",
+    kind: "boolean",
+    onlyFor: ["move_stop"],
+    subject: "widening my stop while losing",
+    whenTrue: "I move my stop further away while the position is losing",
+    whenFalse: "I'm not widening a stop on a losing position",
+    description: "A stop moved further from price while the position is under water.",
+  },
+  {
+    id: "day_loss_pct", verified: true, label: "today's loss",
+    kind: "number",
+    unit: "pct",
+    range: { min: 0, max: 100 },
+    subject: "today's realised loss",
+    description: "Net realised loss today as % of the account value first seen today (\"since first seen today\").",
+  },
+  {
+    id: "volatility", verified: true, label: "volatility",
+    kind: "text",
+    values: ["low", "normal", "high"],
+    subject: "the market's volatility",
+    description: "The asset's volatility state now (hourly, vs its own last 360 days). CoinGecko.",
+  },
+  {
+    id: "trend", verified: true, label: "trend",
+    kind: "text",
+    values: ["down", "ranging", "up"],
+    subject: "the market trend",
+    description: "The asset's 24-hour trend state now. CoinGecko.",
+  },
+  {
+    id: "mood", verified: true, label: "market mood",
+    kind: "text",
+    values: ["extreme_fear", "fear", "neutral", "greed", "extreme_greed"],
+    subject: "the market mood",
+    description: "Fear & Greed zone from the latest published value. CoinGecko.",
   },
 ];
 
@@ -217,6 +336,18 @@ export interface FactValues {
   funding_crowding_pct: number;
   trending: boolean;
   us_market_open: boolean;
+  cooldown_min: number;
+  risk_pct: number;
+  collateral_exposure_pct: number;
+  size_ratio: number;
+  chase_z: number;
+  no_stop_at_open: boolean;
+  added_to_loser: boolean;
+  stop_widened_underwater: boolean;
+  day_loss_pct: number;
+  volatility: "low" | "normal" | "high";
+  trend: "down" | "ranging" | "up";
+  mood: "extreme_fear" | "fear" | "neutral" | "greed" | "extreme_greed";
 }
 
 /** Output of computeFacts: values plus the numbers behind them, for the checker's reasons. */

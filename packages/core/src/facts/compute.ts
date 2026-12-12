@@ -4,6 +4,9 @@
 import type { Action, Side } from "../action";
 import type { PositionContext } from "../adapters/jupiter/normalize";
 import type { FactValues, Facts } from "./catalog";
+import { chaseZ, collateralExposurePct, cooldownMin, dayLossPct, riskPct, sizeRatio } from "../engine/behaviour/live";
+import type { TrendBucket, VolBucket } from "../engine/weather/hysteresis";
+import type { Zone } from "../engine/weather/sentiment";
 
 /** An open position, plus the collateral we need for resulting leverage and no-stop risk. */
 export interface FactPosition extends PositionContext {
@@ -14,6 +17,8 @@ export interface TodaySummary {
   lossesToday: number;
   /** When the last losing trade closed, ms since epoch. Absent = no loss on record. */
   lastLossAt?: number;
+  /** Net USD of every trade closed today, after fees (negative = a loss). Absent = unknown. */
+  realisedUsd?: number;
 }
 
 /** Per-asset market numbers, prepared by the server from CoinGecko. */
@@ -39,6 +44,24 @@ export interface MarketSnapshot {
   at?: number;
 }
 
+/**
+ * Inputs the server precomputes for the v3-minimal engine facts. The action-dependent facts are
+ * computed from these at click time, with the math lab's own functions. Every part is optional:
+ * a missing part leaves its facts unknown (rules on them are skipped), never a guess.
+ */
+export interface EngineInputs {
+  /** Per asset, the last completed hour's market weather (Layer 1). */
+  weather?: Record<string, { volatility: VolBucket | null; trend: TrendBucket | null; mood: Zone | null; sigma: number | null; hourAt: number }>;
+  /** Per asset, the price about 60 minutes before `now` (1-min snapshot, else 5-min chart, within ±3 min). */
+  price60mAgo?: Record<string, { price: number; at: number; source: "1m" | "5m" }>;
+  /** When the last position closed with a net loss after fees. null = none on record. */
+  lastLosingCloseAt?: number | null;
+  /** Opening sizes (USD) of the previous episodes, oldest first; the last 19 are used. */
+  previousOpenings?: number[];
+  /** The first account value seen today (trader's timezone). */
+  dayStart?: { accountValueUsd: number; firstSeenAt: number };
+}
+
 export interface FactContext {
   /** Current time, ms since epoch. Passed in (not Date.now()) so tests are repeatable. */
   now: number;
@@ -49,6 +72,7 @@ export interface FactContext {
   prices?: Record<string, number>;
   today?: TodaySummary;
   market?: MarketSnapshot;
+  engine?: EngineInputs;
 }
 
 /**
@@ -207,5 +231,105 @@ export function computeFacts(a: Action, ctx: FactContext): Facts {
 
   v.us_market_open = usMarketOpen(ctx.now);
 
+  // v3-minimal engine facts. Fail open: if anything here throws, these facts stay unknown.
+  try {
+    engineFacts(a, ctx, { asset, side, pos, price, res }, v, notes);
+  } catch {
+    // Missing facts skip their rules; the legacy facts above are unaffected.
+  }
+
   return { values: v, notes };
+}
+
+interface Known {
+  asset?: string;
+  side?: Side;
+  pos?: FactPosition;
+  price?: number;
+  res: Resulting;
+}
+
+/** Entry of the position after this action: Jupiter's size-weighted (harmonic) average. */
+function entryAfter(a: Action, k: Known): number | undefined {
+  if (a.type === "open") return k.price;
+  if (!k.pos) return undefined;
+  if (a.type !== "add") return k.pos.entryPrice;
+  if (a.sizeUsd === undefined || k.price === undefined) return undefined;
+  return (k.pos.sizeUsd + a.sizeUsd) / (k.pos.sizeUsd / k.pos.entryPrice + a.sizeUsd / k.price);
+}
+
+const pct = (x: number | null) => (x === null ? undefined : x * 100);
+
+function engineFacts(a: Action, ctx: FactContext, k: Known, v: Partial<FactValues>, notes: Facts["notes"]) {
+  const e = ctx.engine;
+  const { asset, side, pos, price, res } = k;
+  const account = ctx.accountValueUsd !== undefined && Number.isFinite(ctx.accountValueUsd) && ctx.accountValueUsd > 0 ? ctx.accountValueUsd : null;
+
+  if (e?.lastLosingCloseAt !== undefined) {
+    const cd = cooldownMin(ctx.now, e.lastLosingCloseAt);
+    if (cd !== null) v.cooldown_min = cd;
+  }
+
+  // Size, Layer 2 item 2: risk with a stop, capital committed without one. Never both.
+  if (res.sizeUsd !== undefined && typeof res.stop === "number") {
+    const entry = entryAfter(a, k);
+    const r = entry !== undefined ? pct(riskPct(res.sizeUsd, entry, res.stop, account)) : undefined;
+    if (r !== undefined) {
+      v.risk_pct = r;
+      notes.risk_pct = `entry ${money(entry!)}, stop ${money(res.stop)}, on ${money(res.sizeUsd)}`;
+    }
+  } else if (res.stop === null && res.collateralUsd !== undefined) {
+    const c = pct(collateralExposurePct(res.collateralUsd, account));
+    if (c !== undefined) {
+      v.collateral_exposure_pct = c;
+      notes.collateral_exposure_pct = `${money(res.collateralUsd)} collateral, no stop`;
+    }
+  }
+
+  if (a.type === "open" && !a.contextMissing) {
+    v.no_stop_at_open = res.stop === null;
+    if (a.sizeUsd !== undefined && e?.previousOpenings) {
+      const sr = sizeRatio(a.sizeUsd, e.previousOpenings);
+      if (sr.ratio !== null) {
+        v.size_ratio = sr.ratio;
+        notes.size_ratio = `${money(a.sizeUsd)} vs median ${money(sr.median!)} of the last ${sr.n} openings`;
+      }
+    }
+  }
+
+  if ((a.type === "open" || a.type === "add") && asset && side && price !== undefined) {
+    const p60 = e?.price60mAgo?.[asset];
+    const sigma = e?.weather?.[asset]?.sigma ?? null;
+    const z = chaseZ(side, price, p60?.price ?? null, sigma);
+    if (z !== null) {
+      v.chase_z = z;
+      notes.chase_z = `${money(p60!.price)} -> ${money(price)} in about an hour; hourly volatility ${(sigma! * 100).toFixed(2)}%`;
+    }
+  }
+
+  if (a.type === "add" && pos && price !== undefined && side) {
+    v.added_to_loser = side === "long" ? price < pos.entryPrice : price > pos.entryPrice;
+  }
+
+  if (a.type === "move_stop" && a.stopPrice !== undefined && a.prevStopPrice !== undefined && side) {
+    const widened = side === "long" ? a.stopPrice < a.prevStopPrice : a.stopPrice > a.prevStopPrice;
+    if (!widened) v.stop_widened_underwater = false;
+    else if (pos && price !== undefined) {
+      v.stop_widened_underwater = side === "long" ? price < pos.entryPrice : price > pos.entryPrice;
+      notes.stop_widened_underwater = `entry ${money(pos.entryPrice)}, now ${money(price)}`;
+    }
+  }
+
+  if (e?.dayStart && ctx.today?.realisedUsd !== undefined) {
+    const d = pct(dayLossPct(ctx.today.realisedUsd, e.dayStart.accountValueUsd));
+    if (d !== undefined) {
+      v.day_loss_pct = d;
+      notes.day_loss_pct = `${money(ctx.today.realisedUsd)} today, since first seen today at ${money(e.dayStart.accountValueUsd)}`;
+    }
+  }
+
+  const w = asset ? e?.weather?.[asset] : undefined;
+  if (w?.volatility) v.volatility = w.volatility;
+  if (w?.trend) v.trend = w.trend;
+  if (w?.mood) v.mood = w.mood;
 }

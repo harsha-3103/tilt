@@ -109,11 +109,12 @@ describe("todaySummary", () => {
     const [open, close] = events(OPEN1, CLOSE1) as [PerpsEvent, PerpsEvent];
     const win: PerpsEvent = { ...close, fields: { ...close.fields, transferAmountUsd: "10100000" } };
     const r = todaySummary(closedTrades([open, win]), DAY_START);
-    expect(r).toEqual({ ok: true, summary: { lossesToday: 0 }, trades: expect.any(Array) });
+    expect(r).toEqual({ ok: true, summary: { lossesToday: 0, realisedUsd: expect.any(Number) }, trades: expect.any(Array) });
+    if (r.ok) expect(r.summary.realisedUsd).toBeGreaterThan(0); // a win: realised PnL is positive
   });
 
   it("no trades today: zero losses, no last-loss time", () => {
-    expect(todaySummary([], DAY_START)).toEqual({ ok: true, summary: { lossesToday: 0 }, trades: [] });
+    expect(todaySummary([], DAY_START)).toEqual({ ok: true, summary: { lossesToday: 0, realisedUsd: 0 }, trades: [] });
   });
 
   it("if ANY trade closed today can't be valued, the answer is unknown (a partial count would understate)", () => {

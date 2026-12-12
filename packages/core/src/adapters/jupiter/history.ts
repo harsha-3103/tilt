@@ -11,6 +11,7 @@
 import type { Side } from "../../action";
 import type { TodaySummary } from "../../facts/compute";
 import { anchorTag, decodeStruct } from "./decode";
+import { decodeEventPrefix } from "./legacy-events";
 import { PERPS_PROGRAM, custodyByAddress } from "./markets";
 import { sideOf } from "./accounts";
 
@@ -46,8 +47,22 @@ export interface PerpsEvent {
   fields: Record<string, unknown>;
 }
 
+/**
+ * Today's layout first. Older (2024-era) events are shorter: Jupiter appended fields over time, so
+ * they decode as a clean prefix of today's layout (math lab, Stage 2). Anything else still throws.
+ */
+function decodeEvent(name: string, data: Uint8Array): Record<string, unknown> {
+  try {
+    return decodeStruct(name, data, 16);
+  } catch (e) {
+    const old = decodeEventPrefix(name, data, 16);
+    if (!old) throw e;
+    return old.fields;
+  }
+}
+
 const ALPH = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
-function b58decode(s: string): Uint8Array {
+export function b58decode(s: string): Uint8Array {
   let n = 0n;
   for (const c of s) {
     const i = ALPH.indexOf(c);
@@ -90,7 +105,7 @@ export function perpsEvents(tx: ConfirmedTx): PerpsEvent[] {
       if (hex(data.subarray(0, 8)) !== EVENT_IX) continue;
       const name = BY_TAG.get(hex(data.subarray(8, 16)));
       if (!name) continue; // an event we don't need (swaps, TP/SL bookkeeping, ...)
-      out.push({ name, signature, at, fields: decodeStruct(name, data, 16) });
+      out.push({ name, signature, at, fields: decodeEvent(name, data) });
     }
   }
   return out;
@@ -186,7 +201,7 @@ export function todaySummary(trades: ClosedTrade[], dayStart: number): TodayResu
   const bad = today.find((t) => t.netUsd === undefined);
   if (bad) return { ok: false, reason: `couldn't value the ${bad.asset} trade closed in ${bad.signatures.at(-1)}: ${bad.unknownReason}` };
   const losses = today.filter((t) => t.netUsd! < 0);
-  const summary: TodaySummary = { lossesToday: losses.length };
+  const summary: TodaySummary = { lossesToday: losses.length, realisedUsd: today.reduce((s, t) => s + t.netUsd!, 0) };
   if (losses.length) summary.lastLossAt = Math.max(...losses.map((t) => t.closedAt));
   return { ok: true, summary, trades: today };
 }
