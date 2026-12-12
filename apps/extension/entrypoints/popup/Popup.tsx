@@ -1,9 +1,11 @@
-// The toolbar popup: connect / who's signed in / how many rules are active / Demo mode / sign out.
+// The toolbar popup: connect / who's signed in / how many rules are active / market-data freshness /
+// the facts it checks (by category) / Demo mode / sign out.
 // It holds no state of its own: everything comes from the background ("status").
 import { useEffect, useState } from "react";
 import { browser } from "wxt/browser";
 import { APP_NAME } from "@tilt/core/name";
 import { CONNECT_PATH, SERVER_URL } from "@tilt/core/config";
+import { factsByCategory, freshnessNow, type AssetFreshness } from "@tilt/core";
 import type { RuntimeMessage, Status } from "../../lib/messages";
 
 const ask = (msg: RuntimeMessage) => browser.runtime.sendMessage(msg) as Promise<Status>;
@@ -11,8 +13,15 @@ const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 
 function ago(t: number) {
   const s = Math.round((Date.now() - t) / 1000);
-  return s < 60 ? `${s} s ago` : `${Math.round(s / 60)} min ago`;
+  if (s < 60) return `${s} s ago`;
+  if (s < 3600) return `${Math.round(s / 60)} min ago`;
+  return `${Math.round(s / 3600)} h ago`;
 }
+
+const ASSETS = ["SOL", "ETH", "BTC"];
+const MARK = { usable: { icon: "✓", text: "usable", cls: "text-emerald-600 dark:text-emerald-400" }, stale: { icon: "⚠", text: "stale", cls: "text-amber-600 dark:text-amber-400" }, unavailable: { icon: "✗", text: "unavailable", cls: "text-red-600 dark:text-red-400" } } as const;
+/** The facts the coach offers (older overlapping ones left out), grouped by category. */
+const FACT_GROUPS = factsByCategory((f) => !f.legacy);
 
 export function Popup() {
   const [status, setStatus] = useState<Status>();
@@ -34,6 +43,8 @@ export function Popup() {
           <Row label="Active rules" value={status.activeRules === undefined ? "…" : String(status.activeRules)} />
           <Row label="Synced" value={status.lastSyncAt ? ago(status.lastSyncAt) : "…"} />
           {status.error && <p className="mt-2 text-xs text-red-600 dark:text-red-400">Last sync failed: {status.error}</p>}
+          <Freshness freshness={status.freshness} />
+          <Facts />
           <button
             onClick={() => void ask({ type: "sign-out" }).then(setStatus)}
             className="mt-3 w-full rounded-lg border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
@@ -81,5 +92,48 @@ function Row({ label, value }: { label: string; value: string }) {
       <span className="text-zinc-500">{label}</span>
       <span className="font-medium tabular-nums">{value}</span>
     </div>
+  );
+}
+
+/** Per asset: last updated, source, and usable ✓ / stale ⚠ / unavailable ✗ (the server's staleness limits). */
+function Freshness({ freshness }: { freshness?: Record<string, AssetFreshness> }) {
+  return (
+    <div className="mt-3 border-t border-zinc-200 pt-2 dark:border-zinc-800">
+      <p className="mb-1 text-xs font-semibold text-zinc-500">Market data</p>
+      {ASSETS.map((a) => {
+        const f = freshness?.[a] ? freshnessNow(freshness[a], Date.now()) : undefined;
+        const m = MARK[f?.status ?? "unavailable"];
+        return (
+          <div key={a} className="py-0.5 text-sm" title={f?.reason ?? (f ? "" : "no answer from the server yet")}>
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="font-medium">{a}</span>
+              <span className="text-xs text-zinc-500">
+                {f?.updatedAt ? ago(f.updatedAt) : "never"} · {f?.source ?? "CoinGecko"}
+              </span>
+              <span className={`text-xs font-medium ${m.cls}`}>
+                {m.icon} {m.text}
+              </span>
+            </div>
+            {f?.reason && f.status !== "usable" && <p className="text-xs text-zinc-500">{f.reason}</p>}
+          </div>
+        );
+      })}
+      <p className="mt-1 text-[11px] text-zinc-400">Data by CoinGecko</p>
+    </div>
+  );
+}
+
+/** What the checks can look at, grouped by category. */
+function Facts() {
+  return (
+    <details className="mt-3 border-t border-zinc-200 pt-2 text-sm dark:border-zinc-800">
+      <summary className="cursor-pointer text-xs font-semibold text-zinc-500">What it checks</summary>
+      {FACT_GROUPS.map((g) => (
+        <div key={g.category} className="mt-1.5">
+          <p className="text-xs font-medium">{g.category}</p>
+          <p className="text-xs text-zinc-500">{g.facts.map((f) => f.label).join(" · ")}</p>
+        </div>
+      ))}
+    </details>
   );
 }

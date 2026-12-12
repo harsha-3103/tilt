@@ -51,8 +51,13 @@ export const RULE_ACTION_TYPES = [
   "cancel_order",
 ] as const satisfies readonly ActionType[];
 
+/** How the popup and the coach group facts. */
+export const FACT_CATEGORIES = ["Timing", "Exposure", "Momentum", "Discipline", "Drawdown", "Market"] as const;
+export type FactCategory = (typeof FACT_CATEGORIES)[number];
+
 interface Base {
   id: FactId;
+  category: FactCategory;
   description: string;
   /** Noun phrase the readback uses, in the trader's voice: "my leverage after the trade". */
   subject: string;
@@ -92,16 +97,16 @@ export type FactDef = NumberFact | BooleanFact | TextFact;
 
 const defs: FactDef[] = [
   {
-    id: "action_type", label: "action",
+    id: "action_type", category: "Exposure", label: "action",
     kind: "text",
     values: RULE_ACTION_TYPES,
     subject: "the action",
     description: "What the trade does: open, add, reduce, close, set/move a stop or target, cancel an order.",
   },
-  { id: "asset", label: "market", kind: "text", subject: "the market", description: "Market symbol, e.g. SOL. Missing if not in our list." },
-  { id: "side", label: "side", kind: "text", values: ["long", "short"], subject: "the side", description: "Long or short." },
+  { id: "asset", category: "Exposure", label: "market", kind: "text", subject: "the market", description: "Market symbol, e.g. SOL. Missing if not in our list." },
+  { id: "side", category: "Exposure", label: "side", kind: "text", values: ["long", "short"], subject: "the side", description: "Long or short." },
   {
-    id: "leverage", label: "leverage after this trade",
+    id: "leverage", category: "Exposure", label: "leverage after this trade",
     kind: "number",
     unit: "x",
     range: { min: 0, max: 500 },
@@ -109,7 +114,7 @@ const defs: FactDef[] = [
     description: "Leverage of the RESULTING position (position size / collateral after this action).",
   },
   {
-    id: "size_usd", label: "trade size",
+    id: "size_usd", category: "Exposure", label: "trade size",
     kind: "number",
     unit: "usd",
     range: { min: 0, max: 1e9 },
@@ -117,7 +122,7 @@ const defs: FactDef[] = [
     description: "USD size this action opens, adds or reduces (not the whole position).",
   },
   {
-    id: "risk_pct_of_account", legacy: true, label: "risk",
+    id: "risk_pct_of_account", category: "Exposure", legacy: true, label: "risk",
     kind: "number",
     unit: "pct",
     range: { min: 0, max: 100 },
@@ -126,7 +131,7 @@ const defs: FactDef[] = [
       "What I'd lose if the stop hits, as % of account value: size x distance to stop + fees. No stop = the full collateral.",
   },
   {
-    id: "has_stop", label: "stop",
+    id: "has_stop", category: "Discipline", label: "stop",
     kind: "boolean",
     subject: "the stop",
     whenTrue: "the position has a stop",
@@ -134,7 +139,7 @@ const defs: FactDef[] = [
     description: "Whether the position has a stop AFTER this action.",
   },
   {
-    id: "stop_moved_away_pct", label: "stop moved",
+    id: "stop_moved_away_pct", category: "Discipline", label: "stop moved",
     kind: "number",
     unit: "pct",
     range: { min: -100, max: 100 },
@@ -143,7 +148,7 @@ const defs: FactDef[] = [
     description: "How far a moved stop went from the old one, in %. Positive = further from price (looser).",
   },
   {
-    id: "adding_to_loser", legacy: true, label: "adding to loser",
+    id: "adding_to_loser", category: "Discipline", legacy: true, label: "adding to loser",
     kind: "boolean",
     subject: "adding to a loser",
     whenTrue: "I add to a losing position",
@@ -151,7 +156,7 @@ const defs: FactDef[] = [
     description: "True when adding to a position that is currently under water.",
   },
   {
-    id: "losses_today", legacy: true, label: "losses today",
+    id: "losses_today", category: "Drawdown", legacy: true, label: "losses today",
     kind: "number",
     unit: "count",
     range: { min: 0, max: 100 },
@@ -159,7 +164,7 @@ const defs: FactDef[] = [
     description: "Number of losing trades closed today.",
   },
   {
-    id: "minutes_since_last_loss", legacy: true, label: "time since last loss",
+    id: "minutes_since_last_loss", category: "Timing", legacy: true, label: "time since last loss",
     kind: "number",
     unit: "minutes",
     range: { min: 0, max: 10_080 },
@@ -167,7 +172,7 @@ const defs: FactDef[] = [
     description: "Minutes since the last losing trade closed.",
   },
   {
-    id: "run_up_1h_pct", legacy: true, label: "1h move",
+    id: "run_up_1h_pct", category: "Momentum", legacy: true, label: "1h move",
     kind: "number",
     unit: "pct",
     range: { min: -100, max: 1000 },
@@ -175,7 +180,7 @@ const defs: FactDef[] = [
     description: "Price change of the asset over the last hour, in % (negative = down). CoinGecko.",
   },
   {
-    id: "run_up_4h_pct", legacy: true, label: "4h move",
+    id: "run_up_4h_pct", category: "Momentum", legacy: true, label: "4h move",
     kind: "number",
     unit: "pct",
     range: { min: -100, max: 1000 },
@@ -183,7 +188,7 @@ const defs: FactDef[] = [
     description: "Price change of the asset over the last 4 hours, in % (negative = down). CoinGecko.",
   },
   {
-    id: "stop_vs_volatility", legacy: true, label: "stop distance vs typical move",
+    id: "stop_vs_volatility", category: "Discipline", legacy: true, label: "stop distance vs typical move",
     kind: "number",
     unit: "ratio",
     range: { min: 0, max: 100 },
@@ -191,7 +196,7 @@ const defs: FactDef[] = [
     description: "Stop distance divided by the asset's typical move. Below 1 = the stop sits inside normal noise.",
   },
   {
-    id: "funding_crowding_pct", legacy: true, label: "crowding",
+    id: "funding_crowding_pct", category: "Market", legacy: true, label: "crowding",
     kind: "number",
     unit: "pct",
     range: { min: 0, max: 100 },
@@ -199,7 +204,7 @@ const defs: FactDef[] = [
     description: "Crowding score 0-100 from funding + open interest (server-computed percentile). CoinGecko.",
   },
   {
-    id: "trending", label: "trending",
+    id: "trending", category: "Momentum", label: "trending",
     kind: "boolean",
     subject: "trending",
     whenTrue: "the coin is trending",
@@ -207,7 +212,7 @@ const defs: FactDef[] = [
     description: "The asset is on CoinGecko's trending search list.",
   },
   {
-    id: "us_market_open", label: "US market open",
+    id: "us_market_open", category: "Timing", label: "US market open",
     kind: "boolean",
     subject: "US market hours",
     whenTrue: "the US stock market is open",
@@ -216,7 +221,7 @@ const defs: FactDef[] = [
   },
   // ---------- v3-minimal engine facts (verified in the math lab) ----------
   {
-    id: "cooldown_min", verified: true, label: "time since last losing close",
+    id: "cooldown_min", category: "Timing", verified: true, label: "time since last losing close",
     kind: "number",
     unit: "minutes",
     range: { min: 0, max: 10_080 },
@@ -224,7 +229,7 @@ const defs: FactDef[] = [
     description: "Minutes since the last position closed with a net loss after fees. Unknown if there's none on record.",
   },
   {
-    id: "risk_pct", verified: true, label: "risk",
+    id: "risk_pct", category: "Exposure", verified: true, label: "risk",
     kind: "number",
     unit: "pct",
     range: { min: 0, max: 100 },
@@ -232,7 +237,7 @@ const defs: FactDef[] = [
     description: "With a stop only: (size x distance from entry to stop + estimated fees) as % of account value.",
   },
   {
-    id: "collateral_exposure_pct", verified: true, label: "capital committed",
+    id: "collateral_exposure_pct", category: "Exposure", verified: true, label: "capital committed",
     kind: "number",
     unit: "pct",
     range: { min: 0, max: 100 },
@@ -240,7 +245,7 @@ const defs: FactDef[] = [
     description: "Without a stop only: collateral as % of account value. Capital committed, not risk.",
   },
   {
-    id: "size_ratio", verified: true, label: "size vs my usual",
+    id: "size_ratio", category: "Exposure", verified: true, label: "size vs my usual",
     kind: "number",
     unit: "ratio",
     range: { min: 0, max: 1000 },
@@ -249,7 +254,7 @@ const defs: FactDef[] = [
     description: "Opening size divided by the median of my previous (up to 19) opening sizes. Needs 5 earlier openings.",
   },
   {
-    id: "chase_z", verified: true, label: "chase score",
+    id: "chase_z", category: "Momentum", verified: true, label: "chase score",
     kind: "number",
     unit: "ratio",
     range: { min: -100, max: 100 },
@@ -258,7 +263,7 @@ const defs: FactDef[] = [
     description: "The last hour's move in my direction, in units of normal hourly volatility. Above 2 = chasing. CoinGecko.",
   },
   {
-    id: "no_stop_at_open", verified: true, label: "no stop at open",
+    id: "no_stop_at_open", category: "Discipline", verified: true, label: "no stop at open",
     kind: "boolean",
     onlyFor: ["open"],
     subject: "opening without a stop",
@@ -267,7 +272,7 @@ const defs: FactDef[] = [
     description: "An open with no stop attached in the same transaction.",
   },
   {
-    id: "added_to_loser", verified: true, label: "adding to a loser",
+    id: "added_to_loser", category: "Discipline", verified: true, label: "adding to a loser",
     kind: "boolean",
     onlyFor: ["add"],
     subject: "adding to a losing position",
@@ -276,7 +281,7 @@ const defs: FactDef[] = [
     description: "An add while the position is under water at the current price.",
   },
   {
-    id: "stop_widened_underwater", verified: true, label: "stop widened under water",
+    id: "stop_widened_underwater", category: "Discipline", verified: true, label: "stop widened under water",
     kind: "boolean",
     onlyFor: ["move_stop"],
     subject: "widening my stop while losing",
@@ -285,7 +290,7 @@ const defs: FactDef[] = [
     description: "A stop moved further from price while the position is under water.",
   },
   {
-    id: "day_loss_pct", verified: true, label: "Daily trading damage (realised)",
+    id: "day_loss_pct", category: "Drawdown", verified: true, label: "Daily trading damage (realised)",
     kind: "number",
     unit: "pct",
     range: { min: 0, max: 100 },
@@ -293,21 +298,21 @@ const defs: FactDef[] = [
     description: "Net realised loss today as % of the account value first seen today (\"since first seen today\").",
   },
   {
-    id: "volatility", verified: true, label: "volatility",
+    id: "volatility", category: "Market", verified: true, label: "volatility",
     kind: "text",
     values: ["low", "normal", "high"],
     subject: "the market's volatility",
     description: "The asset's volatility state now (hourly, vs its own last 360 days). CoinGecko.",
   },
   {
-    id: "trend", verified: true, label: "trend",
+    id: "trend", category: "Market", verified: true, label: "trend",
     kind: "text",
     values: ["down", "ranging", "up"],
     subject: "the market trend",
     description: "The asset's 24-hour trend state now. CoinGecko.",
   },
   {
-    id: "mood", verified: true, label: "market mood",
+    id: "mood", category: "Market", verified: true, label: "market mood",
     kind: "text",
     values: ["extreme_fear", "fear", "neutral", "greed", "extreme_greed"],
     subject: "the market mood",
@@ -316,6 +321,11 @@ const defs: FactDef[] = [
 ];
 
 export const FACTS: Record<FactId, FactDef> = Object.fromEntries(defs.map((d) => [d.id, d])) as Record<FactId, FactDef>;
+
+/** Facts grouped by category, in FACT_CATEGORIES order (catalog order inside each). */
+export function factsByCategory(include: (f: FactDef) => boolean = () => true): { category: FactCategory; facts: FactDef[] }[] {
+  return FACT_CATEGORIES.map((category) => ({ category, facts: defs.filter((d) => d.category === category && include(d)) })).filter((g) => g.facts.length);
+}
 
 /** The computed value of each fact. Absent = we don't know it (missing input), never a guess. */
 export interface FactValues {

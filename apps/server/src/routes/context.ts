@@ -14,7 +14,7 @@
 import { and, asc, between, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import type { AssetMarket, EngineInputs, FactContext, MarketSnapshot, Rule } from "@tilt/core";
+import type { AssetFreshness, AssetMarket, EngineInputs, FactContext, MarketSnapshot, Rule, engine as Engine } from "@tilt/core";
 import type { AuthVars } from "../auth";
 import type { Db } from "../db/client";
 import { marketSnapshots, rules, type SnapshotPart } from "../db/schema";
@@ -23,7 +23,7 @@ import { WEATHER_MAX_AGE_MS, weatherInput, type WeatherJob } from "../jobs/marke
 import type { RecordJob } from "../jobs/record";
 import type { DayStart } from "../services/dayStart";
 import type { Account } from "../services/account";
-import { withAttribution } from "../services/coingecko";
+import { COIN_IDS, withAttribution } from "../services/coingecko";
 import { toFactPosition, type Positions, type WalletPositions } from "../services/positions";
 import { startOfDay, type Today, type TodayAnswer } from "../services/today";
 
@@ -56,13 +56,47 @@ export function snapshotPriceNear(rows: { prices: Record<string, number>; fetche
   return out;
 }
 
+const age = (t: number, now: number) => (now - t < 3_600_000 ? `${Math.round((now - t) / MIN)} min` : `${Math.round((now - t) / 3_600_000)} h`);
+const limit = (ms: number) => (ms < 3_600_000 ? `${ms / MIN} min` : `${ms / 3_600_000} h`);
+
+/**
+ * Per asset: is the CoinGecko data behind the facts usable? Uses the limits /v1/context already
+ * applies (MAX_AGE_MS.prices for the 1-minute price, WEATHER_MAX_AGE_MS for the hourly weather;
+ * the weather row's mood already applies the engine's 36 h Fear & Greed rule). No new thresholds.
+ */
+export function assetFreshness(row: Row | undefined, weather: Record<string, Engine.HourRow> | undefined, now: number, symbols: string[]): Record<string, AssetFreshness> {
+  const out: Record<string, AssetFreshness> = {};
+  for (const sym of symbols) {
+    const priceAt = row && row.prices[sym] !== undefined ? row.fetchedAt.prices : undefined;
+    const weatherAt = weather?.[sym]?.t;
+    const price = { ...(priceAt !== undefined ? { at: priceAt } : {}), limitMs: MAX_AGE_MS.prices, ok: priceAt !== undefined && now - priceAt <= MAX_AGE_MS.prices };
+    const wx = { ...(weatherAt !== undefined ? { at: weatherAt } : {}), limitMs: WEATHER_MAX_AGE_MS, ok: weatherAt !== undefined && now - weatherAt <= WEATHER_MAX_AGE_MS };
+    const why: string[] = [];
+    if (priceAt === undefined) why.push("no price yet");
+    else if (!price.ok) why.push(`price ${age(priceAt, now)} old (limit ${limit(MAX_AGE_MS.prices)})`);
+    if (weatherAt === undefined) why.push("no weather yet");
+    else if (!wx.ok) why.push(`weather ${age(weatherAt, now)} old (limit ${limit(WEATHER_MAX_AGE_MS)})`);
+    const times = [priceAt, weatherAt].filter((t): t is number => t !== undefined);
+    out[sym] = {
+      ...(times.length ? { updatedAt: Math.max(...times) } : {}),
+      source: "CoinGecko",
+      status: !times.length ? "unavailable" : price.ok && wx.ok ? "usable" : "stale",
+      parts: { price, weather: wx },
+      ...(why.length ? { reason: why.join("; ") } : {}),
+    };
+  }
+  return out;
+}
+
 /** Builds EngineInputs + the stored findings. Throws only on a programming error (caught by the caller). */
 async function engineBlock(db: Db, live: LiveServices, userId: string, wallet: string, tz: string, t: number, ctx: FactContext, todayLastClose: number | null) {
   const eng: EngineInputs = {};
   const why: string[] = [];
 
+  let weatherRows: Record<string, Engine.HourRow> | undefined;
   if (live.weather) {
     const latest = await live.weather.latest();
+    weatherRows = latest;
     for (const [asset, row] of Object.entries(latest)) {
       if (t - row.t > WEATHER_MAX_AGE_MS) why.push(`${asset} weather is ${Math.round((t - row.t) / 3_600_000)} h old: left out`);
       else (eng.weather ??= {})[asset] = weatherInput(row);
@@ -108,7 +142,7 @@ async function engineBlock(db: Db, live: LiveServices, userId: string, wallet: s
     else why.push("no account value seen today yet: daily trading damage (realised) unknown");
   }
 
-  return { eng, findings, why };
+  return { eng, findings, why, weatherRows };
 }
 
 const MIN = 60_000;
@@ -212,10 +246,12 @@ export function contextRoutes(db: Db, live: LiveServices, now: () => number) {
 
     // Fail open: anything wrong in the engine block leaves it out with a reason, never a 500.
     let findings: Awaited<ReturnType<typeof engineBlock>>["findings"] = null;
+    let weatherRows: Record<string, Engine.HourRow> | undefined;
     try {
       const e = await engineBlock(db, live, userId, wallet, tz, now(), context, today.lastCloseAt ?? null);
       if (Object.keys(e.eng).length) context.engine = e.eng;
       findings = e.findings;
+      weatherRows = e.weatherRows;
       if (e.why.length) notes.engine = e.why;
     } catch (err) {
       console.error(err);
@@ -226,6 +262,7 @@ export function contextRoutes(db: Db, live: LiveServices, now: () => number) {
       withAttribution({
         context,
         findings,
+        freshness: assetFreshness(row, weatherRows, now(), Object.keys(COIN_IDS)),
         rules: ruleRows.map((r) => r.rule as Rule),
         account: account.valueUsd !== undefined ? account : undefined,
         positionDetails: positions ? detail(positions) : undefined,

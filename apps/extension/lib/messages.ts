@@ -10,7 +10,7 @@
 // the session token stays in the background. The page could fake positions or a verdict report,
 // but that only fools its own checks / adds a row to its own trader's log.
 import { APP_NAME } from "@tilt/core/name";
-import type { EngineInputs, FactPosition, MarketSnapshot, Rule, TodaySummary } from "@tilt/core";
+import type { AssetFreshness, EngineInputs, FactPosition, MarketSnapshot, Rule, TodaySummary } from "@tilt/core";
 import type { VerdictReport } from "./verdict-report";
 
 /** Where the extension runs. Kept narrow on purpose. */
@@ -74,6 +74,8 @@ export interface Status {
   lastSyncAt?: number;
   /** The last sync failed: why (server down, ...). */
   error?: string;
+  /** Per asset (SOL, ETH, BTC): how fresh the CoinGecko data is, from the last server answer. */
+  freshness?: Record<string, AssetFreshness>;
 }
 
 /** Connect page -> background (chrome.runtime.onMessageExternal). */
