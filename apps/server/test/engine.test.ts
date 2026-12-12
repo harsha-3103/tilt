@@ -1,8 +1,7 @@
 // The v3-minimal engine on the server: weather job (Layer 1), engine inputs + findings in /v1/context,
-// the record job (Layer 3) end to end on a real (anonymised) wallet history, day-start values, and
+// the record job (Layer 3) end to end on a synthetic wallet history (no real data), day-start values, and
 // fail-open behaviour. In-memory Postgres; CoinGecko and Helius are fakes. Nothing touches the network.
 import { readFileSync } from "node:fs";
-import { gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { buildFindings, engine } from "@tilt/core";
 import { marketSnapshots, marketWeather, recordFindings, sessions } from "../src/db/schema";
@@ -54,10 +53,10 @@ function fakeHistoryCg(clock: Clock) {
 interface WalletFixture {
   label: string;
   input: { txs: engine.InTx[]; meta: engine.HistoryMeta; rows: Record<string, engine.HourRow[]>; prices: Record<string, engine.PriceAt | null> };
-  expected: { episodes: engine.Episode[] };
 }
-const fixture = JSON.parse(gunzipSync(readFileSync(new URL("../../../packages/core/test/fixtures/engine/wallets.json.gz", import.meta.url))).toString("utf8")) as { wallets: WalletFixture[] };
-const OWNER = fixture.wallets.find((w) => w.label === "Owner")!;
+// SYNTHETIC history (no real data): packages/core/scripts/make-synthetic-wallet.ts.
+const SYNTH = JSON.parse(readFileSync(new URL("../../../packages/core/test/fixtures/engine/synthetic-wallet.json", import.meta.url), "utf8")) as WalletFixture;
+const SYNTH_EPISODES = engine.buildEpisodes(SYNTH.input.txs, SYNTH.input.meta);
 
 const historyOf = (w: WalletFixture): WalletHistory => ({
   load: async () => ({
@@ -110,7 +109,7 @@ describe("pure helpers", () => {
     expect(localDay(t, "Asia/Kolkata")).toBe("2026-12-13");
   });
   it("record inputs: last LOSING close, the last 19 opening sizes oldest first, newest close", () => {
-    const eps = OWNER.expected.episodes;
+    const eps = SYNTH_EPISODES;
     const r = recordInputs(eps);
     const losing = eps.filter((e) => e.netPnl !== null && e.netPnl < 0 && e.closeAt !== null);
     expect(r.lastLosingCloseAt).toBe(Math.max(...losing.map((e) => e.closeAt!)));
@@ -169,7 +168,7 @@ describe("weather job (Layer 1)", () => {
 describe("record job (Layer 3)", () => {
   async function setup() {
     const t = await testApp();
-    const record = createRecordJob({ db: t.db, history: historyOf(OWNER), weather: weatherOf(OWNER), prices: pricesOf(OWNER), now: () => t.clock.t, log: () => {} });
+    const record = createRecordJob({ db: t.db, history: historyOf(SYNTH), weather: weatherOf(SYNTH), prices: pricesOf(SYNTH), now: () => t.clock.t, log: () => {} });
     return { ...t, record };
   }
 
@@ -178,11 +177,11 @@ describe("record job (Layer 3)", () => {
     const token = await signIn(app);
     const [s] = await db.select().from(sessions);
     expect(token).toBeTruthy();
-    const f = await record.run(s!.userId, OWNER.input.meta.wallet, "Asia/Kolkata");
-    const eps = engine.buildEpisodes(OWNER.input.txs, OWNER.input.meta);
-    expect(eps).toHaveLength(OWNER.expected.episodes.length);
-    const w = weatherOf(OWNER).rows();
-    const facts = Object.fromEntries(eps.map((e) => [e.id, engine.episodeFacts(e, eps, { market: w, priceAt: (a, t) => OWNER.input.prices[`${a}:${t}`] ?? null, priceFrom: { SOL: Date.UTC(2026, 4, 1) }, tz: "Asia/Kolkata", historyStart: null })]));
+    const f = await record.run(s!.userId, SYNTH.input.meta.wallet, "Asia/Kolkata");
+    const eps = engine.buildEpisodes(SYNTH.input.txs, SYNTH.input.meta);
+    expect(eps).toHaveLength(SYNTH_EPISODES.length);
+    const w = weatherOf(SYNTH).rows();
+    const facts = Object.fromEntries(eps.map((e) => [e.id, engine.episodeFacts(e, eps, { market: w, priceAt: (a, t) => SYNTH.input.prices[`${a}:${t}`] ?? null, priceFrom: { SOL: Date.UTC(2026, 4, 1) }, tz: "Asia/Kolkata", historyStart: null })]));
     const direct = buildFindings({ episodes: eps, facts, now: clock.t, seed: RECORD_SEED, timeZone: "Asia/Kolkata", history: f.history });
     expect(f).toEqual(direct);
     const [row] = await db.select().from(recordFindings);
@@ -214,7 +213,7 @@ describe("record job (Layer 3)", () => {
     const { db, clock, app } = await testApp();
     const logs: string[] = [];
     const broken: WalletHistory = { load: async () => { throw new Error("helius down"); } };
-    const record = createRecordJob({ db, history: broken, weather: weatherOf(OWNER), prices: pricesOf(OWNER), now: () => clock.t, log: (m) => logs.push(m) });
+    const record = createRecordJob({ db, history: broken, weather: weatherOf(SYNTH), prices: pricesOf(SYNTH), now: () => clock.t, log: (m) => logs.push(m) });
     await signIn(app);
     const [s] = await db.select().from(sessions);
     await record.start(s!.userId, "w", "UTC", "test");
@@ -257,7 +256,7 @@ describe("GET /v1/context: engine inputs and findings (additive)", () => {
     let record: ReturnType<typeof createRecordJob> | undefined;
     const { app, db, clock } = await testApp((db, clock) => {
       const weather = createWeatherJob({ db, cg: fakeHistoryCg(clock).cg, now: () => clock.t, log: () => {} });
-      record = createRecordJob({ db, history: historyOf(OWNER), weather: weatherOf(OWNER), prices: pricesOf(OWNER), now: () => clock.t, log: () => {} });
+      record = createRecordJob({ db, history: historyOf(SYNTH), weather: weatherOf(SYNTH), prices: pricesOf(SYNTH), now: () => clock.t, log: () => {} });
       return stubLive(db, clock, { weather, record, dayStart: createDayStart(db, () => clock.t) });
     });
     // An hour ago, the 1-min snapshot said SOL 98.

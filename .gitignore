@@ -11,3 +11,7 @@ dist/
 
 # Engine parity fixtures with raw CoinGecko history: generated locally, never committed
 packages/core/test/fixtures/engine/local/
+# Real-wallet parity fixtures (pseudonymised real trading history): made locally by
+# packages/core/scripts/export-engine-fixtures.ts, never committed
+packages/core/test/fixtures/engine/wallets.json.gz
+packages/core/test/fixtures/engine/sim-null.json

@@ -4,15 +4,16 @@
 //
 //   pnpm exec tsx packages/core/scripts/export-engine-fixtures.ts
 //
-// Writes:
-//   test/fixtures/engine/wallets.json.gz   committed: the 4 wallets' parsed transactions, ANONYMISED
-//                                          (every address and signature → a stable pseudonym), the
-//                                          per-episode market rows and SOL prices the lab used, and
-//                                          the lab's episodes, facts and discovery on that input.
-//   test/fixtures/engine/sim-null.json     committed: the lab's null simulation, 200 histories, fixed seed.
-//   test/fixtures/engine/local/*           NOT committed (git-ignored): 720 days of CoinGecko hourly
-//                                          prices + the lab's replay of them, and the raw-tx parse check.
-//                                          Raw CoinGecko history isn't redistributed in the repo.
+// Writes (ALL git-ignored: they hold real, pseudonymised trading history or data derived from it):
+//   test/fixtures/engine/wallets.json.gz   the 4 wallets' parsed transactions (every address and
+//                                          signature → a stable pseudonym; amounts and times are real),
+//                                          the market rows and SOL prices the lab used, and the lab's
+//                                          episodes, facts and discovery on that input.
+//   test/fixtures/engine/sim-null.json     the lab's null simulation calibrated on Wallet A, 200 histories.
+//   test/fixtures/engine/local/*           720 days of CoinGecko hourly prices + the lab's replay of
+//                                          them, and the raw-tx parse check.
+// engine-parity.test.ts uses them when present and skips otherwise; engine-synthetic.test.ts runs the
+// same comparisons everywhere on a synthetic wallet (scripts/make-synthetic-wallet.ts).
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
