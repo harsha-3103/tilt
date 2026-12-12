@@ -1,6 +1,6 @@
 // Turning the server's GET /v1/context answer into what the doorway uses, and the short-lived
 // local position update after a signed trade. Pure functions: the background does the I/O.
-import type { FactContext, FactPosition, Rule } from "@tilt/core";
+import type { AssetFreshness, FactContext, FactPosition, Rule } from "@tilt/core";
 import type { DoorwayContext } from "./messages";
 
 /** The parts of GET /v1/context the extension reads (see apps/server/src/routes/context.ts). */
@@ -9,6 +9,8 @@ export interface ServerContext {
   rules: Rule[];
   notes?: Record<string, string | string[]>;
   attribution?: string;
+  /** Additive (newer servers): per-asset data freshness for the popup. */
+  freshness?: Record<string, AssetFreshness>;
 }
 
 export function toDoorwayContext(body: ServerContext, fetchedAt: number): DoorwayContext {

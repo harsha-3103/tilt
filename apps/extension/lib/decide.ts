@@ -1,17 +1,22 @@
 // One sign request -> one decision. Pure and synchronous, so it fits inside the sign call
 // (target: under 50 ms) and can be unit-tested without a browser.
 //
-//   tx bytes -> decodeTransaction -> normalize (with cached positions) -> per Action:
-//   computeFacts -> check (ALWAYS, even on a retry with a pass) -> a live one-time pass can
-//   waive the pause rule(s) it was granted for. Never a block, never a pause rule nobody acknowledged.
-//   The tx's decision is its strictest Action. Anything that throws = "unreadable" (released).
+//   per tx: decodeTransaction -> normalize (with cached positions) -> classifyTx (ALL its actions)
+//   per Action: computeFacts -> check (ALWAYS, even on a retry with a pass) -> capped by the tx's
+//   class (risk-reducing or mixed: a reminder at most) -> a live one-time pass can waive the
+//   pause rule(s) it was granted for. The request's decision is its strictest Action.
+//   A tx that can't be decoded is released ("unreadable") with the reason logged; the others are still checked.
 import {
+  capVerdict,
   check,
+  classifyTx,
   computeFacts,
   decodeTransaction,
   normalize,
   type Action,
+  type DecodedTx,
   type TxInput,
+  type TxSafety,
   type Verdict,
   type VerdictKind,
 } from "@tilt/core";
@@ -20,6 +25,8 @@ import type { PassBook } from "./pass";
 
 export interface ActionResult {
   action: Action;
+  /** The safety class of the transaction this action came from. */
+  tx: TxSafety;
   verdict: Verdict;
   /** A one-time pass waived every pause rule that fired. */
   passed: boolean;
@@ -35,8 +42,10 @@ export const pauseRuleIds = (v: Verdict) => v.fired.filter((f) => f.then === "pa
 export interface Decision {
   kind: VerdictKind;
   results: ActionResult[];
-  /** Set when we couldn't decode at all. */
+  /** Set when a transaction couldn't be decoded (it was released). */
   error?: string;
+  /** One entry per transaction in the request, in order. */
+  txs: (TxSafety | { class: "undecodable"; max: "unreadable"; reason: string })[];
 }
 
 /** Strictness for the whole request. remind/unreadable still release; pause/block reject. */
@@ -46,13 +55,39 @@ const stricter = (a: VerdictKind, b: VerdictKind) => (RANK.indexOf(b) > RANK.ind
 export const releases = (k: VerdictKind) => k !== "pause" && k !== "block";
 
 export function decide(txs: TxInput[], ctx: DoorwayContext | undefined, passes: PassBook, now: number): Decision {
-  let actions: Action[];
-  try {
-    actions = txs.flatMap((tx) =>
-      normalize(decodeTransaction(tx), { positions: ctx?.positions, prices: ctx?.prices }),
-    );
-  } catch (e) {
-    return { kind: "unreadable", results: [], error: String(e) };
+  const decoded = txs.map((tx): DecodedTx | { error: string } => {
+    try {
+      return decodeTransaction(tx);
+    } catch (e) {
+      return { error: String(e) };
+    }
+  });
+  return decideDecoded(decoded, ctx, passes, now);
+}
+
+/** Everything after decoding. Exported so tests can feed synthetic decoded transactions through the same path. */
+export function decideDecoded(decoded: (DecodedTx | { error: string })[], ctx: DoorwayContext | undefined, passes: PassBook, now: number): Decision {
+  const perTx: { actions: Action[]; safety: TxSafety }[] = [];
+  const classes: Decision["txs"] = [];
+  let error: string | undefined;
+  const fail = (why: string) => {
+    // Fail open: this transaction is released; the reason goes to the log.
+    error ??= why;
+    classes.push({ class: "undecodable", max: "unreadable", reason: `couldn't decode: ${why.slice(0, 200)}` });
+  };
+  for (const tx of decoded) {
+    if ("error" in tx) {
+      fail(tx.error);
+      continue;
+    }
+    try {
+      const actions = normalize(tx, { positions: ctx?.positions, prices: ctx?.prices });
+      const safety = classifyTx(actions);
+      perTx.push({ actions, safety });
+      classes.push(safety);
+    } catch (e) {
+      fail(String(e));
+    }
   }
 
   const factCtx = {
@@ -66,9 +101,10 @@ export function decide(txs: TxInput[], ctx: DoorwayContext | undefined, passes: 
   };
   const rules = ctx?.rules ?? [];
 
-  let kind: VerdictKind = "pass"; // a tx with no Perps instructions (e.g. a swap) just passes
-  const results = actions.map((action): ActionResult => {
-    const verdict = check(computeFacts(action, factCtx), rules);
+  // A tx with no Perps instructions (e.g. a swap) just passes; one we couldn't decode is released.
+  let kind: VerdictKind = error !== undefined ? "unreadable" : "pass";
+  const results = perTx.flatMap(({ actions, safety }) => actions.map((action) => ({ action, safety }))).map(({ action, safety }): ActionResult => {
+    const verdict = capVerdict(check(computeFacts(action, factCtx), rules), safety);
     // Passes are only looked at for a pause. A block is final: the pass isn't touched.
     const pass = verdict.verdict === "pause" ? passes.check(action, pauseRuleIds(verdict), now) : undefined;
     const passed = pass?.ok === true;
@@ -78,6 +114,7 @@ export function decide(txs: TxInput[], ctx: DoorwayContext | undefined, passes: 
     kind = stricter(kind, effective);
     return {
       action,
+      tx: safety,
       verdict,
       passed,
       passRefused: refused?.refused.length ? refused.refused : undefined,
@@ -88,5 +125,5 @@ export function decide(txs: TxInput[], ctx: DoorwayContext | undefined, passes: 
   // Use passes up only when the request really goes through: if another action in the same
   // request is still paused or blocked, the trader keeps the pass for the next try.
   if (releases(kind)) for (const r of results) if (r.passed) passes.consume(r.action, pauseRuleIds(r.verdict), now);
-  return { kind, results };
+  return { kind, results, txs: classes, ...(error !== undefined ? { error } : {}) };
 }

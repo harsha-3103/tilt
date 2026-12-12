@@ -33,8 +33,31 @@ export function runWallet(w: WalletInput, seed: number) {
   return { eps, facts, discovery };
 }
 
+/**
+ * The app's names for the lab's fields (the "bad" → "severe-loss outcome" rename, 13 Dec). Identifiers
+ * only: the values, and the maths behind them, are unchanged.
+ */
+export const LAB_TO_APP: Record<string, string> = {
+  bad: "severeLoss",
+  bad_in: "severe_loss_in",
+  bad_out: "severe_loss_out",
+  badTotal: "severeLossTotal",
+  baseBad: "baseSevereLoss",
+};
+/** The lab's output with the app's field names. */
+export function fromLab<T>(x: T): T {
+  const walk = (v: unknown): unknown =>
+    Array.isArray(v) ? v.map(walk) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, val]) => [LAB_TO_APP[k] ?? k, walk(val)])) : v;
+  return walk(JSON.parse(JSON.stringify(x))) as T;
+}
+/**
+ * Text the app words differently from the lab on purpose (findings wording, 13 Dec). Compared
+ * separately: the counts inside each sentence must be the lab's counts.
+ */
+export const WORDING_FIELDS = new Set(["sentence"]);
+
 /** Deep equality: exact for everything except finite numbers, which may differ by ≤ 1e-9. Null = same. */
-export function same(a: unknown, b: unknown, path = "$"): string | null {
+export function same(a: unknown, b: unknown, path = "$", ignore: Set<string> = WORDING_FIELDS): string | null {
   if (typeof a === "number" && typeof b === "number") {
     if (Number.isNaN(a) && Number.isNaN(b)) return null;
     return a === b || Math.abs(a - b) <= 1e-9 ? null : `${path}: ${a} vs ${b}`;
@@ -45,7 +68,8 @@ export function same(a: unknown, b: unknown, path = "$"): string | null {
   const kb = Object.keys(b).filter((k) => (b as Record<string, unknown>)[k] !== undefined);
   if (ka.length !== kb.length || ka.some((k) => !kb.includes(k))) return `${path}: keys ${ka.sort().join(",")} vs ${kb.sort().join(",")}`;
   for (const k of ka) {
-    const d = same((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], `${path}.${k}`);
+    if (ignore.has(k)) continue;
+    const d = same((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], `${path}.${k}`, ignore);
     if (d) return d;
   }
   return null;

@@ -4,7 +4,7 @@
 //    independently (no association). T6-T8 labels fixed within a session. Strength matched to
 //    Wallet A's observed lag-1 autocorrelation, separately for each label and for the outcome.
 //  - STRESS (informational only): one shared within-week regime drives both labels and outcomes.
-//  - PLANTED: in-group bad rate = out-group + δ, prevalence 25%, noise from the NULL generator.
+//  - PLANTED: in-group severe-loss rate = out-group + δ, prevalence 25%, noise from the NULL generator.
 // Structure (weeks, sessions, which episodes have a non-null label) is copied from Wallet A.
 import { runTests, TESTS, type Row, type TestId } from "./engine";
 import { normal, probit, rng } from "./stats";
@@ -16,7 +16,7 @@ export interface Template {
   rows: Row[];
   /** Per test: share of eligible episodes in the group. */
   prevalence: number[];
-  baseBad: number;
+  baseSevereLoss: number;
   acLabel: (number | null)[];
   acOutcome: number;
 }
@@ -47,9 +47,9 @@ export function templateOf(rows: Row[]): Template {
       const e = rows.filter((r) => r.labels[k] !== null);
       return e.length ? e.filter((r) => r.labels[k]).length / e.length : 0;
     }),
-    baseBad: rows.filter((r) => r.bad).length / rows.length,
+    baseSevereLoss: rows.filter((r) => r.severeLoss).length / rows.length,
     acLabel: TESTS.map((_, k) => lag1WithinWeek(rows, (r) => r.labels[k] ?? null)),
-    acOutcome: lag1WithinWeek(rows, (r) => r.bad) ?? 0,
+    acOutcome: lag1WithinWeek(rows, (r) => r.severeLoss) ?? 0,
   };
 }
 
@@ -116,20 +116,20 @@ export interface NullParams {
 export function calibrateNull(t: Template): NullParams {
   const mask = (k: number) => (r: Row) => r.labels[k] !== null;
   const phiLabel = TESTS.map((_, k) => calibratePhi(t.rows, t.acLabel[k] ?? null, t.prevalence[k]!, SESSION_FIXED.has(k), mask(k)));
-  const phiOutcome = calibratePhi(t.rows, t.acOutcome, t.baseBad, false);
+  const phiOutcome = calibratePhi(t.rows, t.acOutcome, t.baseSevereLoss, false);
   return {
     phiLabel,
     phiOutcome,
     achievedLabel: TESTS.map((_, k) => simulatedAc(t.rows, phiLabel[k]!, t.prevalence[k]!, SESSION_FIXED.has(k), mask(k))),
-    achievedOutcome: simulatedAc(t.rows, phiOutcome, t.baseBad, false),
+    achievedOutcome: simulatedAc(t.rows, phiOutcome, t.baseSevereLoss, false),
   };
 }
 
 /** One NULL history: Wallet A's structure and masks, independent AR(1) labels and outcome. */
 export function nullHistory(t: Template, par: NullParams, r: () => number): Row[] {
-  const bad = thresholded(ar1(t.rows, par.phiOutcome, r, false), t.baseBad);
+  const severe = thresholded(ar1(t.rows, par.phiOutcome, r, false), t.baseSevereLoss);
   const labels = TESTS.map((_, k) => thresholded(ar1(t.rows, par.phiLabel[k]!, r, SESSION_FIXED.has(k)), t.prevalence[k]!));
-  return t.rows.map((row, i) => ({ ...row, bad: bad[i]!, labels: row.labels.map((l, k) => (l === null ? null : labels[k]![i]!)) }));
+  return t.rows.map((row, i) => ({ ...row, severeLoss: severe[i]!, labels: row.labels.map((l, k) => (l === null ? null : labels[k]![i]!)) }));
 }
 
 // ---------- stress test: one shared regime ----------
@@ -177,15 +177,15 @@ export function calibrateStress(t: Template): StressParams {
   };
   return {
     wLabel: TESTS.map((_, k) => fit(t.acLabel[k] ?? null, t.prevalence[k]!, SESSION_FIXED.has(k), (r) => r.labels[k] !== null)),
-    wOutcome: fit(t.acOutcome, t.baseBad, false, null),
+    wOutcome: fit(t.acOutcome, t.baseSevereLoss, false, null),
   };
 }
 
 export function stressHistory(t: Template, par: StressParams, r: () => number): Row[] {
   const z = ar1(t.rows, STRESS_PHI, r, false);
-  const bad = thresholded(loaded(z, par.wOutcome, t.rows, r, false), t.baseBad);
+  const severe = thresholded(loaded(z, par.wOutcome, t.rows, r, false), t.baseSevereLoss);
   const labels = TESTS.map((_, k) => thresholded(loaded(z, par.wLabel[k]!, t.rows, r, SESSION_FIXED.has(k)), t.prevalence[k]!));
-  return t.rows.map((row, i) => ({ ...row, bad: bad[i]!, labels: row.labels.map((l, k) => (l === null ? null : labels[k]![i]!)) }));
+  return t.rows.map((row, i) => ({ ...row, severeLoss: severe[i]!, labels: row.labels.map((l, k) => (l === null ? null : labels[k]![i]!)) }));
 }
 
 // ---------- running the simulations ----------
@@ -259,14 +259,14 @@ function window(t: Template, size: number, r: () => number): Row[] {
 
 export function plantedHistory(t: Template, par: NullParams, size: number, delta: number, r: () => number): Row[] {
   const rows = window(t, size, r);
-  const pOut = t.baseBad - PLANT_PREVALENCE * delta; // keeps the overall bad rate ≈ Wallet A's
+  const pOut = t.baseSevereLoss - PLANT_PREVALENCE * delta; // keeps the overall severe-loss rate ≈ Wallet A's
   const planted = thresholded(ar1(rows, par.phiLabel[PLANT_SLOT]!, r, false), PLANT_PREVALENCE);
   const lat = ar1(rows, par.phiOutcome, r, false);
-  const bad = rows.map((_, i) => lat[i]! < probit(planted[i] ? pOut + delta : pOut));
+  const severe = rows.map((_, i) => lat[i]! < probit(planted[i] ? pOut + delta : pOut));
   const labels = TESTS.map((_, k) => (k === PLANT_SLOT ? planted : thresholded(ar1(rows, par.phiLabel[k]!, r, SESSION_FIXED.has(k)), t.prevalence[k]!)));
   return rows.map((row, i) => ({
     ...row,
-    bad: bad[i]!,
+    severeLoss: severe[i]!,
     labels: row.labels.map((l, k) => (k === PLANT_SLOT ? labels[k]![i]! : l === null ? null : labels[k]![i]!)),
   }));
 }

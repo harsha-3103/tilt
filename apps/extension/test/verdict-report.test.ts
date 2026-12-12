@@ -35,7 +35,7 @@ describe("verdictReport", () => {
   });
 
   it("a request with no Perps trade in it isn't reported; an unreadable one is", () => {
-    expect(worthReporting({ kind: "pass", results: [] })).toBe(false);
-    expect(worthReporting({ kind: "unreadable", results: [], error: "bad bytes" })).toBe(true);
+    expect(worthReporting({ kind: "pass", results: [], txs: [] })).toBe(false);
+    expect(worthReporting({ kind: "unreadable", results: [], txs: [], error: "bad bytes" })).toBe(true);
   });
 });

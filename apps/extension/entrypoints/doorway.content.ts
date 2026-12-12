@@ -60,6 +60,8 @@ export default defineContentScript({
       const d = decide(txs as Parameters<typeof decide>[0], ctx, passes, now);
       const ms = performance.now() - t0;
       log(`${via}: ${d.kind} in ${ms.toFixed(1)} ms`, summary(d), d.error ?? "");
+      // Why the transaction was allowed through or capped (risk-reducing, mixed, unknown, undecodable).
+      for (const t of d.txs) if (t.class !== "adds" && t.class !== "no_perps") log(`tx ${t.class}: ${t.reason}`);
       for (const r of d.results) for (const why of r.passRefused ?? []) log(`pass refused: ${why}`);
       settlePause("cancelled"); // a new request while a Slow down card was open: that one was dropped
 

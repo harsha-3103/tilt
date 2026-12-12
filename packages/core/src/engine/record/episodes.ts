@@ -112,8 +112,8 @@ export interface Episode {
   stopWidenings: { t: number; from: number; to: number; entry: number }[];
   complete: boolean;
   incompleteWhy: string[];
-  /** Outcomes: v3 primary + descriptive. */
-  bad: boolean | null;
+  /** Outcomes: v3 primary (severe-loss outcome: lost at least 50% of the collateral committed, or liquidated) + descriptive. */
+  severeLoss: boolean | null;
   anyLoss: boolean | null;
   lossPctCollateral: number | null;
 }
@@ -195,7 +195,7 @@ export function buildEpisodes(txs: InTx[], meta: HistoryMeta): Episode[] {
       stopWidenings: [],
       complete: true,
       incompleteWhy: [],
-      bad: null,
+      severeLoss: null,
       anyLoss: null,
       lossPctCollateral: null,
     };
@@ -443,10 +443,10 @@ export function buildEpisodes(txs: InTx[], meta: HistoryMeta): Episode[] {
 
     if (ep.netPnl !== null) {
       ep.anyLoss = ep.netPnl < 0;
-      ep.bad = ep.liquidated || ep.netPnl <= -0.5 * ep.collateral;
+      ep.severeLoss = ep.liquidated || ep.netPnl <= -0.5 * ep.collateral;
       ep.lossPctCollateral = ep.collateral > 0 ? Math.min(0, ep.netPnl) / ep.collateral : null;
     } else if (ep.liquidated) {
-      ep.bad = true; // liquidated is bad whatever the exact PnL
+      ep.severeLoss = true; // liquidated is a severe loss whatever the exact PnL
     }
 
     // Stop at open (addendum Q4): a full stop created within 2 min of the open, before any other

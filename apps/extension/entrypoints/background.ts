@@ -35,6 +35,7 @@ interface ServerCache {
   lastSyncAt: number;
   activeRules: number;
   error?: string;
+  freshness?: Status["freshness"];
 }
 interface DemoState {
   startedAt: number;
@@ -112,7 +113,7 @@ async function doRefresh() {
     const fetched = Date.now();
     const context = toDoorwayContext(body, fetched);
     const { local } = await getCached();
-    const server: ServerCache = { context, fetchStartedAt: started, lastSyncAt: fetched, activeRules: body.rules.length };
+    const server: ServerCache = { context, fetchStartedAt: started, lastSyncAt: fetched, activeRules: body.rules.length, freshness: body.freshness };
     await browser.storage.session.set({ server });
     // The server has caught up with the last signed trade: its positions are the truth now.
     if (local && !withLocalPositions(context, started, local).keepLocal) await browser.storage.session.remove("local");
@@ -185,6 +186,7 @@ async function status(): Promise<Status> {
     activeRules: session ? server?.activeRules : undefined,
     lastSyncAt: session ? server?.lastSyncAt : undefined,
     error: session ? server?.error : undefined,
+    freshness: session && !demoMode ? server?.freshness : undefined,
   };
 }
 

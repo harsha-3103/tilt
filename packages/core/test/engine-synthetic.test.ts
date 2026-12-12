@@ -9,7 +9,7 @@ import { calibrateNull, nullHistory, runNull, templateOf } from "../src/engine/r
 import { buildEpisodes } from "../src/engine/record/episodes";
 import { buildFindings, DESCRIPTIVE_ONLY, ENGINE_VERSION } from "../src/engine/findings";
 import { priceAtMinute, type Candle } from "../src/engine/weather/minute-price";
-import { contextOf, plain, runWallet, same, type WalletInput } from "./helpers/engine";
+import { contextOf, fromLab, plain, runWallet, same, type WalletInput } from "./helpers/engine";
 // ---- the math lab's own code, read-only ----
 import { buildEpisodes as labBuildEpisodes } from "../../../math-lab/src/core/episodes/episodes";
 import { episodeFacts as labEpisodeFacts } from "../../../math-lab/src/core/facts/episode-facts";
@@ -34,21 +34,21 @@ describe("synthetic wallet: core equals the math lab", () => {
     expect(W.note).toMatch(/^SYNTHETIC/);
     expect(W.input.meta.wallet).toBe("SYNTHETICwallet");
     expect(core.eps.length).toBeGreaterThan(150);
-    expect(core.eps.filter((e) => e.bad).length).toBeGreaterThan(10);
+    expect(core.eps.filter((e) => e.severeLoss).length).toBeGreaterThan(10);
     expect(core.eps.some((e) => e.liquidated)).toBe(true);
     expect(core.eps.some((e) => e.stopWidenings.length)).toBe(true);
     expect(core.eps.some((e) => e.addedToLoser)).toBe(true);
     expect(core.discovery.tests.filter((t) => t.coach.p !== null).length).toBeGreaterThanOrEqual(6); // the permutation test really runs
   });
-  it("episodes identical", () => expect(same(plain(core.eps), plain(expected.eps))).toBeNull());
-  it("T1-T8 facts identical", () => expect(same(plain(core.facts), plain(expected.facts))).toBeNull());
-  it("discovery identical (counts, shrinkage, score, p, BH, halves, labels, coach JSON)", () => expect(same(plain(core.discovery), plain(expected.discovery))).toBeNull());
+  it("episodes identical", () => expect(same(plain(core.eps), fromLab(expected.eps))).toBeNull());
+  it("T1-T8 facts identical", () => expect(same(plain(core.facts), fromLab(expected.facts))).toBeNull());
+  it("discovery identical (counts, shrinkage, score, p, BH, halves, labels, coach JSON)", () => expect(same(plain(core.discovery), fromLab(expected.discovery))).toBeNull());
 
   it("with a history cap: episodes at or before the cut are marked incomplete, identically", () => {
     const cut = core.eps[40]!.openAt;
     const meta = { ...W.input.meta, truncatedBefore: cut };
     const a = buildEpisodes(W.input.txs, meta);
-    expect(same(plain(a), plain(labBuildEpisodes(W.input.txs, meta)))).toBeNull();
+    expect(same(plain(a), fromLab(labBuildEpisodes(W.input.txs, meta)))).toBeNull();
     expect(a.filter((e) => e.openAt <= cut).every((e) => e.incompleteWhy.includes("history cap: earlier transactions not loaded"))).toBe(true);
   });
 
@@ -77,13 +77,26 @@ describe("synthetic wallet: core equals the math lab", () => {
     expect(same(dropped, d)).toMatch(/keys/);
   });
 
+  it("the sentence is the only field allowed to differ from the lab, and it carries the lab's exact counts", () => {
+    const labTests = fromLab(expected.discovery).tests;
+    core.discovery.tests.forEach((t, i) => {
+      const c = t.coach;
+      const lab = labTests[i]!.coach as unknown as typeof c; // renamed by fromLab
+      expect([c.n_in, c.severe_loss_in, c.n_out, c.severe_loss_out]).toEqual([lab.n_in, lab.severe_loss_in, lab.n_out, lab.severe_loss_out]);
+      if (c.label !== "not enough data" && c.n_out > 0) {
+        expect(c.sentence).toContain(`${c.severe_loss_in} of ${c.n_in} trade`);
+        expect(c.sentence).toContain(`${c.severe_loss_out} of ${c.n_out} trade`);
+      }
+    });
+  });
+
   it("null simulation (small, fixed seed): calibration and tallies equal the lab's", () => {
     const tpl = templateOf(rowsOf(core.eps, core.facts));
     const par = calibrateNull(tpl);
     const labTpl = labTemplateOf(labRowsOf(expected.eps, expected.facts));
-    expect(same(plain(par), plain(labCalibrateNull(labTpl)))).toBeNull();
+    expect(same(plain(par), fromLab(labCalibrateNull(labTpl)))).toBeNull();
     const run = runNull(30, (r) => nullHistory(tpl, par, r), 4242);
-    expect(same(plain(run), plain(labRunNull(30, (r) => labNullHistory(labTpl, labCalibrateNull(labTpl), r), 4242)))).toBeNull();
+    expect(same(plain(run), fromLab(labRunNull(30, (r) => labNullHistory(labTpl, labCalibrateNull(labTpl), r), 4242)))).toBeNull();
   });
 });
 

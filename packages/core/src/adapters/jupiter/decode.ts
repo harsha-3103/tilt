@@ -81,7 +81,13 @@ interface ParsedMessage {
 }
 
 function parseMessage(m: Uint8Array): ParsedMessage {
+  // Reading past the end of a Uint8Array gives undefined, not an error: without this, a cut-off
+  // message would quietly decode as "no Perps instructions". It must be "couldn't decode" instead.
+  const need = (end: number) => {
+    if (end > m.length) throw new Error("transaction message is cut short");
+  };
   let o = 0;
+  need(4);
   let version: ParsedMessage["version"] = "legacy";
   if (m[0]! & 0x80) {
     version = m[0]! & 0x7f;
@@ -91,19 +97,23 @@ function parseMessage(m: Uint8Array): ParsedMessage {
   const [nKeys, l1] = cu16(m, o);
   o += l1;
   const keys: string[] = [];
+  need(o + 32 * nKeys + 32 + 1);
   for (let i = 0; i < nKeys; i++, o += 32) keys.push(b58(m.subarray(o, o + 32)));
   o += 32; // recent blockhash
   const [nIx, l2] = cu16(m, o);
   o += l2;
   const ixs: ParsedMessage["ixs"] = [];
   for (let i = 0; i < nIx; i++) {
+    need(o + 2);
     const programIndex = m[o++]!;
     const [na, l3] = cu16(m, o);
     o += l3;
+    need(o + na + 1);
     const accounts = Array.from(m.subarray(o, o + na));
     o += na;
     const [nd, l4] = cu16(m, o);
     o += l4;
+    need(o + nd);
     ixs.push({ programIndex, accounts, data: m.subarray(o, o + nd) });
     o += nd;
   }

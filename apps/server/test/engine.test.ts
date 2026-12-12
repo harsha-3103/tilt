@@ -320,3 +320,29 @@ describe("GET /v1/context: engine inputs and findings (additive)", () => {
     expect(Object.keys(body.context.engine ?? {})).not.toContain("weather");
   });
 });
+
+describe("data freshness per asset (popup)", () => {
+  const T = Date.parse("2026-12-13T10:00:00Z");
+  const row = (pricesAt: number | undefined, prices: Record<string, number>) => ({ prices, market: { assets: {} }, fetchedAt: pricesAt === undefined ? {} : { prices: pricesAt } });
+  const wx = (t: number) => ({ t } as engine.HourRow);
+
+  it("usable at exactly the limits; stale one ms past either; unavailable with no data", async () => {
+    const { assetFreshness } = await import("../src/routes/context");
+    const f = assetFreshness(row(T - 3 * MIN, { SOL: 100, ETH: 3000 }), { SOL: wx(T - 3 * H), BTC: wx(T - 3 * H - 1) }, T, ["SOL", "ETH", "BTC"]);
+    expect(f.SOL).toMatchObject({ status: "usable", source: "CoinGecko", updatedAt: T - 3 * MIN });
+    expect(f.ETH).toMatchObject({ status: "stale", reason: "no weather yet" });
+    expect(f.BTC).toMatchObject({ status: "stale", reason: "no price yet; weather 3 h old (limit 3 h)" });
+    const late = assetFreshness(row(T - 3 * MIN - 1, { SOL: 100 }), { SOL: wx(T - H) }, T, ["SOL"]);
+    expect(late.SOL).toMatchObject({ status: "stale", reason: "price 3 min old (limit 3 min)" });
+    expect(assetFreshness(undefined, undefined, T, ["SOL"]).SOL).toMatchObject({ status: "unavailable" });
+    expect(assetFreshness(undefined, undefined, T, ["SOL"]).SOL!.updatedAt).toBeUndefined();
+  });
+
+  it("/v1/context ships it for SOL, ETH and BTC (additive)", async () => {
+    const { app } = await testApp((db, clock) => stubLive(db, clock, {}));
+    const body = (await (await getCtx(app, await signIn(app))).json()) as any;
+    expect(Object.keys(body.freshness)).toEqual(["SOL", "ETH", "BTC"]);
+    expect(body.freshness.SOL).toMatchObject({ source: "CoinGecko", status: "stale" }); // price fresh, no weather service
+    expect(body.freshness.ETH.status).toBe("unavailable");
+  });
+});
