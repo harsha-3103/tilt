@@ -165,3 +165,26 @@ Try it: in `src/core/discovery/engine.ts`, change `MIN_INFORMATIVE_WEEKS` from 6
 
 Read first: `packages/core/src/facts/compute.ts` (the `engineFacts` function at the bottom), then `apps/server/src/routes/context.ts` (`engineBlock`).
 Try it: in `apps/server/src/jobs/record.ts`, change `RECORD_MIN_GAP_MS` from 1 hour to 6 hours. The tests still pass because they read the constant. In the app, a trade closed within 6 h of the last record would then wait for the next refresh: fewer Helius calls, a staler record.
+
+## Module 10: safety polish (transaction safety, wording, freshness, categories)
+**What it does:** four small things that make the product safer and more honest.
+
+- **Transaction safety matrix** (`packages/core/src/rules/tx-safety.ts`).
+  - A wallet request can hold several transactions, and each can hold several instructions. `classifyTx` looks at **all** of them and sorts the transaction by its economic effect:
+    - only reduces risk (close, partial close, new or tighter stop, cancel) → a reminder at most, never paused or blocked;
+    - mixed (e.g. close + open) → only the open is checked, a reminder at most;
+    - adds risk (open, increase, wider stop) → your rules decide;
+    - couldn't read it → released, and the doorway logs why (fail open).
+  - `capVerdict` applies that ceiling **after** the rules, in code, so no rule can get past it.
+  - The decoder now throws on a cut-short transaction ("couldn't decode") instead of quietly treating it as "no Perps instructions".
+- **"Severe-loss outcome"** replaces "bad". Definition, word for word everywhere: *lost at least 50% of the collateral committed, or liquidated*. The findings JSON carries `outcomeName: "severe_loss"` and `outcomeDefinition`. The maths is unchanged; the parity tests map the lab's old field names (`LAB_TO_APP` in `packages/core/test/helpers/engine.ts`).
+- **Wording** (`sentence` in `packages/core/src/engine/record/engine.ts`): counts next to every rate ("4 of 9 trades (44%)"), "associated with … in your history", a neutral sentence when there's no link or a reverse one, and every finding ends "An observation from your history, not proof."
+- **Data freshness in the popup.**
+  - The server's `assetFreshness` (`apps/server/src/routes/context.ts`) marks SOL / ETH / BTC as usable ✓, stale ⚠ or unavailable ✗. It uses the limits `/v1/context` already had (3 min for the price, 3 h for the weather row).
+  - The popup re-checks with the same limits (`freshnessNow` in `packages/core/src/freshness.ts`), so an old answer turns stale on time.
+- **Fact categories:** every fact in `catalog.ts` has a `category` (Timing, Exposure, Momentum, Discipline, Drawdown, Market). The popup's "What it checks" list groups by it (`factsByCategory`).
+
+**How data flows (safety):** sign request → `decide()` → per transaction: decode → normalize → `classifyTx` → per action: facts → `check` → `capVerdict` → doorway (release, or reject and show).
+
+Read first: `packages/core/src/rules/tx-safety.ts`, then `apps/extension/test/tx-safety.test.ts` (one test per row of the matrix).
+Try it: in `tx-safety.ts`, change the `mixed` ceiling from `"remind"` to `"pass"`. The "close + open in one tx" test fails, which shows the test pins the ceiling.
