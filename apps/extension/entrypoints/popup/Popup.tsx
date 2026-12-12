@@ -5,7 +5,9 @@ import { useEffect, useState } from "react";
 import { browser } from "wxt/browser";
 import { APP_NAME } from "@tilt/core/name";
 import { CONNECT_PATH, SERVER_URL } from "@tilt/core/config";
-import { factsByCategory, freshnessNow, type AssetFreshness } from "@tilt/core";
+// Subpaths, not "@tilt/core": the index would pull the whole engine into the popup (~590 kB).
+import { factsByCategory } from "@tilt/core/catalog";
+import { freshnessNow, type AssetFreshness } from "@tilt/core/freshness";
 import type { RuntimeMessage, Status } from "../../lib/messages";
 
 const ask = (msg: RuntimeMessage) => browser.runtime.sendMessage(msg) as Promise<Status>;
