@@ -10,7 +10,7 @@
 // the session token stays in the background. The page could fake positions or a verdict report,
 // but that only fools its own checks / adds a row to its own trader's log.
 import { APP_NAME } from "@tilt/core/name";
-import type { FactPosition, MarketSnapshot, Rule, TodaySummary } from "@tilt/core";
+import type { EngineInputs, FactPosition, MarketSnapshot, Rule, TodaySummary } from "@tilt/core";
 import type { VerdictReport } from "./verdict-report";
 
 /** Where the extension runs. Kept narrow on purpose. */
@@ -31,6 +31,8 @@ export interface DoorwayContext {
   market?: MarketSnapshot;
   /** Open positions. Absent = unknown. */
   positions?: FactPosition[];
+  /** Server-precomputed inputs for the v3-minimal facts. Absent (older server) = those facts unknown. */
+  engine?: EngineInputs;
   rules: Rule[];
   /** When the background built this, ms since epoch. */
   sentAt: number;

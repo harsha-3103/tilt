@@ -150,3 +150,23 @@ describe("decide: the retry after Proceed", () => {
     expect(third.results[0]!.passed).toBe(true);
   });
 });
+
+describe("v3-minimal facts at the click (server engine inputs → computeFacts → check)", () => {
+  const cooldown = RuleSchema.parse({
+    id: "cooldown-15",
+    when: ["open", "add"],
+    if: [{ fact: "cooldown_min", op: "<", value: 15 }],
+    then: "pause",
+    traderWords: "After a loss I wait 15 minutes.",
+    createdAt: "2026-12-12T00:00:00.000Z",
+    updatedAt: "2026-12-12T00:00:00.000Z",
+  });
+  const ctxWith = (engine: object | undefined) => ({ ...demoContext([], NOW, NOW), rules: [cooldown], engine });
+
+  it("an open 5 min after a losing close pauses; 20 min after passes; no engine inputs → the rule is skipped", () => {
+    const open = bytes("open-2D41JoPR.json");
+    expect(decide([open], ctxWith({ lastLosingCloseAt: NOW - 5 * 60_000 }), new PassBook(), NOW).kind).toBe("pause");
+    expect(decide([open], ctxWith({ lastLosingCloseAt: NOW - 20 * 60_000 }), new PassBook(), NOW).kind).toBe("pass");
+    expect(decide([open], ctxWith(undefined), new PassBook(), NOW).kind).toBe("pass");
+  });
+});

@@ -20,6 +20,7 @@ export function toDoorwayContext(body: ServerContext, fetchedAt: number): Doorwa
     today: c.today,
     market: c.market,
     positions: c.positions,
+    engine: c.engine,
     rules: body.rules,
     sentAt: fetchedAt,
   };

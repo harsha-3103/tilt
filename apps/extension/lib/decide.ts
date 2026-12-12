@@ -62,6 +62,7 @@ export function decide(txs: TxInput[], ctx: DoorwayContext | undefined, passes: 
     prices: ctx?.prices,
     today: ctx?.today,
     market: ctx?.market,
+    engine: ctx?.engine,
   };
   const rules = ctx?.rules ?? [];
 

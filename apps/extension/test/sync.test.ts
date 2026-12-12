@@ -19,6 +19,12 @@ describe("toDoorwayContext", () => {
     expect(c.rules).toBe(DEMO_RULES);
   });
 
+  it("passes the v3-minimal engine inputs through; an older server without them leaves them unknown", () => {
+    const engine = { lastLosingCloseAt: T - 60_000, previousOpenings: [100, 200] };
+    expect(toDoorwayContext({ ...body, context: { ...body.context, engine } }, T).engine).toBe(engine);
+    expect(toDoorwayContext(body, T).engine).toBeUndefined();
+  });
+
   it("missing on the server stays missing (never filled in)", () => {
     const c = toDoorwayContext({ context: { now: T }, rules: [] }, T);
     expect(c.positions).toBeUndefined();
