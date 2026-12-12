@@ -104,6 +104,18 @@ export interface SnapshotJobOptions {
   log?: (msg: string) => void;
   /** Symbols to watch. Default: every coin in COIN_IDS. */
   symbols?: string[];
+  /**
+   * Runs after each refresh, without being waited for (the hourly weather job rides this cycle, so
+   * it sleeps when the app does). Its errors are logged, never thrown.
+   */
+  afterRefresh?: () => Promise<void>;
+}
+
+/** The point nearest to t, if it's within `toleranceMs` (either side). */
+export function nearestPoint(chart: Point[], t: number, toleranceMs: number): Point | undefined {
+  let best: Point | undefined;
+  for (const p of chart) if (Math.abs(p[0] - t) <= toleranceMs && (!best || Math.abs(p[0] - t) < Math.abs(best[0] - t))) best = p;
+  return best;
 }
 
 export function createSnapshotJob(opts: SnapshotJobOptions) {
@@ -219,6 +231,7 @@ export function createSnapshotJob(opts: SnapshotJobOptions) {
     const snap = compose();
     await db.insert(marketSnapshots).values({ takenAt: new Date(t), ...snap });
     log(`refreshed ${parts.join(", ") || "nothing due"} (${cg.calls() - before} CoinGecko calls)`);
+    opts.afterRefresh?.().catch((e) => log(`after-refresh work failed: ${String(e).slice(0, 200)}`));
   }
 
   /** One refresh at a time: a second caller waits for the one already running. */
@@ -255,6 +268,11 @@ export function createSnapshotJob(opts: SnapshotJobOptions) {
     stop() {
       if (timer) clearInterval(timer);
       timer = undefined;
+    },
+    /** The 5-minute chart price nearest to t (±toleranceMs), from the last chart fetch (memory only). */
+    chartPriceNear(symbol: string, t: number, toleranceMs: number): { price: number; at: number } | undefined {
+      const p = nearestPoint(state.charts?.bySymbol[symbol] ?? [], t, toleranceMs);
+      return p ? { price: p[1], at: p[0] } : undefined;
     },
     /** The newest stored snapshot row, or undefined if none yet. */
     async latest() {

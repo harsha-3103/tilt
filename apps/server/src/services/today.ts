@@ -21,7 +21,8 @@ const PAGE = 100;
 /** Most transactions we read per position account before giving up on a long-running trade. */
 export const MAX_TXS_PER_POSITION = 500;
 
-export type TodayAnswer = { summary: TodaySummary; reason?: undefined } | { summary?: undefined; reason: string };
+/** `lastCloseAt`: the newest close today (any result), so the record job can tell a new trade closed. */
+export type TodayAnswer = { summary: TodaySummary; lastCloseAt?: number; reason?: undefined } | { summary?: undefined; lastCloseAt?: undefined; reason: string };
 
 /** Midnight in `timeZone` for the day containing `now`, as ms since epoch. Throws on a bad zone. */
 export function startOfDay(now: number, timeZone: string): number {
@@ -99,7 +100,7 @@ export function createToday(rpc: Rpc, now: () => number = Date.now) {
         return { reason: `couldn't read a Jupiter trade event: ${String(e).slice(0, 160)}` };
       }
       const r = todaySummary(closedTrades(events), dayStart);
-      if (r.ok) return { summary: r.summary };
+      if (r.ok) return { summary: r.summary, ...(r.trades.length ? { lastCloseAt: Math.max(...r.trades.map((x) => x.closedAt)) } : {}) };
       const needsOlder = /started before the history we read/.test(r.reason);
       if (!needsOlder) return { reason: r.reason };
       if (exhausted) return { reason: `${r.reason} (no older history exists for this position)` };
@@ -118,10 +119,14 @@ export function createToday(rpc: Rpc, now: () => number = Date.now) {
     const failed = parts.find((p) => !p.summary);
     if (failed?.reason !== undefined) return { reason: failed.reason };
     const summaries = parts.map((p) => p.summary!);
-    const summary: TodaySummary = { lossesToday: summaries.reduce((n, s) => n + s.lossesToday, 0) };
+    const summary: TodaySummary = {
+      lossesToday: summaries.reduce((n, s) => n + s.lossesToday, 0),
+      realisedUsd: summaries.reduce((n, s) => n + (s.realisedUsd ?? 0), 0),
+    };
     const last = summaries.map((s) => s.lastLossAt).filter((t): t is number => t !== undefined);
     if (last.length) summary.lastLossAt = Math.max(...last);
-    return { summary };
+    const closes = parts.map((p) => p.lastCloseAt).filter((t): t is number => t !== undefined);
+    return { summary, ...(closes.length ? { lastCloseAt: Math.max(...closes) } : {}) };
   }
 
   return {

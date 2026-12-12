@@ -7,6 +7,11 @@ import { createApp } from "./app";
 import { connect } from "./db/client";
 import { checkEnv, loadEnv, required } from "./env";
 import { createSnapshotJob } from "./jobs/marketSnapshot";
+import { createWeatherJob } from "./jobs/marketWeather";
+import { createRecordJob } from "./jobs/record";
+import { createDayStart } from "./services/dayStart";
+import { createPricePoints } from "./services/pricePoints";
+import { createWalletHistory } from "./services/walletHistory";
 import { createAccount } from "./services/account";
 import { coinGeckoFromEnv } from "./services/coingecko";
 import { heliusFromEnv } from "./services/helius";
@@ -37,8 +42,19 @@ if (!existsSync(WEB_DIR)) {
 const db = connect(required("DATABASE_URL_POOLED"));
 const cg = coinGeckoFromEnv();
 const rpc = heliusFromEnv();
-const job = createSnapshotJob({ db, cg });
-const live = { job, positions: createPositions(rpc), today: createToday(rpc), account: createAccount(db, cg) };
+// The hourly weather (Layer 1) rides the snapshot job's cycle, so it sleeps when the app does.
+const weather = createWeatherJob({ db, cg });
+const job = createSnapshotJob({ db, cg, afterRefresh: weather.refresh });
+const record = createRecordJob({ db, history: createWalletHistory(db, rpc), weather, prices: createPricePoints(db, cg) });
+const live = {
+  job,
+  positions: createPositions(rpc),
+  today: createToday(rpc),
+  account: createAccount(db, cg),
+  weather,
+  record,
+  dayStart: createDayStart(db),
+};
 const app = createApp(db, { domain: new URL(publicUrl).host, uri: publicUrl, now: Date.now }, live, { webDir: existsSync(WEB_DIR) ? WEB_DIR : undefined });
 
 // The job ticks every minute but sleeps until a /v1/context call says someone is using the app.

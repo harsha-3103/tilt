@@ -5,14 +5,23 @@
 // PUT /v1/account {manualAccountValueUsd: number | null}  -> set or clear the manual account value
 //
 // Missing input = the field is left out (never filled in): the checker then skips rules needing it.
-import { and, asc, eq } from "drizzle-orm";
+//
+// v3-minimal engine (additive; older extensions ignore it):
+//   context.engine   EngineInputs: weather per asset, price ~60 min ago, last losing close, previous
+//                    opening sizes, today's first account value. The extension computes the
+//                    action-dependent facts from these at click time.
+//   findings         the latest stored record (Layer 3) with computedAt, or null; notes.engine says why.
+import { and, asc, between, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import type { AssetMarket, FactContext, MarketSnapshot, Rule } from "@tilt/core";
+import type { AssetMarket, EngineInputs, FactContext, MarketSnapshot, Rule } from "@tilt/core";
 import type { AuthVars } from "../auth";
 import type { Db } from "../db/client";
-import { rules, type SnapshotPart } from "../db/schema";
+import { marketSnapshots, rules, type SnapshotPart } from "../db/schema";
 import type { SnapshotJob } from "../jobs/marketSnapshot";
+import { WEATHER_MAX_AGE_MS, weatherInput, type WeatherJob } from "../jobs/marketWeather";
+import type { RecordJob } from "../jobs/record";
+import type { DayStart } from "../services/dayStart";
 import type { Account } from "../services/account";
 import { withAttribution } from "../services/coingecko";
 import { toFactPosition, type Positions, type WalletPositions } from "../services/positions";
@@ -23,6 +32,83 @@ export interface LiveServices {
   positions: Positions;
   today: Today;
   account: Account;
+  /** The v3-minimal engine services. Each is optional: missing = its inputs are left out, with a note. */
+  weather?: WeatherJob;
+  record?: RecordJob;
+  dayStart?: DayStart;
+}
+
+/** "Price 60 min ago" (owner's decision): the 1-min snapshot within ±3 min, else the 5-min chart within ±3 min. */
+export const PRICE_AGO_MS = 60 * 60_000;
+export const PRICE_AGO_TOLERANCE_MS = 3 * 60_000;
+
+/** Pure: the best 1-minute snapshot price per symbol for `target`, from stored rows. */
+export function snapshotPriceNear(rows: { prices: Record<string, number>; fetchedAt: Partial<Record<SnapshotPart, number>> }[], target: number, tolerance = PRICE_AGO_TOLERANCE_MS) {
+  const out: Record<string, { price: number; at: number }> = {};
+  for (const r of rows) {
+    const at = r.fetchedAt.prices;
+    if (at === undefined || Math.abs(at - target) > tolerance) continue;
+    for (const [sym, price] of Object.entries(r.prices)) {
+      const prev = out[sym];
+      if (!prev || Math.abs(at - target) < Math.abs(prev.at - target)) out[sym] = { price, at };
+    }
+  }
+  return out;
+}
+
+/** Builds EngineInputs + the stored findings. Throws only on a programming error (caught by the caller). */
+async function engineBlock(db: Db, live: LiveServices, userId: string, wallet: string, tz: string, t: number, ctx: FactContext, todayLastClose: number | null) {
+  const eng: EngineInputs = {};
+  const why: string[] = [];
+
+  if (live.weather) {
+    const latest = await live.weather.latest();
+    for (const [asset, row] of Object.entries(latest)) {
+      if (t - row.t > WEATHER_MAX_AGE_MS) why.push(`${asset} weather is ${Math.round((t - row.t) / 3_600_000)} h old: left out`);
+      else (eng.weather ??= {})[asset] = weatherInput(row);
+    }
+    if (!Object.keys(latest).length) why.push("no market weather computed yet");
+  } else why.push("market weather not configured");
+
+  const target = t - PRICE_AGO_MS;
+  const rows = await db
+    .select({ prices: marketSnapshots.prices, fetchedAt: marketSnapshots.fetchedAt })
+    .from(marketSnapshots)
+    .where(between(marketSnapshots.takenAt, new Date(target - 2 * PRICE_AGO_TOLERANCE_MS), new Date(target + 2 * PRICE_AGO_TOLERANCE_MS)));
+  const snap = snapshotPriceNear(rows, target);
+  for (const sym of Object.keys(ctx.prices ?? {})) {
+    const s1 = snap[sym];
+    const s5 = s1 ? undefined : live.job.chartPriceNear(sym, target, PRICE_AGO_TOLERANCE_MS);
+    if (s1) (eng.price60mAgo ??= {})[sym] = { ...s1, source: "1m" };
+    else if (s5) (eng.price60mAgo ??= {})[sym] = { ...s5, source: "5m" };
+    else why.push(`${sym}: no price within ±3 min of an hour ago`);
+  }
+
+  let findings = null;
+  if (live.record) {
+    const rec = await live.record.latest(userId);
+    if (rec) {
+      findings = { engineVersion: rec.engineVersion, computedAt: rec.computedAt.getTime(), seed: rec.seed, json: rec.json };
+      eng.previousOpenings = rec.inputs.previousOpenings;
+    } else why.push("no record computed yet");
+    // The record's last losing close, or a newer one the today service saw.
+    const lastLoss = Math.max(rec?.inputs.lastLosingCloseAt ?? -Infinity, ctx.today?.lastLossAt ?? -Infinity);
+    if (Number.isFinite(lastLoss)) eng.lastLosingCloseAt = lastLoss;
+    else if (rec) eng.lastLosingCloseAt = null;
+    const due = await live.record.due(userId, todayLastClose);
+    if (due) {
+      void live.record.start(userId, wallet, tz, due);
+      why.push(`record refreshing in the background (${due})`);
+    }
+  } else why.push("record not configured");
+
+  if (live.dayStart) {
+    const ds = await live.dayStart.get(userId, tz, ctx.accountValueUsd);
+    if (ds) eng.dayStart = ds;
+    else why.push("no account value seen today yet: today's loss % unknown");
+  }
+
+  return { eng, findings, why };
 }
 
 const MIN = 60_000;
@@ -124,9 +210,22 @@ export function contextRoutes(db: Db, live: LiveServices, now: () => number) {
     if (today.summary) context.today = today.summary;
     if (market) context.market = market;
 
+    // Fail open: anything wrong in the engine block leaves it out with a reason, never a 500.
+    let findings: Awaited<ReturnType<typeof engineBlock>>["findings"] = null;
+    try {
+      const e = await engineBlock(db, live, userId, wallet, tz, now(), context, today.lastCloseAt ?? null);
+      if (Object.keys(e.eng).length) context.engine = e.eng;
+      findings = e.findings;
+      if (e.why.length) notes.engine = e.why;
+    } catch (err) {
+      console.error(err);
+      notes.engine = `engine inputs unavailable: ${String(err).slice(0, 160)}`;
+    }
+
     return c.json(
       withAttribution({
         context,
+        findings,
         rules: ruleRows.map((r) => r.rule as Rule),
         account: account.valueUsd !== undefined ? account : undefined,
         positionDetails: positions ? detail(positions) : undefined,

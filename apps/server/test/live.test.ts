@@ -362,7 +362,11 @@ describe("today's losses from chain history", () => {
 
   it("two real losing trades on 8 Dec (UTC): both count, last loss = the second close", async () => {
     const { answer } = await run({ [SOL_LONG]: [[sig(close2!), sig(open2!), sig(close1!), sig(open1!)]] }, at8Dec("12:00"));
-    expect(answer).toEqual({ summary: { lossesToday: 2, lastLossAt: close2!.tx.blockTime * 1000 } });
+    expect(answer).toEqual({
+      summary: { lossesToday: 2, lastLossAt: close2!.tx.blockTime * 1000, realisedUsd: expect.any(Number) },
+      lastCloseAt: close2!.tx.blockTime * 1000,
+    });
+    expect(answer.summary!.realisedUsd!).toBeLessThan(0); // two losses, nothing else closed today
   });
 
   it("the trader's own day: in New York it's still 7 Dec at 01:50 UTC on the 8th, so they're yesterday's", async () => {
@@ -371,7 +375,7 @@ describe("today's losses from chain history", () => {
     expect(ny.answer.summary?.lossesToday).toBe(2);
     // 8 Dec 20:00 UTC = 9 Dec 01:30 in Kolkata: those trades were on Kolkata's 8 Dec, i.e. yesterday.
     const ist = await run({ [SOL_LONG]: [[sig(close2!), sig(open2!), sig(close1!), sig(open1!)]] }, at8Dec("20:00"), "Asia/Kolkata");
-    expect(ist.answer).toEqual({ summary: { lossesToday: 0 } });
+    expect(ist.answer).toEqual({ summary: { lossesToday: 0, realisedUsd: 0 } });
   });
 
   it("a trade that opened before the page we read: reads the next page to find its deposit", async () => {
@@ -452,7 +456,7 @@ describe("GET /v1/context", () => {
     const pos = ctx.positions[0];
     const equity = pos.collateralUsd + pos.sizeUsd * ((50_000 - pos.entryPrice) / pos.entryPrice);
     expect(ctx.accountValueUsd).toBeCloseTo(14.5 + equity, 6);
-    expect(ctx.today).toEqual({ lossesToday: 0 }); // the position account wasn't touched today
+    expect(ctx.today).toEqual({ lossesToday: 0, realisedUsd: 0 }); // the position account wasn't touched today
     expect(ctx.market.assets.SOL.runUp1hPct).toBeCloseTo(5, 10);
     expect(ctx.market.trending).toEqual(["BTC", "SOL"]);
 

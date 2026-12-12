@@ -1,7 +1,7 @@
 // The database tables. Drizzle turns this file into SQL migrations (pnpm db:generate).
 // Rules are stored as validated JSON (the same Rule type the checker reads), never as code.
-import { doublePrecision, index, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import type { Action, FiredRule, MarketSnapshot, Rule, VerdictKind } from "@tilt/core";
+import { bigint, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import type { Action, FiredRule, Findings, MarketSnapshot, Rule, VerdictKind, engine } from "@tilt/core";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
@@ -120,3 +120,89 @@ export const marketSnapshots = pgTable(
 );
 
 export type SnapshotPart = "prices" | "charts" | "derivatives" | "trending" | "fearGreed";
+
+// ---------- v3-minimal engine (added by migration 0002; additive only) ----------
+
+/**
+ * Layer 1: the latest hourly market weather per asset (volatility / trend / mood + the hour's σ),
+ * replayed from 720 days of CoinGecko hourly prices. One row per asset, overwritten each hour.
+ */
+export const marketWeather = pgTable("market_weather", {
+  asset: text("asset").primaryKey(),
+  /** The completed hour this row describes (its close). */
+  hourAt: timestamp("hour_at", { withTimezone: true }).notNull(),
+  row: jsonb("row").$type<engine.HourRow>().notNull(),
+  computedAt: timestamp("computed_at", { withTimezone: true }).notNull(),
+});
+
+/**
+ * Parsed Jupiter Perps transactions (core parseTx output), cached forever: a confirmed transaction
+ * never changes, so each is fetched from Helius once.
+ */
+export const perpsTxs = pgTable(
+  "perps_txs",
+  {
+    signature: text("signature").primaryKey(),
+    wallet: text("wallet").notNull(),
+    slot: bigint("slot", { mode: "number" }).notNull(),
+    blockTime: timestamp("block_time", { withTimezone: true }),
+    tx: jsonb("tx").$type<engine.InTx>().notNull(),
+    fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("perps_txs_wallet_idx").on(t.wallet, t.slot)],
+);
+
+/** Layer 3: the trader's record (findings JSON, the only thing the coach sees) + the live inputs derived from it. */
+export const recordFindings = pgTable(
+  "record_findings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    engineVersion: text("engine_version").notNull(),
+    seed: integer("seed").notNull(),
+    computedAt: timestamp("computed_at", { withTimezone: true }).notNull(),
+    json: jsonb("json").$type<Findings>().notNull(),
+    /** Click-time inputs taken from the same episodes (last losing close, previous opening sizes). */
+    inputs: jsonb("inputs").$type<RecordInputs>().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("record_findings_user_idx").on(t.userId, t.computedAt)],
+);
+
+export interface RecordInputs {
+  lastLosingCloseAt: number | null;
+  /** Opening notionals (USD) of the last 19 episodes, oldest first. */
+  previousOpenings: number[];
+  /** Latest close (any result) the record has seen: a newer one means the record is out of date. */
+  lastCloseAt: number | null;
+}
+
+/** The first account value seen on each local day: the base for day_loss_pct ("since first seen today"). */
+export const dayStartValues = pgTable(
+  "day_start_values",
+  {
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    timeZone: text("time_zone").notNull(),
+    /** Local calendar day in timeZone, YYYY-MM-DD. */
+    day: text("day").notNull(),
+    accountValueUsd: doublePrecision("account_value_usd").notNull(),
+    firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [uniqueIndex("day_start_values_key").on(t.userId, t.timeZone, t.day)],
+);
+
+/**
+ * Historical prices at exact moments (episode opens, an hour before, stop moves), resolved from
+ * CoinGecko onchain (GeckoTerminal) 1-minute candles exactly as the math lab does (T3, T7).
+ * price null = definitively no candle within ±3 min. Past moments never change, so each is fetched once.
+ */
+export const pricePoints = pgTable(
+  "price_points",
+  {
+    asset: text("asset").notNull(),
+    at: bigint("at", { mode: "number" }).notNull(),
+    price: doublePrecision("price"),
+    offMs: integer("off_ms"),
+  },
+  (t) => [primaryKey({ columns: [t.asset, t.at] })],
+);

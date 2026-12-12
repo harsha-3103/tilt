@@ -28,6 +28,9 @@ export class CoinGeckoError extends Error {
   }
 }
 
+/** Plenty for the live paths (a dozen) plus history windows; the oldest-written entry goes first. */
+export const MAX_CACHE_ENTRIES = 500;
+
 export function createCoinGecko(opts: CoinGeckoOptions) {
   const { apiKey } = opts;
   const doFetch = opts.fetch ?? fetch;
@@ -70,7 +73,10 @@ export function createCoinGecko(opts: CoinGeckoOptions) {
     if (pending) return pending as Promise<T>;
     const p = fetchOnce(path)
       .then((value) => {
+        cache.delete(path); // re-insert at the end: the Map's order is then oldest-written first
         cache.set(path, { at: now(), value });
+        // History paths change every hour (new time range): without a bound the cache would only grow.
+        while (cache.size > MAX_CACHE_ENTRIES) cache.delete(cache.keys().next().value!);
         return value;
       })
       .finally(() => inFlight.delete(path));
@@ -102,6 +108,21 @@ export function createCoinGecko(opts: CoinGeckoOptions) {
 
     fearGreed: (ttlMs: number) =>
       get<{ fear_and_greed: [number, number, string][] }>("/global/fear_and_greed_chart?days=1", ttlMs),
+
+    /** Hourly prices between two times (seconds). CoinGecko gives hourly steps for ranges of 2-90 days. */
+    rangeHourly: (id: string, fromSec: number, toSec: number, ttlMs: number) =>
+      get<{ prices: [number, number][] }>(`/coins/${id}/market_chart/range?vs_currency=usd&from=${fromSec}&to=${toSec}`, ttlMs),
+
+    /** The whole daily Fear & Greed history: [ms, value, label][]. */
+    fearGreedAll: (ttlMs: number) =>
+      get<{ fear_and_greed: [number, number, string][] }>("/global/fear_and_greed_chart?days=max", ttlMs),
+
+    /** Up to 1000 one-minute candles of a Solana pool ending before `beforeSec`, priced in USD (GeckoTerminal). */
+    minuteCandles: (pool: string, beforeSec: number, ttlMs: number) =>
+      get<{ data: { attributes: { ohlcv_list: [number, number, number, number, number, number][] } } }>(
+        `/onchain/networks/solana/pools/${pool}/ohlcv/minute?aggregate=1&limit=1000&currency=usd&token=base&before_timestamp=${beforeSec}`,
+        ttlMs,
+      ),
 
     /** Token balances of a Solana wallet, valued in USD. */
     walletBalances: (wallet: string, ttlMs: number) =>

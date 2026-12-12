@@ -12,6 +12,9 @@ import { rowsOf, runDiscovery } from "../src/engine/record/engine";
 import { calibrateNull, nullHistory, runNull, templateOf } from "../src/engine/record/sim";
 import { fgPoints, replayAsset, type HourRow } from "../src/engine/weather/replay";
 import { buildFindings, DESCRIPTIVE_ONLY, ENGINE_VERSION } from "../src/engine/findings";
+import { priceAtMinute, type Candle } from "../src/engine/weather/minute-price";
+// The lab's pure function, imported read-only, for a direct comparison.
+import { priceAtMinute as labPriceAtMinute } from "../../../math-lab/src/data/geckoterminal";
 
 const DIR = new URL("./fixtures/engine/", import.meta.url);
 const gz = <T>(name: string): T => JSON.parse(gunzipSync(readFileSync(new URL(name, DIR))).toString("utf8")) as T;
@@ -163,5 +166,13 @@ describe.runIf(existsSync(new URL("market.json.gz", LOCAL)))("market replay pari
     const p = JSON.parse(readFileSync(new URL("parse-parity.json", LOCAL), "utf8")) as { checked: number; different: number };
     expect(p.checked).toBeGreaterThan(4000);
     expect(p.different).toBe(0);
+  });
+});
+
+describe("historical 1-minute price (T3/T7 source) parity", () => {
+  it("priceAtMinute equals the lab's at every offset around a window with gaps", () => {
+    const candles: Candle[] = [];
+    for (let m = 0; m < 120; m++) if (m % 7 !== 3 && !(m >= 50 && m < 58)) candles.push({ t: m * 60_000, o: 100 + m, h: 0, l: 0, c: 100.5 + m, v: 1 });
+    for (let t = -5 * 60_000; t <= 125 * 60_000; t += 7_000) expect(priceAtMinute(candles, t)).toEqual(labPriceAtMinute(candles, t));
   });
 });

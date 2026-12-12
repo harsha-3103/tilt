@@ -16,3 +16,4 @@ export * from "./record/stats";
 export * from "./record/engine";
 export * from "./record/sim";
 export * from "./findings";
+export * from "./weather/minute-price";
