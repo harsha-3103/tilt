@@ -105,3 +105,39 @@ Try it: `PORT=8788 NODE_ENV=production PUBLIC_URL= pnpm start` and read the one-
 ### Change (10 Dec): the extension talks to the live server
 `SERVER_URL` (core `config.ts`) is now the Railway URL unless the extension was built with `TILT_SERVER_URL` (`pnpm --filter @tilt/extension build:local`). WXT bakes the choice in at build time (`define` in `wxt.config.ts`); in tests and on the server the constant isn't defined, so `typeof` makes the code fall back to live. The manifest always lists both servers, so the extension ID never changes. Everything about deploying: `docs/DEPLOY.md`.
 Try it: run `pnpm --filter @tilt/extension build:local` and look for `[build] extension talks to http://localhost:8787` in the output, then `build` again and see the live URL.
+
+## Module 8: the math lab (`math-lab/`, standalone)
+A separate lab that implements the frozen math spec (`math-lab/SPEC.md`, v3-minimal) on real data before any of it goes into the app. It has its own `package.json` and is not part of the pnpm workspace. Full numbers: `math-lab/REPORT.md`. Spec-to-code map: `math-lab/SPEC-MAP.md`.
+
+**Flow:** CoinGecko hourly prices + Fear & Greed, and Helius transactions → cached in `math-lab/.cache` (git-ignored; reruns cost 0 calls) → pure functions in `src/core` → `pnpm stage2` / `pnpm stage3` write results → local UI (`pnpm dev`, localhost:5180).
+
+**What each layer does:**
+- **Layer 1, market weather (`src/core/market/`).** Every hour it labels each coin's volatility (low / normal / high), trend (up / ranging / down) and mood (Fear & Greed).
+  - A state only changes after it holds for a while, so it flips at most a few times a day: ≤ 3 times on 98.6%+ of days.
+  - Crowding is a single info line, never a rule.
+- **Layer 2, live checks (`src/core/facts/live.ts`).** These run at the click:
+  - cooldown after a loss
+  - size as % of the account
+  - "chasing" the last hour's move
+  - stop discipline
+  - today's loss
+- **Layer 3, "your record" (`src/core/episodes/`, `src/core/discovery/`).**
+  - Your history is split into **episodes** (first open → full close).
+  - Each episode is marked **bad** if it lost half its collateral or more, or was liquidated.
+  - Then **8 fixed questions** are asked, e.g. "do trades opened within 15 min of a loss go badly more often?"
+  - A result only becomes a **pattern** if it passes a luck check. That check shuffles labels only inside the same week, so a bad *week* can't masquerade as a bad *habit*. It must also hold in both halves of your history.
+  - Otherwise the result is an **early sign** (counts only, no rule suggested) or **not enough data**.
+
+**What the simulations showed:**
+- On 1,000 fake histories with no real effect, a false "pattern" appeared 7.1% of the time (budget 10%).
+- T5 (loss streak today) ran slightly hot, so it's descriptive only. So is T4 (no stop), which couldn't be checked.
+- A real +20-point effect is found two times in three at 300 episodes, but rarely below 100. Small histories get "early sign", not "pattern".
+- On the four real wallets, nothing reached "pattern".
+
+**Stated limits:**
+- **No historical account value,** so risk % works live only.
+- **No historical chase for ETH/BTC;** SOL's starts May 2026.
+- **The biggest limit: drift inside a single week.** If something within one week makes both a situation and losses more common, the luck check can be fooled. The stress test shows it. That's why every coach sentence says "an observation from your history, not a prediction".
+
+Read first: `math-lab/REPORT.md` (the plain-language summary at the top), then `src/core/discovery/engine.ts` (`runTests`).
+Try it: in `src/core/discovery/engine.ts`, change `MIN_INFORMATIVE_WEEKS` from 6 to 3 and run `pnpm stage3`. More tests become testable on Wallets B and C, and the null simulation's false-positive rate moves. That shows why the gate exists.
