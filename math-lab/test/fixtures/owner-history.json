@@ -1,0 +1,2311 @@
+{
+ "meta": {
+  "wallet": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+  "positions": [
+   {
+    "address": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+    "asset": "SOL",
+    "side": "long",
+    "collateral": "SOL",
+    "complete": true
+   }
+  ],
+  "truncatedBefore": null
+ },
+ "txs": [
+  {
+   "signature": "5GE3cfAiG42B2xR7DVDYk4EyCP5nFB3byoodJHAmg36E2vuU3HJkjGUECqEiHaHnGcQmXH3j7yTsjeRodCkYL2V6",
+   "slot": 478812458,
+   "index": 314,
+   "time": 1796694627000,
+   "failed": false,
+   "feePayer": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+   "instructions": [
+    {
+     "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+     "name": "instantIncreasePosition",
+     "args": {
+      "params": {
+       "sizeUsdDelta": "11024522",
+       "collateralTokenDelta": "170000000",
+       "side": "Long",
+       "priceSlippage": "59590106",
+       "requestTime": "1796694613"
+      }
+     },
+     "accounts": {
+      "keeper": "Ag28fGtwtpnqassHURUBsQ1WfiyaWWzDDNs4Q28qHRjv",
+      "apiKeeper": "perpSnt3NivMdD5DRFc7VmW6x7PuvQJGNyDTL74mEYx",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "fundingAccount": "V4vW6LrVHu6bjfc3NeaBJeT6cyQYT48gSJbf5ZWxMTN",
+      "perpetuals": "H4ND9aYttUVLFmNypZqLjZ52FYiGvdEB45GmwNoKEjTj",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "position": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "custody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "custodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "custodyPythnetPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "collateralCustodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustodyPythnetPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustodyTokenAccount": "BUvduFTd2sWFagCunBPLupG8fBTJqweLw9DuhruNFSCm",
+      "tokenLedger": "7dNie2R2n4VNnFL7jU1Vcv6NacDpapRUUFq22SS5JCDG",
+      "referral": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+      "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "systemProgram": "11111111111111111111111111111111",
+      "eventAuthority": "37hJBDnntwqhGbK7L6M1bLyvccj4u55CCUiLPdYkiqBN",
+      "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu"
+     }
+    }
+   ],
+   "events": [
+    {
+     "name": "InstantIncreasePositionEvent",
+     "fields": {
+      "positionKey": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "positionSide": 1,
+      "positionCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionCollateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionSizeUsd": "11024522",
+      "positionMint": "So11111111111111111111111111111111111111112",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "sizeUsdDelta": "11024522",
+      "collateralUsdDelta": "10041827",
+      "collateralTokenDelta": "170000000",
+      "price": "59069573",
+      "priceSlippage": "59590106",
+      "feeToken": "130659",
+      "feeUsd": "7718",
+      "openTime": "1796694626",
+      "referral": null,
+      "positionFeeUsd": "7718",
+      "fundingFeeUsd": "0",
+      "priceImpactFeeUsd": "1103"
+     }
+    }
+   ],
+   "cpiInstructions": 0
+  },
+  {
+   "signature": "5HDYvnifdJEBFVSEDiC9H6PAdhYTvL7WFFwNaiVUZB2v3MBgnSCmu7bqzCQi3GZoWwfy9hCcboF5C8DFNgphxo4p",
+   "slot": 478813831,
+   "index": 386,
+   "time": 1796694919000,
+   "failed": false,
+   "feePayer": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+   "instructions": [
+    {
+     "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+     "name": "instantCreateTpsl",
+     "args": {
+      "params": {
+       "collateralUsdDelta": "0",
+       "sizeUsdDelta": "11024522",
+       "triggerPrice": "58000000",
+       "triggerAboveThreshold": false,
+       "entirePosition": false,
+       "counter": "640707881",
+       "requestTime": "1796694909"
+      }
+     },
+     "accounts": {
+      "keeper": "Ag28fGtwtpnqassHURUBsQ1WfiyaWWzDDNs4Q28qHRjv",
+      "apiKeeper": "perpSnt3NivMdD5DRFc7VmW6x7PuvQJGNyDTL74mEYx",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "receivingAccount": "B1XXwZKmyhpS7CPrCtiWGxgTLz6Q3vDAK4hucoN9aiUi",
+      "perpetuals": "H4ND9aYttUVLFmNypZqLjZ52FYiGvdEB45GmwNoKEjTj",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "position": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "positionRequest": "GuLscrQTWKZVSnGXuHJAx34VLaJkaXZeVrpF2nJfquCw",
+      "positionRequestAta": "HN6Bnrf1XMR61YUJp9Q8d2LpGUvC1Yw6Jug61YYNd5U7",
+      "custody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "custodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "custodyPythnetPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "desiredMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "referral": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+      "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "associatedTokenProgram": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+      "systemProgram": "11111111111111111111111111111111",
+      "eventAuthority": "37hJBDnntwqhGbK7L6M1bLyvccj4u55CCUiLPdYkiqBN",
+      "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu"
+     }
+    }
+   ],
+   "events": [
+    {
+     "name": "InstantCreateTpslEvent",
+     "fields": {
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "positionKey": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "positionSide": 1,
+      "positionMint": "So11111111111111111111111111111111111111112",
+      "positionCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionCollateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionRequestKey": "GuLscrQTWKZVSnGXuHJAx34VLaJkaXZeVrpF2nJfquCw",
+      "positionRequestMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "sizeUsdDelta": "11024522",
+      "collateralDelta": "0",
+      "entirePosition": false,
+      "openTime": "1796694919"
+     }
+    }
+   ],
+   "cpiInstructions": 0
+  },
+  {
+   "signature": "2H2N4sZyAnwy67AvDMCSizD67Sxt7M4UQTadLjJw7RAvrVRBoNpMar4yxjjMNb65tVdvXjxn7wZwGSP5yV4m2Bpw",
+   "slot": 478814237,
+   "index": 148,
+   "time": 1796695005000,
+   "failed": false,
+   "feePayer": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+   "instructions": [
+    {
+     "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+     "name": "closePositionRequest3",
+     "args": {},
+     "accounts": {
+      "keeper": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "ownerAta": "B1XXwZKmyhpS7CPrCtiWGxgTLz6Q3vDAK4hucoN9aiUi",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "positionRequest": "GuLscrQTWKZVSnGXuHJAx34VLaJkaXZeVrpF2nJfquCw",
+      "positionRequestAta": "HN6Bnrf1XMR61YUJp9Q8d2LpGUvC1Yw6Jug61YYNd5U7",
+      "position": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "custody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "systemProgram": "11111111111111111111111111111111",
+      "associatedTokenProgram": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+      "eventAuthority": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+      "program": "37hJBDnntwqhGbK7L6M1bLyvccj4u55CCUiLPdYkiqBN"
+     }
+    },
+    {
+     "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+     "name": "instantCreateTpsl",
+     "args": {
+      "params": {
+       "collateralUsdDelta": "0",
+       "sizeUsdDelta": "11024522",
+       "triggerPrice": "55000000",
+       "triggerAboveThreshold": false,
+       "entirePosition": false,
+       "counter": "640707881",
+       "requestTime": "1796694997"
+      }
+     },
+     "accounts": {
+      "keeper": "Ag28fGtwtpnqassHURUBsQ1WfiyaWWzDDNs4Q28qHRjv",
+      "apiKeeper": "perpSnt3NivMdD5DRFc7VmW6x7PuvQJGNyDTL74mEYx",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "receivingAccount": "B1XXwZKmyhpS7CPrCtiWGxgTLz6Q3vDAK4hucoN9aiUi",
+      "perpetuals": "H4ND9aYttUVLFmNypZqLjZ52FYiGvdEB45GmwNoKEjTj",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "position": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "positionRequest": "GuLscrQTWKZVSnGXuHJAx34VLaJkaXZeVrpF2nJfquCw",
+      "positionRequestAta": "HN6Bnrf1XMR61YUJp9Q8d2LpGUvC1Yw6Jug61YYNd5U7",
+      "custody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "custodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "custodyPythnetPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "desiredMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "referral": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+      "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "associatedTokenProgram": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+      "systemProgram": "11111111111111111111111111111111",
+      "eventAuthority": "37hJBDnntwqhGbK7L6M1bLyvccj4u55CCUiLPdYkiqBN",
+      "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu"
+     }
+    }
+   ],
+   "events": [
+    {
+     "name": "ClosePositionRequestEvent",
+     "fields": {
+      "entirePosition": false,
+      "executed": false,
+      "requestChange": 2,
+      "requestType": 1,
+      "side": 1,
+      "positionRequestKey": "GuLscrQTWKZVSnGXuHJAx34VLaJkaXZeVrpF2nJfquCw",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "amount": "0",
+      "openTime": "1796694919"
+     }
+    },
+    {
+     "name": "InstantCreateTpslEvent",
+     "fields": {
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "positionKey": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "positionSide": 1,
+      "positionMint": "So11111111111111111111111111111111111111112",
+      "positionCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionCollateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionRequestKey": "GuLscrQTWKZVSnGXuHJAx34VLaJkaXZeVrpF2nJfquCw",
+      "positionRequestMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "sizeUsdDelta": "11024522",
+      "collateralDelta": "0",
+      "entirePosition": false,
+      "openTime": "1796695005"
+     }
+    }
+   ],
+   "cpiInstructions": 0
+  },
+  {
+   "signature": "9W5ggXPE9akg8xN4uvFcgiNa367cw6B6L7mGJ82uxTRbLVcdM1CkMu3wB4RAnugyQGsHQJqrRQW94s2g7kfeyK9",
+   "slot": 478814408,
+   "index": 66,
+   "time": 1796695042000,
+   "failed": false,
+   "feePayer": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+   "instructions": [
+    {
+     "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+     "name": "instantDecreasePosition2",
+     "args": {
+      "params": {
+       "collateralUsdDelta": "0",
+       "sizeUsdDelta": "0",
+       "priceSlippage": "57877543",
+       "entirePosition": true,
+       "requestTime": "1796695030",
+       "counter": "1119365875036436378"
+      }
+     },
+     "accounts": {
+      "keeper": "Ag28fGtwtpnqassHURUBsQ1WfiyaWWzDDNs4Q28qHRjv",
+      "apiKeeper": "perpSnt3NivMdD5DRFc7VmW6x7PuvQJGNyDTL74mEYx",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "receivingAccount": "V4vW6LrVHu6bjfc3NeaBJeT6cyQYT48gSJbf5ZWxMTN",
+      "transferAuthority": "AVzP2GeRmqGphJsMxWoqjpUifPpCret7LqWhD8NWQK49",
+      "perpetuals": "H4ND9aYttUVLFmNypZqLjZ52FYiGvdEB45GmwNoKEjTj",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "position": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "custody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "custodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "collateralCustodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustodyTokenAccount": "BUvduFTd2sWFagCunBPLupG8fBTJqweLw9DuhruNFSCm",
+      "desiredMint": "So11111111111111111111111111111111111111112",
+      "referral": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+      "positionRequest": "HxkUsNKhdb8o6tPDRjN8FCVSD6BZDMyF2hNVU8LcgFkx",
+      "positionRequestAta": "65pvCjjzHAexhHGur2hFqyTc3ygEF2zQG6XLWF8P3oew",
+      "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "associatedTokenProgram": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+      "systemProgram": "11111111111111111111111111111111",
+      "eventAuthority": "37hJBDnntwqhGbK7L6M1bLyvccj4u55CCUiLPdYkiqBN",
+      "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu"
+     }
+    }
+   ],
+   "events": [
+    {
+     "name": "InstantDecreasePositionEvent",
+     "fields": {
+      "positionKey": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "positionSide": 1,
+      "positionCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionCollateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionSizeUsd": "0",
+      "positionMint": "So11111111111111111111111111111111111111112",
+      "desiredMint": "So11111111111111111111111111111111111111112",
+      "hasProfit": false,
+      "pnlDelta": "7517",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "sizeUsdDelta": "11024522",
+      "transferAmountUsd": "10018856",
+      "transferToken": "169726823",
+      "price": "59029302",
+      "priceSlippage": "57877543",
+      "feeUsd": "7736",
+      "openTime": "1796695042",
+      "referral": null,
+      "positionFeeUsd": "7718",
+      "fundingFeeUsd": "18",
+      "originalPositionCollateralUsd": "10034109",
+      "positionCollateralUsd": "0",
+      "priceImpactFeeUsd": "1103",
+      "positionOpenTime": "1796694626",
+      "positionPrice": "59069573",
+      "positionRequest": null
+     }
+    }
+   ],
+   "cpiInstructions": 0
+  },
+  {
+   "signature": "5ULPa66UVEcRpBQz1d2ekb7omC84QyUfTdWU2qBxU8T9GdXYpHoDTCDgXmJLsSAbwjQNNb6PkocvzVtozZPhWMTE",
+   "slot": 478814425,
+   "index": 91,
+   "time": 1796695046000,
+   "failed": false,
+   "feePayer": "Ag28fGtwtpnqassHURUBsQ1WfiyaWWzDDNs4Q28qHRjv",
+   "instructions": [
+    {
+     "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+     "name": "closePositionRequest3",
+     "args": {},
+     "accounts": {
+      "keeper": "Ag28fGtwtpnqassHURUBsQ1WfiyaWWzDDNs4Q28qHRjv",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "ownerAta": "B1XXwZKmyhpS7CPrCtiWGxgTLz6Q3vDAK4hucoN9aiUi",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "positionRequest": "GuLscrQTWKZVSnGXuHJAx34VLaJkaXZeVrpF2nJfquCw",
+      "positionRequestAta": "HN6Bnrf1XMR61YUJp9Q8d2LpGUvC1Yw6Jug61YYNd5U7",
+      "position": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "custody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "systemProgram": "11111111111111111111111111111111",
+      "associatedTokenProgram": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+      "eventAuthority": "G18jKKXQwBbrHeiK3C9MRXhkHsLHf7XgCSisykV46EZa",
+      "program": "37hJBDnntwqhGbK7L6M1bLyvccj4u55CCUiLPdYkiqBN"
+     }
+    }
+   ],
+   "events": [
+    {
+     "name": "ClosePositionRequestEvent",
+     "fields": {
+      "entirePosition": false,
+      "executed": false,
+      "requestChange": 2,
+      "requestType": 1,
+      "side": 1,
+      "positionRequestKey": "GuLscrQTWKZVSnGXuHJAx34VLaJkaXZeVrpF2nJfquCw",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "amount": "0",
+      "openTime": "1796695005"
+     }
+    }
+   ],
+   "cpiInstructions": 0
+  },
+  {
+   "signature": "2D41JoPRXt7CqNYFL3nf3AMK6wi1N7Moz7mzFS3Z961Q9m1ga4cRwBAVoSrXHSQYvfMKE7bH4n7p61Z5P3w9e92b",
+   "slot": 478836526,
+   "index": 127,
+   "time": 1796699763000,
+   "failed": false,
+   "feePayer": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+   "instructions": [
+    {
+     "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+     "name": "instantIncreasePosition",
+     "args": {
+      "params": {
+       "sizeUsdDelta": "11740719",
+       "collateralTokenDelta": "180000000",
+       "side": "Long",
+       "priceSlippage": "59935682",
+       "requestTime": "1796699744"
+      }
+     },
+     "accounts": {
+      "keeper": "Ag28fGtwtpnqassHURUBsQ1WfiyaWWzDDNs4Q28qHRjv",
+      "apiKeeper": "perpSnt3NivMdD5DRFc7VmW6x7PuvQJGNyDTL74mEYx",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "fundingAccount": "V4vW6LrVHu6bjfc3NeaBJeT6cyQYT48gSJbf5ZWxMTN",
+      "perpetuals": "H4ND9aYttUVLFmNypZqLjZ52FYiGvdEB45GmwNoKEjTj",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "position": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "custody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "custodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "custodyPythnetPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "collateralCustodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustodyPythnetPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustodyTokenAccount": "BUvduFTd2sWFagCunBPLupG8fBTJqweLw9DuhruNFSCm",
+      "tokenLedger": "7dNie2R2n4VNnFL7jU1Vcv6NacDpapRUUFq22SS5JCDG",
+      "referral": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+      "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "systemProgram": "11111111111111111111111111111111",
+      "eventAuthority": "37hJBDnntwqhGbK7L6M1bLyvccj4u55CCUiLPdYkiqBN",
+      "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu"
+     }
+    }
+   ],
+   "events": [
+    {
+     "name": "InstantIncreasePositionEvent",
+     "fields": {
+      "positionKey": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "positionSide": 1,
+      "positionCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionCollateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionSizeUsd": "11740719",
+      "positionMint": "So11111111111111111111111111111111111111112",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "sizeUsdDelta": "11740719",
+      "collateralUsdDelta": "10674807",
+      "collateralTokenDelta": "180000000",
+      "price": "59304483",
+      "priceSlippage": "59935682",
+      "feeToken": "138589",
+      "feeUsd": "8219",
+      "openTime": "1796699762",
+      "referral": null,
+      "positionFeeUsd": "8219",
+      "fundingFeeUsd": "0",
+      "priceImpactFeeUsd": "1175"
+     }
+    }
+   ],
+   "cpiInstructions": 0
+  },
+  {
+   "signature": "txyuCfoFwv83uRDgwD4m2vEbEp13oMCpGHMfT1B1NS37DV4roY9wwjdJzwYyzWFXKaovoBei6Bt6dxPb79qMoz4",
+   "slot": 478837300,
+   "index": 207,
+   "time": 1796699928000,
+   "failed": false,
+   "feePayer": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+   "instructions": [
+    {
+     "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+     "name": "setTokenLedger",
+     "args": {},
+     "accounts": {
+      "tokenLedger": "Ep7DTvC2adeJX9aUxGK4cqAwyvzGxeCXiEoWBZQwBqsM",
+      "tokenAccount": "V4vW6LrVHu6bjfc3NeaBJeT6cyQYT48gSJbf5ZWxMTN",
+      "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+     }
+    },
+    {
+     "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+     "name": "instantDecreasePosition2",
+     "args": {
+      "params": {
+       "collateralUsdDelta": "0",
+       "sizeUsdDelta": "0",
+       "priceSlippage": "58183807",
+       "entirePosition": true,
+       "requestTime": "1796699917",
+       "counter": "15225775963457353146"
+      }
+     },
+     "accounts": {
+      "keeper": "Ag28fGtwtpnqassHURUBsQ1WfiyaWWzDDNs4Q28qHRjv",
+      "apiKeeper": "perpSnt3NivMdD5DRFc7VmW6x7PuvQJGNyDTL74mEYx",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "receivingAccount": "V4vW6LrVHu6bjfc3NeaBJeT6cyQYT48gSJbf5ZWxMTN",
+      "transferAuthority": "AVzP2GeRmqGphJsMxWoqjpUifPpCret7LqWhD8NWQK49",
+      "perpetuals": "H4ND9aYttUVLFmNypZqLjZ52FYiGvdEB45GmwNoKEjTj",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "position": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "custody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "custodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "collateralCustodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustodyTokenAccount": "BUvduFTd2sWFagCunBPLupG8fBTJqweLw9DuhruNFSCm",
+      "desiredMint": "So11111111111111111111111111111111111111112",
+      "referral": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+      "positionRequest": "Ea2nhnDp5bXA9uUBpG22SSFZ7u9GTnrnb9EBmZFJhb9x",
+      "positionRequestAta": "4kYS53bPcMKvuhVSjseRM8N4F97CKeATn7z3fW3B9nKS",
+      "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "associatedTokenProgram": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+      "systemProgram": "11111111111111111111111111111111",
+      "eventAuthority": "37hJBDnntwqhGbK7L6M1bLyvccj4u55CCUiLPdYkiqBN",
+      "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu"
+     }
+    },
+    {
+     "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+     "name": "swapWithTokenLedger",
+     "args": {
+      "params": {
+       "minAmountOut": "0"
+      }
+     },
+     "accounts": {
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "fundingAccount": "V4vW6LrVHu6bjfc3NeaBJeT6cyQYT48gSJbf5ZWxMTN",
+      "receivingAccount": "B1XXwZKmyhpS7CPrCtiWGxgTLz6Q3vDAK4hucoN9aiUi",
+      "transferAuthority": "AVzP2GeRmqGphJsMxWoqjpUifPpCret7LqWhD8NWQK49",
+      "perpetuals": "H4ND9aYttUVLFmNypZqLjZ52FYiGvdEB45GmwNoKEjTj",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "receivingCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "receivingCustodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "receivingCustodyTokenAccount": "BUvduFTd2sWFagCunBPLupG8fBTJqweLw9DuhruNFSCm",
+      "dispensingCustody": "G18jKKXQwBbrHeiK3C9MRXhkHsLHf7XgCSisykV46EZa",
+      "dispensingCustodyDovesPriceAccount": "6Jp2xZUTWdDD2ZyUPRzeMdc6AFQ5K3pFgZxk2EijfjnM",
+      "dispensingCustodyTokenAccount": "WzWUoCmtVv7eqAbU3BfKPU3fhLP6CXR8NCJH78UK9VS",
+      "tokenLedger": "Ep7DTvC2adeJX9aUxGK4cqAwyvzGxeCXiEoWBZQwBqsM",
+      "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "instruction": "Sysvar1nstructions1111111111111111111111111",
+      "eventAuthority": "37hJBDnntwqhGbK7L6M1bLyvccj4u55CCUiLPdYkiqBN",
+      "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu"
+     }
+    }
+   ],
+   "events": [
+    {
+     "name": "InstantDecreasePositionEvent",
+     "fields": {
+      "positionKey": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "positionSide": 1,
+      "positionCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionCollateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionSizeUsd": "0",
+      "positionMint": "So11111111111111111111111111111111111111112",
+      "desiredMint": "So11111111111111111111111111111111111111112",
+      "hasProfit": true,
+      "pnlDelta": "15491",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "sizeUsdDelta": "11740719",
+      "transferAmountUsd": "10673852",
+      "transferToken": "179746727",
+      "price": "59382733",
+      "priceSlippage": "58183807",
+      "feeUsd": "8227",
+      "openTime": "1796699928",
+      "referral": null,
+      "positionFeeUsd": "8219",
+      "fundingFeeUsd": "8",
+      "originalPositionCollateralUsd": "10666588",
+      "positionCollateralUsd": "0",
+      "priceImpactFeeUsd": "1175",
+      "positionOpenTime": "1796699762",
+      "positionPrice": "59304483",
+      "positionRequest": null
+     }
+    },
+    {
+     "name": "PoolSwapEvent",
+     "fields": {
+      "receivingCustodyKey": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "dispensingCustodyKey": "G18jKKXQwBbrHeiK3C9MRXhkHsLHf7XgCSisykV46EZa",
+      "poolKey": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "amountIn": "179746727",
+      "amountOut": "10673851",
+      "swapUsdAmount": "10673851",
+      "amountOutAfterFees": "10659975",
+      "feeBps": "13",
+      "ownerKey": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "receivingAccountKey": "B1XXwZKmyhpS7CPrCtiWGxgTLz6Q3vDAK4hucoN9aiUi"
+     }
+    }
+   ],
+   "cpiInstructions": 0
+  },
+  {
+   "signature": "2aWtEfADHMbhJ4KmXTBUwkmsYA51zCmN2d5QWkn4xbHcKKYRxwFr1e7NwWrsQvEaVuVmLk1XB4KDvzFi7m4NUqXN",
+   "slot": 479291311,
+   "index": 138,
+   "time": 1796796871000,
+   "failed": false,
+   "feePayer": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+   "instructions": [
+    {
+     "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+     "name": "setTokenLedger",
+     "args": {},
+     "accounts": {
+      "tokenLedger": "3dPM7dB3j5QkMGHqXYHXvR3dBudzztCbbQ5v7oTE1dVx",
+      "tokenAccount": "V4vW6LrVHu6bjfc3NeaBJeT6cyQYT48gSJbf5ZWxMTN",
+      "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+     }
+    },
+    {
+     "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+     "name": "instantIncreasePositionPreSwap",
+     "args": {
+      "params": {
+       "amountIn": "10659975",
+       "minAmountOut": "169442932"
+      }
+     },
+     "accounts": {
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "fundingAccount": "B1XXwZKmyhpS7CPrCtiWGxgTLz6Q3vDAK4hucoN9aiUi",
+      "receivingAccount": "V4vW6LrVHu6bjfc3NeaBJeT6cyQYT48gSJbf5ZWxMTN",
+      "transferAuthority": "AVzP2GeRmqGphJsMxWoqjpUifPpCret7LqWhD8NWQK49",
+      "perpetuals": "H4ND9aYttUVLFmNypZqLjZ52FYiGvdEB45GmwNoKEjTj",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "receivingCustody": "G18jKKXQwBbrHeiK3C9MRXhkHsLHf7XgCSisykV46EZa",
+      "receivingCustodyDovesPriceAccount": "6Jp2xZUTWdDD2ZyUPRzeMdc6AFQ5K3pFgZxk2EijfjnM",
+      "receivingCustodyTokenAccount": "WzWUoCmtVv7eqAbU3BfKPU3fhLP6CXR8NCJH78UK9VS",
+      "dispensingCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "dispensingCustodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "dispensingCustodyTokenAccount": "BUvduFTd2sWFagCunBPLupG8fBTJqweLw9DuhruNFSCm",
+      "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "instruction": "Sysvar1nstructions1111111111111111111111111",
+      "eventAuthority": "37hJBDnntwqhGbK7L6M1bLyvccj4u55CCUiLPdYkiqBN",
+      "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu"
+     }
+    },
+    {
+     "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+     "name": "instantIncreasePosition",
+     "args": {
+      "params": {
+       "sizeUsdDelta": "11702285",
+       "collateralTokenDelta": null,
+       "side": "Long",
+       "priceSlippage": "60288443",
+       "requestTime": "1796796852"
+      }
+     },
+     "accounts": {
+      "keeper": "Ag28fGtwtpnqassHURUBsQ1WfiyaWWzDDNs4Q28qHRjv",
+      "apiKeeper": "perpSnt3NivMdD5DRFc7VmW6x7PuvQJGNyDTL74mEYx",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "fundingAccount": "V4vW6LrVHu6bjfc3NeaBJeT6cyQYT48gSJbf5ZWxMTN",
+      "perpetuals": "H4ND9aYttUVLFmNypZqLjZ52FYiGvdEB45GmwNoKEjTj",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "position": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "custody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "custodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "custodyPythnetPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "collateralCustodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustodyPythnetPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustodyTokenAccount": "BUvduFTd2sWFagCunBPLupG8fBTJqweLw9DuhruNFSCm",
+      "tokenLedger": "3dPM7dB3j5QkMGHqXYHXvR3dBudzztCbbQ5v7oTE1dVx",
+      "referral": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+      "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "systemProgram": "11111111111111111111111111111111",
+      "eventAuthority": "37hJBDnntwqhGbK7L6M1bLyvccj4u55CCUiLPdYkiqBN",
+      "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu"
+     }
+    }
+   ],
+   "events": [
+    {
+     "name": "PoolSwapEvent",
+     "fields": {
+      "receivingCustodyKey": "G18jKKXQwBbrHeiK3C9MRXhkHsLHf7XgCSisykV46EZa",
+      "dispensingCustodyKey": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "poolKey": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "amountIn": "10659975",
+      "amountOut": "178548782",
+      "swapUsdAmount": "10658364",
+      "amountOutAfterFees": "178352379",
+      "feeBps": "11",
+      "ownerKey": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "receivingAccountKey": "V4vW6LrVHu6bjfc3NeaBJeT6cyQYT48gSJbf5ZWxMTN"
+     }
+    },
+    {
+     "name": "InstantIncreasePositionEvent",
+     "fields": {
+      "positionKey": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "positionSide": 1,
+      "positionCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionCollateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionSizeUsd": "11702285",
+      "positionMint": "So11111111111111111111111111111111111111112",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "sizeUsdDelta": "11702285",
+      "collateralUsdDelta": "10646639",
+      "collateralTokenDelta": "178352379",
+      "price": "59694409",
+      "priceSlippage": "60288443",
+      "feeToken": "137232",
+      "feeUsd": "8192",
+      "openTime": "1796796871",
+      "referral": null,
+      "positionFeeUsd": "8192",
+      "fundingFeeUsd": "0",
+      "priceImpactFeeUsd": "1171"
+     }
+    }
+   ],
+   "cpiInstructions": 0
+  },
+  {
+   "signature": "MfRN2Yvit249SeGW7z6MCaeDRJn6z6gZGvCasdGyxyzzSmCbEqC5q7WVQs7BSDjRZ84oZeNPFSg7J1Lhp14a9yZ",
+   "slot": 479291851,
+   "index": 159,
+   "time": 1796796987000,
+   "failed": false,
+   "feePayer": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+   "instructions": [
+    {
+     "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+     "name": "instantCreateTpsl",
+     "args": {
+      "params": {
+       "collateralUsdDelta": "0",
+       "sizeUsdDelta": "0",
+       "triggerPrice": "58000000",
+       "triggerAboveThreshold": false,
+       "entirePosition": true,
+       "counter": "942009868",
+       "requestTime": "1796796977"
+      }
+     },
+     "accounts": {
+      "keeper": "Ag28fGtwtpnqassHURUBsQ1WfiyaWWzDDNs4Q28qHRjv",
+      "apiKeeper": "perpSnt3NivMdD5DRFc7VmW6x7PuvQJGNyDTL74mEYx",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "receivingAccount": "B1XXwZKmyhpS7CPrCtiWGxgTLz6Q3vDAK4hucoN9aiUi",
+      "perpetuals": "H4ND9aYttUVLFmNypZqLjZ52FYiGvdEB45GmwNoKEjTj",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "position": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "positionRequest": "7BCJ1gugmk6X5dPqVkDSXet6ww7jMnct658c5QAdrJM6",
+      "positionRequestAta": "2U731XPpki3ZKAVtXGkKf3upUcs7MqKVwsseWCojLRZn",
+      "custody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "custodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "custodyPythnetPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "desiredMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "referral": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+      "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "associatedTokenProgram": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+      "systemProgram": "11111111111111111111111111111111",
+      "eventAuthority": "37hJBDnntwqhGbK7L6M1bLyvccj4u55CCUiLPdYkiqBN",
+      "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu"
+     }
+    }
+   ],
+   "events": [
+    {
+     "name": "InstantCreateTpslEvent",
+     "fields": {
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "positionKey": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "positionSide": 1,
+      "positionMint": "So11111111111111111111111111111111111111112",
+      "positionCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionCollateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionRequestKey": "7BCJ1gugmk6X5dPqVkDSXet6ww7jMnct658c5QAdrJM6",
+      "positionRequestMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "sizeUsdDelta": "0",
+      "collateralDelta": "0",
+      "entirePosition": true,
+      "openTime": "1796796986"
+     }
+    }
+   ],
+   "cpiInstructions": 0
+  },
+  {
+   "signature": "3BmVLx2zhNrn5Cn4AWq4ocStbeWZUAC37hG9fS3QNhYj5zw2YtbVNHT5KzvZtufVpk6cmEcBC17kn8AUHhBngkfz",
+   "slot": 479292499,
+   "index": 205,
+   "time": 1796797123000,
+   "failed": false,
+   "feePayer": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+   "instructions": [
+    {
+     "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+     "name": "instantDecreasePosition2",
+     "args": {
+      "params": {
+       "collateralUsdDelta": "0",
+       "sizeUsdDelta": "0",
+       "priceSlippage": "58511798",
+       "entirePosition": true,
+       "requestTime": "1796797115",
+       "counter": "1666027261609318957"
+      }
+     },
+     "accounts": {
+      "keeper": "Ag28fGtwtpnqassHURUBsQ1WfiyaWWzDDNs4Q28qHRjv",
+      "apiKeeper": "perpSnt3NivMdD5DRFc7VmW6x7PuvQJGNyDTL74mEYx",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "receivingAccount": "V4vW6LrVHu6bjfc3NeaBJeT6cyQYT48gSJbf5ZWxMTN",
+      "transferAuthority": "AVzP2GeRmqGphJsMxWoqjpUifPpCret7LqWhD8NWQK49",
+      "perpetuals": "H4ND9aYttUVLFmNypZqLjZ52FYiGvdEB45GmwNoKEjTj",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "position": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "custody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "custodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "collateralCustodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustodyTokenAccount": "BUvduFTd2sWFagCunBPLupG8fBTJqweLw9DuhruNFSCm",
+      "desiredMint": "So11111111111111111111111111111111111111112",
+      "referral": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+      "positionRequest": "4sk4Z9UpWRvAkUw1455HUrJpxxcrjjD33SQhWzY8zyYX",
+      "positionRequestAta": "4i8ezfYsXXWgNWyRkbL5wQpVx2hP8sGxG2fdyfYNLvXQ",
+      "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "associatedTokenProgram": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+      "systemProgram": "11111111111111111111111111111111",
+      "eventAuthority": "37hJBDnntwqhGbK7L6M1bLyvccj4u55CCUiLPdYkiqBN",
+      "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu"
+     }
+    }
+   ],
+   "events": [
+    {
+     "name": "InstantDecreasePositionEvent",
+     "fields": {
+      "positionKey": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "positionSide": 1,
+      "positionCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionCollateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionSizeUsd": "0",
+      "positionMint": "So11111111111111111111111111111111111111112",
+      "desiredMint": "So11111111111111111111111111111111111111112",
+      "hasProfit": true,
+      "pnlDelta": "5428",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "sizeUsdDelta": "11702285",
+      "transferAmountUsd": "10635671",
+      "transferToken": "178086021",
+      "price": "59722099",
+      "priceSlippage": "58511798",
+      "feeUsd": "8204",
+      "openTime": "1796797123",
+      "referral": null,
+      "positionFeeUsd": "8192",
+      "fundingFeeUsd": "12",
+      "originalPositionCollateralUsd": "10638447",
+      "positionCollateralUsd": "0",
+      "priceImpactFeeUsd": "1171",
+      "positionOpenTime": "1796796871",
+      "positionPrice": "59694409",
+      "positionRequest": null
+     }
+    }
+   ],
+   "cpiInstructions": 0
+  },
+  {
+   "signature": "8MiCjXXYzU151vmwYMnbUXB94zkvMkBfSrxPjaZ81r5KFdF1nzMGnuZHqHoqw94ikys6AXbxnSmcA6k6vPNV4wv",
+   "slot": 479292520,
+   "index": 54,
+   "time": 1796797128000,
+   "failed": false,
+   "feePayer": "DFZcDnmEYNUK1khquZzx5dQYiEyjJ3N5STqaDVLZ88ZU",
+   "instructions": [
+    {
+     "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+     "name": "closePositionRequest3",
+     "args": {},
+     "accounts": {
+      "keeper": "DFZcDnmEYNUK1khquZzx5dQYiEyjJ3N5STqaDVLZ88ZU",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "ownerAta": "B1XXwZKmyhpS7CPrCtiWGxgTLz6Q3vDAK4hucoN9aiUi",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "positionRequest": "7BCJ1gugmk6X5dPqVkDSXet6ww7jMnct658c5QAdrJM6",
+      "positionRequestAta": "2U731XPpki3ZKAVtXGkKf3upUcs7MqKVwsseWCojLRZn",
+      "position": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "custody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "systemProgram": "11111111111111111111111111111111",
+      "associatedTokenProgram": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+      "eventAuthority": "G18jKKXQwBbrHeiK3C9MRXhkHsLHf7XgCSisykV46EZa",
+      "program": "37hJBDnntwqhGbK7L6M1bLyvccj4u55CCUiLPdYkiqBN"
+     }
+    }
+   ],
+   "events": [
+    {
+     "name": "ClosePositionRequestEvent",
+     "fields": {
+      "entirePosition": true,
+      "executed": false,
+      "requestChange": 2,
+      "requestType": 1,
+      "side": 1,
+      "positionRequestKey": "7BCJ1gugmk6X5dPqVkDSXet6ww7jMnct658c5QAdrJM6",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "amount": "0",
+      "openTime": "1796796986"
+     }
+    }
+   ],
+   "cpiInstructions": 0
+  },
+  {
+   "signature": "5fKpyavw9G6RhVc9kSuvYjHdtg1ZzAaMfSqAGLhtKVstkzsc9Z6NNeLPHmXhR3yMeh71znJxhLhE3uwMJzn6gWMg",
+   "slot": 479293661,
+   "index": 184,
+   "time": 1796797371000,
+   "failed": false,
+   "feePayer": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+   "instructions": [
+    {
+     "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+     "name": "instantIncreasePosition",
+     "args": {
+      "params": {
+       "sizeUsdDelta": "60610974",
+       "collateralTokenDelta": "170000000",
+       "side": "Long",
+       "priceSlippage": "60269890",
+       "requestTime": "1796797357"
+      }
+     },
+     "accounts": {
+      "keeper": "Ag28fGtwtpnqassHURUBsQ1WfiyaWWzDDNs4Q28qHRjv",
+      "apiKeeper": "perpSnt3NivMdD5DRFc7VmW6x7PuvQJGNyDTL74mEYx",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "fundingAccount": "V4vW6LrVHu6bjfc3NeaBJeT6cyQYT48gSJbf5ZWxMTN",
+      "perpetuals": "H4ND9aYttUVLFmNypZqLjZ52FYiGvdEB45GmwNoKEjTj",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "position": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "custody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "custodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "custodyPythnetPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "collateralCustodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustodyPythnetPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustodyTokenAccount": "BUvduFTd2sWFagCunBPLupG8fBTJqweLw9DuhruNFSCm",
+      "tokenLedger": "Ep7DTvC2adeJX9aUxGK4cqAwyvzGxeCXiEoWBZQwBqsM",
+      "referral": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+      "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "systemProgram": "11111111111111111111111111111111",
+      "eventAuthority": "37hJBDnntwqhGbK7L6M1bLyvccj4u55CCUiLPdYkiqBN",
+      "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu"
+     }
+    }
+   ],
+   "events": [
+    {
+     "name": "InstantIncreasePositionEvent",
+     "fields": {
+      "positionKey": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "positionSide": 1,
+      "positionCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionCollateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionSizeUsd": "60610974",
+      "positionMint": "So11111111111111111111111111111111111111112",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "sizeUsdDelta": "60610974",
+      "collateralUsdDelta": "10143183",
+      "collateralTokenDelta": "170000000",
+      "price": "59665785",
+      "priceSlippage": "60269890",
+      "feeToken": "711094",
+      "feeUsd": "42428",
+      "openTime": "1796797371",
+      "referral": null,
+      "positionFeeUsd": "42428",
+      "fundingFeeUsd": "0",
+      "priceImpactFeeUsd": "6062"
+     }
+    }
+   ],
+   "cpiInstructions": 0
+  },
+  {
+   "signature": "3iw7NLbnuQeXtoqh3dU7KANE7J47B8qRV1Vr61toLBJNBHRDVN1Yq1ZiSWM9e7cdR28TphtJCx7qJWvQ4UNQRRU1",
+   "slot": 479293744,
+   "index": 251,
+   "time": 1796797389000,
+   "failed": false,
+   "feePayer": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+   "instructions": [
+    {
+     "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+     "name": "instantDecreasePosition2",
+     "args": {
+      "params": {
+       "collateralUsdDelta": "0",
+       "sizeUsdDelta": "0",
+       "priceSlippage": "58459117",
+       "entirePosition": true,
+       "requestTime": "1796797380",
+       "counter": "18003011455252431114"
+      }
+     },
+     "accounts": {
+      "keeper": "Ag28fGtwtpnqassHURUBsQ1WfiyaWWzDDNs4Q28qHRjv",
+      "apiKeeper": "perpSnt3NivMdD5DRFc7VmW6x7PuvQJGNyDTL74mEYx",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "receivingAccount": "V4vW6LrVHu6bjfc3NeaBJeT6cyQYT48gSJbf5ZWxMTN",
+      "transferAuthority": "AVzP2GeRmqGphJsMxWoqjpUifPpCret7LqWhD8NWQK49",
+      "perpetuals": "H4ND9aYttUVLFmNypZqLjZ52FYiGvdEB45GmwNoKEjTj",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "position": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "custody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "custodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "collateralCustodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustodyTokenAccount": "BUvduFTd2sWFagCunBPLupG8fBTJqweLw9DuhruNFSCm",
+      "desiredMint": "So11111111111111111111111111111111111111112",
+      "referral": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+      "positionRequest": "7jkfdBhfN7HG5voXX7f5syvhjEyPzcZcod94Aw1P2zLB",
+      "positionRequestAta": "2Gi2djBH6oQYEbgsDBxF1v8EKS5isaPWjEhsffbRUumB",
+      "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "associatedTokenProgram": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+      "systemProgram": "11111111111111111111111111111111",
+      "eventAuthority": "37hJBDnntwqhGbK7L6M1bLyvccj4u55CCUiLPdYkiqBN",
+      "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu"
+     }
+    }
+   ],
+   "events": [
+    {
+     "name": "InstantDecreasePositionEvent",
+     "fields": {
+      "positionKey": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "positionSide": 1,
+      "positionCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionCollateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionSizeUsd": "0",
+      "positionMint": "So11111111111111111111111111111111111111112",
+      "desiredMint": "So11111111111111111111111111111111111111112",
+      "hasProfit": false,
+      "pnlDelta": "23033",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "sizeUsdDelta": "60610974",
+      "transferAmountUsd": "10035289",
+      "transferToken": "168255621",
+      "price": "59643112",
+      "priceSlippage": "58459117",
+      "feeUsd": "42433",
+      "openTime": "1796797389",
+      "referral": null,
+      "positionFeeUsd": "42428",
+      "fundingFeeUsd": "5",
+      "originalPositionCollateralUsd": "10100755",
+      "positionCollateralUsd": "0",
+      "priceImpactFeeUsd": "6062",
+      "positionOpenTime": "1796797371",
+      "positionPrice": "59665785",
+      "positionRequest": null
+     }
+    }
+   ],
+   "cpiInstructions": 0
+  },
+  {
+   "signature": "bwwmWQuCq9PdnZqyRVASiLEC1As3e9oweEYY674hK8i845yFzYmT5oDFH5s4vbHtBQE8EfChMyZJKoTqZf95xsK",
+   "slot": 479293999,
+   "index": 207,
+   "time": 1796797444000,
+   "failed": false,
+   "feePayer": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+   "instructions": [
+    {
+     "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+     "name": "instantIncreasePosition",
+     "args": {
+      "params": {
+       "sizeUsdDelta": "60571968",
+       "collateralTokenDelta": "170000000",
+       "side": "Long",
+       "priceSlippage": "60231105",
+       "requestTime": "1796797426"
+      }
+     },
+     "accounts": {
+      "keeper": "Ag28fGtwtpnqassHURUBsQ1WfiyaWWzDDNs4Q28qHRjv",
+      "apiKeeper": "perpSnt3NivMdD5DRFc7VmW6x7PuvQJGNyDTL74mEYx",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "fundingAccount": "V4vW6LrVHu6bjfc3NeaBJeT6cyQYT48gSJbf5ZWxMTN",
+      "perpetuals": "H4ND9aYttUVLFmNypZqLjZ52FYiGvdEB45GmwNoKEjTj",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "position": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "custody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "custodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "custodyPythnetPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "collateralCustodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustodyPythnetPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustodyTokenAccount": "BUvduFTd2sWFagCunBPLupG8fBTJqweLw9DuhruNFSCm",
+      "tokenLedger": "J3mcYkpWmTSMJhFKKrPWQwEMDppd5cTb1TAEqdGUBbhW",
+      "referral": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+      "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "systemProgram": "11111111111111111111111111111111",
+      "eventAuthority": "37hJBDnntwqhGbK7L6M1bLyvccj4u55CCUiLPdYkiqBN",
+      "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu"
+     }
+    }
+   ],
+   "events": [
+    {
+     "name": "InstantIncreasePositionEvent",
+     "fields": {
+      "positionKey": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "positionSide": 1,
+      "positionCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionCollateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionSizeUsd": "60571968",
+      "positionMint": "So11111111111111111111111111111111111111112",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "sizeUsdDelta": "60571968",
+      "collateralUsdDelta": "10140867",
+      "collateralTokenDelta": "170000000",
+      "price": "59652162",
+      "priceSlippage": "60231105",
+      "feeToken": "710804",
+      "feeUsd": "42401",
+      "openTime": "1796797443",
+      "referral": null,
+      "positionFeeUsd": "42401",
+      "fundingFeeUsd": "0",
+      "priceImpactFeeUsd": "6058"
+     }
+    }
+   ],
+   "cpiInstructions": 0
+  },
+  {
+   "signature": "4U46pECkECKmCkY2vRykuVXpAts7pkxTsKsGSNuG69JfSSVispmxdRZrjjsv198jFLks1ZfwiLN1BC8kTNxShcHB",
+   "slot": 479294028,
+   "index": 268,
+   "time": 1796797450000,
+   "failed": false,
+   "feePayer": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+   "instructions": [
+    {
+     "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+     "name": "createDecreasePositionMarketRequest",
+     "args": {
+      "params": {
+       "collateralUsdDelta": "0",
+       "sizeUsdDelta": "0",
+       "priceSlippage": "58459117",
+       "jupiterMinimumOut": null,
+       "entirePosition": true,
+       "counter": "17444956551278273447"
+      }
+     },
+     "accounts": {
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "receivingAccount": "V4vW6LrVHu6bjfc3NeaBJeT6cyQYT48gSJbf5ZWxMTN",
+      "perpetuals": "H4ND9aYttUVLFmNypZqLjZ52FYiGvdEB45GmwNoKEjTj",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "position": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "positionRequest": "EgKPnAZpAjHTD1qcT4J6UQAn9F3hu27VoARcr12cj5Uq",
+      "positionRequestAta": "63HCa4DhmATneM8yaBCWZVoyBms9EUohYjo8XwangQYS",
+      "custody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "collateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "desiredMint": "So11111111111111111111111111111111111111112",
+      "referral": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+      "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "associatedTokenProgram": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+      "systemProgram": "11111111111111111111111111111111",
+      "eventAuthority": "37hJBDnntwqhGbK7L6M1bLyvccj4u55CCUiLPdYkiqBN",
+      "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu"
+     }
+    }
+   ],
+   "events": [
+    {
+     "name": "CreatePositionRequestEvent",
+     "fields": {
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "positionKey": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "positionSide": 1,
+      "positionMint": "So11111111111111111111111111111111111111112",
+      "positionCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionCollateralMint": "So11111111111111111111111111111111111111112",
+      "positionCollateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionRequestKey": "EgKPnAZpAjHTD1qcT4J6UQAn9F3hu27VoARcr12cj5Uq",
+      "positionRequestMint": "So11111111111111111111111111111111111111112",
+      "sizeUsdDelta": "0",
+      "collateralDelta": "0",
+      "priceSlippage": "58459117",
+      "jupiterMinimumOut": null,
+      "preSwapAmount": null,
+      "requestChange": 2,
+      "openTime": "1796797449",
+      "referral": null
+     }
+    }
+   ],
+   "cpiInstructions": 0
+  },
+  {
+   "signature": "3viaVAPgZwzSo2jaZP6uPfwN6vyeaNih1qgSXH9EZ8nZeki6PzxAwYQfuDYPUtGhgR5FbPgWDVnboUdzWEcLKyj4",
+   "slot": 479294029,
+   "index": 237,
+   "time": 1796797450000,
+   "failed": false,
+   "feePayer": "H3dDE6K6uqBp5kBKctH6w8hzpV5eAmxUiqvcdHxuE9i4",
+   "instructions": [
+    {
+     "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+     "name": "decreasePosition4",
+     "args": {
+      "params": {}
+     },
+     "accounts": {
+      "keeper": "H3dDE6K6uqBp5kBKctH6w8hzpV5eAmxUiqvcdHxuE9i4",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "transferAuthority": "AVzP2GeRmqGphJsMxWoqjpUifPpCret7LqWhD8NWQK49",
+      "perpetuals": "H4ND9aYttUVLFmNypZqLjZ52FYiGvdEB45GmwNoKEjTj",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "positionRequest": "EgKPnAZpAjHTD1qcT4J6UQAn9F3hu27VoARcr12cj5Uq",
+      "positionRequestAta": "63HCa4DhmATneM8yaBCWZVoyBms9EUohYjo8XwangQYS",
+      "position": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "custody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "custodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "custodyPythnetPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "collateralCustodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustodyPythnetPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustodyTokenAccount": "BUvduFTd2sWFagCunBPLupG8fBTJqweLw9DuhruNFSCm",
+      "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "eventAuthority": "37hJBDnntwqhGbK7L6M1bLyvccj4u55CCUiLPdYkiqBN",
+      "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu"
+     }
+    },
+    {
+     "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+     "name": "closePositionRequest3",
+     "args": {},
+     "accounts": {
+      "keeper": "H3dDE6K6uqBp5kBKctH6w8hzpV5eAmxUiqvcdHxuE9i4",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "ownerAta": "V4vW6LrVHu6bjfc3NeaBJeT6cyQYT48gSJbf5ZWxMTN",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "positionRequest": "EgKPnAZpAjHTD1qcT4J6UQAn9F3hu27VoARcr12cj5Uq",
+      "positionRequestAta": "63HCa4DhmATneM8yaBCWZVoyBms9EUohYjo8XwangQYS",
+      "position": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "custody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "mint": "So11111111111111111111111111111111111111112",
+      "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "systemProgram": "11111111111111111111111111111111",
+      "associatedTokenProgram": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+      "eventAuthority": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "program": "37hJBDnntwqhGbK7L6M1bLyvccj4u55CCUiLPdYkiqBN"
+     }
+    }
+   ],
+   "events": [
+    {
+     "name": "DecreasePositionEvent",
+     "fields": {
+      "positionKey": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "positionSide": 1,
+      "positionCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionCollateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionSizeUsd": "0",
+      "positionMint": "So11111111111111111111111111111111111111112",
+      "positionRequestKey": "EgKPnAZpAjHTD1qcT4J6UQAn9F3hu27VoARcr12cj5Uq",
+      "positionRequestMint": "So11111111111111111111111111111111111111112",
+      "positionRequestChange": 2,
+      "positionRequestType": 0,
+      "hasProfit": false,
+      "pnlDelta": "2",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "sizeUsdDelta": "60571968",
+      "transferAmountUsd": "10056061",
+      "transferToken": "168578318",
+      "price": "59652161",
+      "priceSlippage": "58459117",
+      "feeUsd": "42403",
+      "openTime": "1796797450",
+      "referral": null,
+      "positionFeeUsd": "42401",
+      "fundingFeeUsd": "2",
+      "priceImpactFeeUsd": "6058",
+      "originalPositionCollateralUsd": "10098466",
+      "positionCollateralUsd": "0",
+      "positionOpenTime": "1796797443",
+      "positionPrice": "59652162"
+     }
+    },
+    {
+     "name": "ClosePositionRequestEvent",
+     "fields": {
+      "entirePosition": true,
+      "executed": true,
+      "requestChange": 2,
+      "requestType": 0,
+      "side": 1,
+      "positionRequestKey": "EgKPnAZpAjHTD1qcT4J6UQAn9F3hu27VoARcr12cj5Uq",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "mint": "So11111111111111111111111111111111111111112",
+      "amount": "0",
+      "openTime": "1796797449"
+     }
+    }
+   ],
+   "cpiInstructions": 0
+  },
+  {
+   "signature": "286osQnUK5uz6zZUwv9hPqY4haUB3rknVGJwwD8LjqVD1xP2cRJy8r82mmS4skNyAv18exC9XjNuLiWtmZp7KPsE",
+   "slot": 479296149,
+   "index": 126,
+   "time": 1796797902000,
+   "failed": false,
+   "feePayer": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+   "instructions": [
+    {
+     "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+     "name": "instantIncreasePosition",
+     "args": {
+      "params": {
+       "sizeUsdDelta": "60551904",
+       "collateralTokenDelta": "170000000",
+       "side": "Long",
+       "priceSlippage": "60211150",
+       "requestTime": "1796797888"
+      }
+     },
+     "accounts": {
+      "keeper": "Ag28fGtwtpnqassHURUBsQ1WfiyaWWzDDNs4Q28qHRjv",
+      "apiKeeper": "perpSnt3NivMdD5DRFc7VmW6x7PuvQJGNyDTL74mEYx",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "fundingAccount": "V4vW6LrVHu6bjfc3NeaBJeT6cyQYT48gSJbf5ZWxMTN",
+      "perpetuals": "H4ND9aYttUVLFmNypZqLjZ52FYiGvdEB45GmwNoKEjTj",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "position": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "custody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "custodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "custodyPythnetPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "collateralCustodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustodyPythnetPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustodyTokenAccount": "BUvduFTd2sWFagCunBPLupG8fBTJqweLw9DuhruNFSCm",
+      "tokenLedger": "J3mcYkpWmTSMJhFKKrPWQwEMDppd5cTb1TAEqdGUBbhW",
+      "referral": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+      "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "systemProgram": "11111111111111111111111111111111",
+      "eventAuthority": "37hJBDnntwqhGbK7L6M1bLyvccj4u55CCUiLPdYkiqBN",
+      "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu"
+     }
+    }
+   ],
+   "events": [
+    {
+     "name": "InstantIncreasePositionEvent",
+     "fields": {
+      "positionKey": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "positionSide": 1,
+      "positionCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionCollateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionSizeUsd": "60551904",
+      "positionMint": "So11111111111111111111111111111111111111112",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "sizeUsdDelta": "60551904",
+      "collateralUsdDelta": "10132375",
+      "collateralTokenDelta": "170000000",
+      "price": "59602207",
+      "priceSlippage": "60211150",
+      "feeToken": "711164",
+      "feeUsd": "42387",
+      "openTime": "1796797902",
+      "referral": null,
+      "positionFeeUsd": "42387",
+      "fundingFeeUsd": "0",
+      "priceImpactFeeUsd": "6056"
+     }
+    }
+   ],
+   "cpiInstructions": 0
+  },
+  {
+   "signature": "3xhFj4jzAB1bWJ79AgXGWMTMnUAcQ3MLxvCLKFSspWLDpVtTAoJDZhjBaeuk1hV5twFqEckhd3jBXptDvp9ADDau",
+   "slot": 479296184,
+   "index": 31,
+   "time": 1796797909000,
+   "failed": false,
+   "feePayer": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+   "instructions": [
+    {
+     "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+     "name": "createDecreasePositionMarketRequest",
+     "args": {
+      "params": {
+       "collateralUsdDelta": "0",
+       "sizeUsdDelta": "0",
+       "priceSlippage": "58410163",
+       "jupiterMinimumOut": null,
+       "entirePosition": true,
+       "counter": "8521729096613738636"
+      }
+     },
+     "accounts": {
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "receivingAccount": "V4vW6LrVHu6bjfc3NeaBJeT6cyQYT48gSJbf5ZWxMTN",
+      "perpetuals": "H4ND9aYttUVLFmNypZqLjZ52FYiGvdEB45GmwNoKEjTj",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "position": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "positionRequest": "DpwWg6iJcPXhCHo1rFMLWtBZBMQxmbKTKC9gkgtRwKey",
+      "positionRequestAta": "HrYVvRvASYAdEwwVa2vTtZ8xrsuPaexVaF8qBMybT8uM",
+      "custody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "collateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "desiredMint": "So11111111111111111111111111111111111111112",
+      "referral": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+      "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "associatedTokenProgram": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+      "systemProgram": "11111111111111111111111111111111",
+      "eventAuthority": "37hJBDnntwqhGbK7L6M1bLyvccj4u55CCUiLPdYkiqBN",
+      "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu"
+     }
+    }
+   ],
+   "events": [
+    {
+     "name": "CreatePositionRequestEvent",
+     "fields": {
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "positionKey": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "positionSide": 1,
+      "positionMint": "So11111111111111111111111111111111111111112",
+      "positionCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionCollateralMint": "So11111111111111111111111111111111111111112",
+      "positionCollateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionRequestKey": "DpwWg6iJcPXhCHo1rFMLWtBZBMQxmbKTKC9gkgtRwKey",
+      "positionRequestMint": "So11111111111111111111111111111111111111112",
+      "sizeUsdDelta": "0",
+      "collateralDelta": "0",
+      "priceSlippage": "58410163",
+      "jupiterMinimumOut": null,
+      "preSwapAmount": null,
+      "requestChange": 2,
+      "openTime": "1796797909",
+      "referral": null
+     }
+    }
+   ],
+   "cpiInstructions": 0
+  },
+  {
+   "signature": "3xgEdEGGTLwy7gjupo19P1EdosQPKpQRMwwJjUrDbEPGXpZBRMYkZ9ScszgxL2jA2MmGCe4maZbihnDmTGAJhpDA",
+   "slot": 479296187,
+   "index": 85,
+   "time": 1796797910000,
+   "failed": false,
+   "feePayer": "DFZcDnmEYNUK1khquZzx5dQYiEyjJ3N5STqaDVLZ88ZU",
+   "instructions": [
+    {
+     "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+     "name": "decreasePosition4",
+     "args": {
+      "params": {}
+     },
+     "accounts": {
+      "keeper": "DFZcDnmEYNUK1khquZzx5dQYiEyjJ3N5STqaDVLZ88ZU",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "transferAuthority": "AVzP2GeRmqGphJsMxWoqjpUifPpCret7LqWhD8NWQK49",
+      "perpetuals": "H4ND9aYttUVLFmNypZqLjZ52FYiGvdEB45GmwNoKEjTj",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "positionRequest": "DpwWg6iJcPXhCHo1rFMLWtBZBMQxmbKTKC9gkgtRwKey",
+      "positionRequestAta": "HrYVvRvASYAdEwwVa2vTtZ8xrsuPaexVaF8qBMybT8uM",
+      "position": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "custody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "custodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "custodyPythnetPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "collateralCustodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustodyPythnetPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustodyTokenAccount": "BUvduFTd2sWFagCunBPLupG8fBTJqweLw9DuhruNFSCm",
+      "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "eventAuthority": "37hJBDnntwqhGbK7L6M1bLyvccj4u55CCUiLPdYkiqBN",
+      "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu"
+     }
+    },
+    {
+     "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+     "name": "closePositionRequest3",
+     "args": {},
+     "accounts": {
+      "keeper": "DFZcDnmEYNUK1khquZzx5dQYiEyjJ3N5STqaDVLZ88ZU",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "ownerAta": "V4vW6LrVHu6bjfc3NeaBJeT6cyQYT48gSJbf5ZWxMTN",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "positionRequest": "DpwWg6iJcPXhCHo1rFMLWtBZBMQxmbKTKC9gkgtRwKey",
+      "positionRequestAta": "HrYVvRvASYAdEwwVa2vTtZ8xrsuPaexVaF8qBMybT8uM",
+      "position": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "custody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "mint": "So11111111111111111111111111111111111111112",
+      "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "systemProgram": "11111111111111111111111111111111",
+      "associatedTokenProgram": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+      "eventAuthority": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "program": "37hJBDnntwqhGbK7L6M1bLyvccj4u55CCUiLPdYkiqBN"
+     }
+    }
+   ],
+   "events": [
+    {
+     "name": "DecreasePositionEvent",
+     "fields": {
+      "positionKey": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "positionSide": 1,
+      "positionCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionCollateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionSizeUsd": "0",
+      "positionMint": "So11111111111111111111111111111111111111112",
+      "positionRequestKey": "DpwWg6iJcPXhCHo1rFMLWtBZBMQxmbKTKC9gkgtRwKey",
+      "positionRequestMint": "So11111111111111111111111111111111111111112",
+      "positionRequestChange": 2,
+      "positionRequestType": 0,
+      "hasProfit": true,
+      "pnlDelta": "1057",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "sizeUsdDelta": "60551904",
+      "transferAmountUsd": "10048656",
+      "transferToken": "168592421",
+      "price": "59603248",
+      "priceSlippage": "58410163",
+      "feeUsd": "42389",
+      "openTime": "1796797910",
+      "referral": null,
+      "positionFeeUsd": "42387",
+      "fundingFeeUsd": "2",
+      "priceImpactFeeUsd": "6056",
+      "originalPositionCollateralUsd": "10089988",
+      "positionCollateralUsd": "0",
+      "positionOpenTime": "1796797902",
+      "positionPrice": "59602207"
+     }
+    },
+    {
+     "name": "ClosePositionRequestEvent",
+     "fields": {
+      "entirePosition": true,
+      "executed": true,
+      "requestChange": 2,
+      "requestType": 0,
+      "side": 1,
+      "positionRequestKey": "DpwWg6iJcPXhCHo1rFMLWtBZBMQxmbKTKC9gkgtRwKey",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "mint": "So11111111111111111111111111111111111111112",
+      "amount": "0",
+      "openTime": "1796797909"
+     }
+    }
+   ],
+   "cpiInstructions": 0
+  },
+  {
+   "signature": "2WnoUWKbg6vf2Jwmx9zGfNXFmR1a3aCvh5dY5QwVAiKbq97GV51ZuFaJbFYVd7e7qJfWJzADyYeHMPcJdEX4MyuA",
+   "slot": 479296187,
+   "index": 204,
+   "time": 1796797910000,
+   "failed": true,
+   "feePayer": "H3dDE6K6uqBp5kBKctH6w8hzpV5eAmxUiqvcdHxuE9i4",
+   "instructions": [],
+   "events": [],
+   "cpiInstructions": 0
+  },
+  {
+   "signature": "26AvxLCpBDTrPZggbnZ8LnugVknRbNMpD2niDEGUgpfRvbpy8zqA2cESvS9eVKNiHYLmE1Y9a4NDh6ZNQwFcqBvv",
+   "slot": 479296188,
+   "index": 52,
+   "time": 1796797910000,
+   "failed": true,
+   "feePayer": "DFZcDnmEYNUK1khquZzx5dQYiEyjJ3N5STqaDVLZ88ZU",
+   "instructions": [],
+   "events": [],
+   "cpiInstructions": 0
+  },
+  {
+   "signature": "4oq9F7xyc8aoWKLUFgc4hRQDECjHPWtq8izsWs3xjeaDm5anExpUpjG3bnghmJd2rRWoTH3DmTXVNb4Nyb4kNmj3",
+   "slot": 479300434,
+   "index": 263,
+   "time": 1796798813000,
+   "failed": false,
+   "feePayer": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+   "instructions": [
+    {
+     "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+     "name": "instantIncreasePosition",
+     "args": {
+      "params": {
+       "sizeUsdDelta": "60299250",
+       "collateralTokenDelta": "170000000",
+       "side": "Long",
+       "priceSlippage": "59959915",
+       "requestTime": "1796798804"
+      }
+     },
+     "accounts": {
+      "keeper": "Ag28fGtwtpnqassHURUBsQ1WfiyaWWzDDNs4Q28qHRjv",
+      "apiKeeper": "perpSnt3NivMdD5DRFc7VmW6x7PuvQJGNyDTL74mEYx",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "fundingAccount": "V4vW6LrVHu6bjfc3NeaBJeT6cyQYT48gSJbf5ZWxMTN",
+      "perpetuals": "H4ND9aYttUVLFmNypZqLjZ52FYiGvdEB45GmwNoKEjTj",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "position": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "custody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "custodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "custodyPythnetPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "collateralCustodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustodyPythnetPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustodyTokenAccount": "BUvduFTd2sWFagCunBPLupG8fBTJqweLw9DuhruNFSCm",
+      "tokenLedger": "7dNie2R2n4VNnFL7jU1Vcv6NacDpapRUUFq22SS5JCDG",
+      "referral": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+      "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "systemProgram": "11111111111111111111111111111111",
+      "eventAuthority": "37hJBDnntwqhGbK7L6M1bLyvccj4u55CCUiLPdYkiqBN",
+      "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu"
+     }
+    }
+   ],
+   "events": [
+    {
+     "name": "InstantIncreasePositionEvent",
+     "fields": {
+      "positionKey": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "positionSide": 1,
+      "positionCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionCollateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionSizeUsd": "60299250",
+      "positionMint": "So11111111111111111111111111111111111111112",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "sizeUsdDelta": "60299250",
+      "collateralUsdDelta": "10095409",
+      "collateralTokenDelta": "170000000",
+      "price": "59384760",
+      "priceSlippage": "59959915",
+      "feeToken": "710788",
+      "feeUsd": "42210",
+      "openTime": "1796798813",
+      "referral": null,
+      "positionFeeUsd": "42210",
+      "fundingFeeUsd": "0",
+      "priceImpactFeeUsd": "6030"
+     }
+    }
+   ],
+   "cpiInstructions": 0
+  },
+  {
+   "signature": "3fRwucjQxG79a5pFBSPmmajEcn8ULVko5RnvZFvj7brghtfWn7c8pDFwwpQxNqFj2fpSxtghB35r4g7zarvg28jC",
+   "slot": 479300491,
+   "index": 170,
+   "time": 1796798825000,
+   "failed": false,
+   "feePayer": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+   "instructions": [
+    {
+     "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+     "name": "instantDecreasePosition2",
+     "args": {
+      "params": {
+       "collateralUsdDelta": "0",
+       "sizeUsdDelta": "0",
+       "priceSlippage": "58197253",
+       "entirePosition": true,
+       "requestTime": "1796798815",
+       "counter": "9485155252789396721"
+      }
+     },
+     "accounts": {
+      "keeper": "Ag28fGtwtpnqassHURUBsQ1WfiyaWWzDDNs4Q28qHRjv",
+      "apiKeeper": "perpSnt3NivMdD5DRFc7VmW6x7PuvQJGNyDTL74mEYx",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "receivingAccount": "V4vW6LrVHu6bjfc3NeaBJeT6cyQYT48gSJbf5ZWxMTN",
+      "transferAuthority": "AVzP2GeRmqGphJsMxWoqjpUifPpCret7LqWhD8NWQK49",
+      "perpetuals": "H4ND9aYttUVLFmNypZqLjZ52FYiGvdEB45GmwNoKEjTj",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "position": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "custody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "custodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "collateralCustodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustodyTokenAccount": "BUvduFTd2sWFagCunBPLupG8fBTJqweLw9DuhruNFSCm",
+      "desiredMint": "So11111111111111111111111111111111111111112",
+      "referral": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+      "positionRequest": "H8FubYK8vSPKicPUa3uTSe79LXaeJd4ppT99sEeXy317",
+      "positionRequestAta": "7v4YcVQr8QN5XMvBHN4bHgRjmXNvV9Nde4B75ycAZhfT",
+      "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "associatedTokenProgram": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+      "systemProgram": "11111111111111111111111111111111",
+      "eventAuthority": "37hJBDnntwqhGbK7L6M1bLyvccj4u55CCUiLPdYkiqBN",
+      "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu"
+     }
+    }
+   ],
+   "events": [
+    {
+     "name": "InstantDecreasePositionEvent",
+     "fields": {
+      "positionKey": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "positionSide": 1,
+      "positionCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionCollateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionSizeUsd": "0",
+      "positionMint": "So11111111111111111111111111111111111111112",
+      "desiredMint": "So11111111111111111111111111111111111111112",
+      "hasProfit": false,
+      "pnlDelta": "9525",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "sizeUsdDelta": "60299250",
+      "transferAmountUsd": "10001461",
+      "transferToken": "168444580",
+      "price": "59375380",
+      "priceSlippage": "58197253",
+      "feeUsd": "42213",
+      "openTime": "1796798825",
+      "referral": null,
+      "positionFeeUsd": "42210",
+      "fundingFeeUsd": "3",
+      "originalPositionCollateralUsd": "10053199",
+      "positionCollateralUsd": "0",
+      "priceImpactFeeUsd": "6030",
+      "positionOpenTime": "1796798813",
+      "positionPrice": "59384760",
+      "positionRequest": null
+     }
+    }
+   ],
+   "cpiInstructions": 0
+  },
+  {
+   "signature": "2ndgBQwwP9tdZsKUT8wB7QK4DuGAChagaCLC8EULhn2VNFTNDUqcy4TN1T21pmMzQBokUz1456PrbHM1voqr4k31",
+   "slot": 479323886,
+   "index": 114,
+   "time": 1796803812000,
+   "failed": false,
+   "feePayer": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+   "instructions": [
+    {
+     "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+     "name": "instantIncreasePosition",
+     "args": {
+      "params": {
+       "sizeUsdDelta": "11231310",
+       "collateralTokenDelta": "170000000",
+       "side": "Long",
+       "priceSlippage": "60707832",
+       "requestTime": "1796803787"
+      }
+     },
+     "accounts": {
+      "keeper": "Ag28fGtwtpnqassHURUBsQ1WfiyaWWzDDNs4Q28qHRjv",
+      "apiKeeper": "perpSnt3NivMdD5DRFc7VmW6x7PuvQJGNyDTL74mEYx",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "fundingAccount": "V4vW6LrVHu6bjfc3NeaBJeT6cyQYT48gSJbf5ZWxMTN",
+      "perpetuals": "H4ND9aYttUVLFmNypZqLjZ52FYiGvdEB45GmwNoKEjTj",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "position": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "custody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "custodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "custodyPythnetPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "collateralCustodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustodyPythnetPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustodyTokenAccount": "BUvduFTd2sWFagCunBPLupG8fBTJqweLw9DuhruNFSCm",
+      "tokenLedger": "7dNie2R2n4VNnFL7jU1Vcv6NacDpapRUUFq22SS5JCDG",
+      "referral": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+      "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "systemProgram": "11111111111111111111111111111111",
+      "eventAuthority": "37hJBDnntwqhGbK7L6M1bLyvccj4u55CCUiLPdYkiqBN",
+      "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu"
+     }
+    }
+   ],
+   "events": [
+    {
+     "name": "InstantIncreasePositionEvent",
+     "fields": {
+      "positionKey": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "positionSide": 1,
+      "positionCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionCollateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionSizeUsd": "11231310",
+      "positionMint": "So11111111111111111111111111111111111111112",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "sizeUsdDelta": "11231310",
+      "collateralUsdDelta": "10209747",
+      "collateralTokenDelta": "170000000",
+      "price": "60057339",
+      "priceSlippage": "60707832",
+      "feeToken": "130908",
+      "feeUsd": "7862",
+      "openTime": "1796803812",
+      "referral": null,
+      "positionFeeUsd": "7862",
+      "fundingFeeUsd": "0",
+      "priceImpactFeeUsd": "1124"
+     }
+    }
+   ],
+   "cpiInstructions": 0
+  },
+  {
+   "signature": "3BcRDj3peUvTSuYeChhA4vAX3RKz4V5NvP1PChcEaps41Z1n7mKprJEZuxuxUEdRJAW2XPRrCwDkTikUBVwb24xV",
+   "slot": 479324083,
+   "index": 175,
+   "time": 1796803854000,
+   "failed": false,
+   "feePayer": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+   "instructions": [
+    {
+     "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+     "name": "instantCreateTpsl",
+     "args": {
+      "params": {
+       "collateralUsdDelta": "0",
+       "sizeUsdDelta": "0",
+       "triggerPrice": "55000000",
+       "triggerAboveThreshold": false,
+       "entirePosition": true,
+       "counter": "520189403",
+       "requestTime": "1796803845"
+      }
+     },
+     "accounts": {
+      "keeper": "Ag28fGtwtpnqassHURUBsQ1WfiyaWWzDDNs4Q28qHRjv",
+      "apiKeeper": "perpSnt3NivMdD5DRFc7VmW6x7PuvQJGNyDTL74mEYx",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "receivingAccount": "B1XXwZKmyhpS7CPrCtiWGxgTLz6Q3vDAK4hucoN9aiUi",
+      "perpetuals": "H4ND9aYttUVLFmNypZqLjZ52FYiGvdEB45GmwNoKEjTj",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "position": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "positionRequest": "FG1iYLRQDA49zpHhf7PkJqUK2rA4FRHNx5gjdhbdsq48",
+      "positionRequestAta": "FvhKQb4MeMTb1g1ihCyZXNBdmAQcQwiimuHhAK42mL1e",
+      "custody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "custodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "custodyPythnetPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "desiredMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "referral": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+      "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "associatedTokenProgram": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+      "systemProgram": "11111111111111111111111111111111",
+      "eventAuthority": "37hJBDnntwqhGbK7L6M1bLyvccj4u55CCUiLPdYkiqBN",
+      "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu"
+     }
+    }
+   ],
+   "events": [
+    {
+     "name": "InstantCreateTpslEvent",
+     "fields": {
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "positionKey": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "positionSide": 1,
+      "positionMint": "So11111111111111111111111111111111111111112",
+      "positionCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionCollateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionRequestKey": "FG1iYLRQDA49zpHhf7PkJqUK2rA4FRHNx5gjdhbdsq48",
+      "positionRequestMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "sizeUsdDelta": "0",
+      "collateralDelta": "0",
+      "entirePosition": true,
+      "openTime": "1796803854"
+     }
+    }
+   ],
+   "cpiInstructions": 0
+  },
+  {
+   "signature": "3cXMg1uAnpLKWYt2jK1s9bVTFXBaHoJcGv28ey9ptQzAmt8wYxMjCqquVW7qm4dmSbUJuqH7EBMALFqCW36ATe5n",
+   "slot": 479324312,
+   "index": 29,
+   "time": 1796803903000,
+   "failed": false,
+   "feePayer": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+   "instructions": [
+    {
+     "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+     "name": "instantDecreasePosition2",
+     "args": {
+      "params": {
+       "collateralUsdDelta": "0",
+       "sizeUsdDelta": "0",
+       "priceSlippage": "58787431",
+       "entirePosition": true,
+       "requestTime": "1796803893",
+       "counter": "16578386162142561994"
+      }
+     },
+     "accounts": {
+      "keeper": "Ag28fGtwtpnqassHURUBsQ1WfiyaWWzDDNs4Q28qHRjv",
+      "apiKeeper": "perpSnt3NivMdD5DRFc7VmW6x7PuvQJGNyDTL74mEYx",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "receivingAccount": "V4vW6LrVHu6bjfc3NeaBJeT6cyQYT48gSJbf5ZWxMTN",
+      "transferAuthority": "AVzP2GeRmqGphJsMxWoqjpUifPpCret7LqWhD8NWQK49",
+      "perpetuals": "H4ND9aYttUVLFmNypZqLjZ52FYiGvdEB45GmwNoKEjTj",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "position": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "custody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "custodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "collateralCustodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustodyTokenAccount": "BUvduFTd2sWFagCunBPLupG8fBTJqweLw9DuhruNFSCm",
+      "desiredMint": "So11111111111111111111111111111111111111112",
+      "referral": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+      "positionRequest": "HbjWfFtpRxhYFks2EkP3JsbHB2ef3m86JuXrxD2AEY3d",
+      "positionRequestAta": "BqngStuz7oHenNqRR7M3SGNvgbpyFkTKp8xk2wkbtume",
+      "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "associatedTokenProgram": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+      "systemProgram": "11111111111111111111111111111111",
+      "eventAuthority": "37hJBDnntwqhGbK7L6M1bLyvccj4u55CCUiLPdYkiqBN",
+      "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu"
+     }
+    }
+   ],
+   "events": [
+    {
+     "name": "InstantDecreasePositionEvent",
+     "fields": {
+      "positionKey": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "positionSide": 1,
+      "positionCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionCollateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionSizeUsd": "0",
+      "positionMint": "So11111111111111111111111111111111111111112",
+      "desiredMint": "So11111111111111111111111111111111111111112",
+      "hasProfit": false,
+      "pnlDelta": "14859",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "sizeUsdDelta": "11231310",
+      "transferAmountUsd": "10179160",
+      "transferToken": "169715219",
+      "price": "59977885",
+      "priceSlippage": "58787431",
+      "feeUsd": "7866",
+      "openTime": "1796803902",
+      "referral": null,
+      "positionFeeUsd": "7862",
+      "fundingFeeUsd": "4",
+      "originalPositionCollateralUsd": "10201885",
+      "positionCollateralUsd": "0",
+      "priceImpactFeeUsd": "1124",
+      "positionOpenTime": "1796803812",
+      "positionPrice": "60057339",
+      "positionRequest": null
+     }
+    }
+   ],
+   "cpiInstructions": 0
+  },
+  {
+   "signature": "66nefZQv8Fghf9pThDsuM9GdTqaBUqf8V1BRcgn6JYQWfYVyb5rSYAhtjhQSeammQSqXfiGKhamUqnMTQSc1QwAu",
+   "slot": 479324369,
+   "index": 143,
+   "time": 1796803915000,
+   "failed": false,
+   "feePayer": "Ag28fGtwtpnqassHURUBsQ1WfiyaWWzDDNs4Q28qHRjv",
+   "instructions": [
+    {
+     "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+     "name": "closePositionRequest3",
+     "args": {},
+     "accounts": {
+      "keeper": "Ag28fGtwtpnqassHURUBsQ1WfiyaWWzDDNs4Q28qHRjv",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "ownerAta": "B1XXwZKmyhpS7CPrCtiWGxgTLz6Q3vDAK4hucoN9aiUi",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "positionRequest": "FG1iYLRQDA49zpHhf7PkJqUK2rA4FRHNx5gjdhbdsq48",
+      "positionRequestAta": "FvhKQb4MeMTb1g1ihCyZXNBdmAQcQwiimuHhAK42mL1e",
+      "position": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "custody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "systemProgram": "11111111111111111111111111111111",
+      "associatedTokenProgram": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+      "eventAuthority": "G18jKKXQwBbrHeiK3C9MRXhkHsLHf7XgCSisykV46EZa",
+      "program": "37hJBDnntwqhGbK7L6M1bLyvccj4u55CCUiLPdYkiqBN"
+     }
+    }
+   ],
+   "events": [
+    {
+     "name": "ClosePositionRequestEvent",
+     "fields": {
+      "entirePosition": true,
+      "executed": false,
+      "requestChange": 2,
+      "requestType": 1,
+      "side": 1,
+      "positionRequestKey": "FG1iYLRQDA49zpHhf7PkJqUK2rA4FRHNx5gjdhbdsq48",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "amount": "0",
+      "openTime": "1796803854"
+     }
+    }
+   ],
+   "cpiInstructions": 0
+  },
+  {
+   "signature": "HUZ4tvbCBWHsZdJoV9xM46rNofvCrwN4k27G2ckUbb372mFzWKoRizHXLVAqiDpHf3VT5xxNLLexY1x25SqXDRT",
+   "slot": 479645845,
+   "index": 299,
+   "time": 1796872769000,
+   "failed": false,
+   "feePayer": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+   "instructions": [
+    {
+     "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+     "name": "instantIncreasePosition",
+     "args": {
+      "params": {
+       "sizeUsdDelta": "11395602",
+       "collateralTokenDelta": "170000000",
+       "side": "Long",
+       "priceSlippage": "61595883",
+       "requestTime": "1796872759"
+      }
+     },
+     "accounts": {
+      "keeper": "Ag28fGtwtpnqassHURUBsQ1WfiyaWWzDDNs4Q28qHRjv",
+      "apiKeeper": "perpSnt3NivMdD5DRFc7VmW6x7PuvQJGNyDTL74mEYx",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "fundingAccount": "V4vW6LrVHu6bjfc3NeaBJeT6cyQYT48gSJbf5ZWxMTN",
+      "perpetuals": "H4ND9aYttUVLFmNypZqLjZ52FYiGvdEB45GmwNoKEjTj",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "position": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "custody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "custodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "custodyPythnetPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "collateralCustodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustodyPythnetPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustodyTokenAccount": "BUvduFTd2sWFagCunBPLupG8fBTJqweLw9DuhruNFSCm",
+      "tokenLedger": "Ep7DTvC2adeJX9aUxGK4cqAwyvzGxeCXiEoWBZQwBqsM",
+      "referral": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+      "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "systemProgram": "11111111111111111111111111111111",
+      "eventAuthority": "37hJBDnntwqhGbK7L6M1bLyvccj4u55CCUiLPdYkiqBN",
+      "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu"
+     }
+    }
+   ],
+   "events": [
+    {
+     "name": "InstantIncreasePositionEvent",
+     "fields": {
+      "positionKey": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "positionSide": 1,
+      "positionCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionCollateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionSizeUsd": "11395602",
+      "positionMint": "So11111111111111111111111111111111111111112",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "sizeUsdDelta": "11395602",
+      "collateralUsdDelta": "10365717",
+      "collateralTokenDelta": "170000000",
+      "price": "60974807",
+      "priceSlippage": "61595883",
+      "feeToken": "130824",
+      "feeUsd": "7977",
+      "openTime": "1796872769",
+      "referral": null,
+      "positionFeeUsd": "7977",
+      "fundingFeeUsd": "0",
+      "priceImpactFeeUsd": "1140"
+     }
+    }
+   ],
+   "cpiInstructions": 0
+  },
+  {
+   "signature": "6JArU2qzJ445dtemPwPinw7BvRGvEDx3B4NftyUjULWyp74rikrLeZznvaiVooz3yVmnDS6bWHszfm3xqNUnRdZ",
+   "slot": 479645946,
+   "index": 133,
+   "time": 1796872790000,
+   "failed": false,
+   "feePayer": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+   "instructions": [
+    {
+     "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+     "name": "instantCreateTpsl",
+     "args": {
+      "params": {
+       "collateralUsdDelta": "0",
+       "sizeUsdDelta": "0",
+       "triggerPrice": "58000000",
+       "triggerAboveThreshold": false,
+       "entirePosition": true,
+       "counter": "241977291",
+       "requestTime": "1796872783"
+      }
+     },
+     "accounts": {
+      "keeper": "Ag28fGtwtpnqassHURUBsQ1WfiyaWWzDDNs4Q28qHRjv",
+      "apiKeeper": "perpSnt3NivMdD5DRFc7VmW6x7PuvQJGNyDTL74mEYx",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "receivingAccount": "B1XXwZKmyhpS7CPrCtiWGxgTLz6Q3vDAK4hucoN9aiUi",
+      "perpetuals": "H4ND9aYttUVLFmNypZqLjZ52FYiGvdEB45GmwNoKEjTj",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "position": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "positionRequest": "3x72ykzUzyLA4u1pzDvy1Ktn53aqDGoRFxiyB67jDGDn",
+      "positionRequestAta": "F46K7J5aTF28bYMZ9thubanqvFRSEvqLbxwVdfQxkKQr",
+      "custody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "custodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "custodyPythnetPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "desiredMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "referral": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+      "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "associatedTokenProgram": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+      "systemProgram": "11111111111111111111111111111111",
+      "eventAuthority": "37hJBDnntwqhGbK7L6M1bLyvccj4u55CCUiLPdYkiqBN",
+      "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu"
+     }
+    }
+   ],
+   "events": [
+    {
+     "name": "InstantCreateTpslEvent",
+     "fields": {
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "positionKey": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "positionSide": 1,
+      "positionMint": "So11111111111111111111111111111111111111112",
+      "positionCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionCollateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionRequestKey": "3x72ykzUzyLA4u1pzDvy1Ktn53aqDGoRFxiyB67jDGDn",
+      "positionRequestMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "sizeUsdDelta": "0",
+      "collateralDelta": "0",
+      "entirePosition": true,
+      "openTime": "1796872790"
+     }
+    }
+   ],
+   "cpiInstructions": 0
+  },
+  {
+   "signature": "2H1Hfj6jKcm3xxU2qy4cASJtJjjjbjzbDR2phmFGWsdoZTdCCZ5gXEMQUK3cH3KFAKBHja11FRbe18oaLyX1GnPa",
+   "slot": 479646281,
+   "index": 393,
+   "time": 1796872862000,
+   "failed": false,
+   "feePayer": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+   "instructions": [
+    {
+     "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+     "name": "instantDecreasePosition2",
+     "args": {
+      "params": {
+       "collateralUsdDelta": "0",
+       "sizeUsdDelta": "0",
+       "priceSlippage": "59774842",
+       "entirePosition": true,
+       "requestTime": "1796872854",
+       "counter": "9667875026453785526"
+      }
+     },
+     "accounts": {
+      "keeper": "Ag28fGtwtpnqassHURUBsQ1WfiyaWWzDDNs4Q28qHRjv",
+      "apiKeeper": "perpSnt3NivMdD5DRFc7VmW6x7PuvQJGNyDTL74mEYx",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "receivingAccount": "V4vW6LrVHu6bjfc3NeaBJeT6cyQYT48gSJbf5ZWxMTN",
+      "transferAuthority": "AVzP2GeRmqGphJsMxWoqjpUifPpCret7LqWhD8NWQK49",
+      "perpetuals": "H4ND9aYttUVLFmNypZqLjZ52FYiGvdEB45GmwNoKEjTj",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "position": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "custody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "custodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "collateralCustodyDovesPriceAccount": "FYq2BWQ1V5P1WFBqr3qB2Kb5yHVvSv7upzKodgQE5zXh",
+      "collateralCustodyTokenAccount": "BUvduFTd2sWFagCunBPLupG8fBTJqweLw9DuhruNFSCm",
+      "desiredMint": "So11111111111111111111111111111111111111112",
+      "referral": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+      "positionRequest": "5AWwpQMGqWZ1LTbyDrGoogQHmLXnWghBwjRw4sWSNq3p",
+      "positionRequestAta": "9fqzJiG4jx5nboja5dKz4aBdNY8qttPZcnUvji19cVrD",
+      "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "associatedTokenProgram": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+      "systemProgram": "11111111111111111111111111111111",
+      "eventAuthority": "37hJBDnntwqhGbK7L6M1bLyvccj4u55CCUiLPdYkiqBN",
+      "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu"
+     }
+    }
+   ],
+   "events": [
+    {
+     "name": "InstantDecreasePositionEvent",
+     "fields": {
+      "positionKey": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "positionSide": 1,
+      "positionCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionCollateralCustody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "positionSizeUsd": "0",
+      "positionMint": "So11111111111111111111111111111111111111112",
+      "desiredMint": "So11111111111111111111111111111111111111112",
+      "hasProfit": true,
+      "pnlDelta": "6726",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "sizeUsdDelta": "11395602",
+      "transferAmountUsd": "10356484",
+      "transferToken": "169748375",
+      "price": "61010799",
+      "priceSlippage": "59774842",
+      "feeUsd": "7982",
+      "openTime": "1796872862",
+      "referral": null,
+      "positionFeeUsd": "7977",
+      "fundingFeeUsd": "5",
+      "originalPositionCollateralUsd": "10357740",
+      "positionCollateralUsd": "0",
+      "priceImpactFeeUsd": "1140",
+      "positionOpenTime": "1796872769",
+      "positionPrice": "60974807",
+      "positionRequest": null
+     }
+    }
+   ],
+   "cpiInstructions": 0
+  },
+  {
+   "signature": "4bkTxRA9TMgd9NYJ5idN91x8kLD22aMc7nfEoUbDUN3oEUynbFkkwyNUdXzYQTiJvRRLnypLQ1gfxd6xAEvnPdNF",
+   "slot": 479646378,
+   "index": 193,
+   "time": 1796872883000,
+   "failed": false,
+   "feePayer": "DFZcDnmEYNUK1khquZzx5dQYiEyjJ3N5STqaDVLZ88ZU",
+   "instructions": [
+    {
+     "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+     "name": "closePositionRequest3",
+     "args": {},
+     "accounts": {
+      "keeper": "DFZcDnmEYNUK1khquZzx5dQYiEyjJ3N5STqaDVLZ88ZU",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "ownerAta": "B1XXwZKmyhpS7CPrCtiWGxgTLz6Q3vDAK4hucoN9aiUi",
+      "pool": "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+      "positionRequest": "3x72ykzUzyLA4u1pzDvy1Ktn53aqDGoRFxiyB67jDGDn",
+      "positionRequestAta": "F46K7J5aTF28bYMZ9thubanqvFRSEvqLbxwVdfQxkKQr",
+      "position": "2R5yXLkPLbHCkRcMVXLLRs9eXYoXFCeSUFgaeKK2ir5Q",
+      "custody": "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "systemProgram": "11111111111111111111111111111111",
+      "associatedTokenProgram": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+      "eventAuthority": "G18jKKXQwBbrHeiK3C9MRXhkHsLHf7XgCSisykV46EZa",
+      "program": "37hJBDnntwqhGbK7L6M1bLyvccj4u55CCUiLPdYkiqBN"
+     }
+    }
+   ],
+   "events": [
+    {
+     "name": "ClosePositionRequestEvent",
+     "fields": {
+      "entirePosition": true,
+      "executed": false,
+      "requestChange": 2,
+      "requestType": 1,
+      "side": 1,
+      "positionRequestKey": "3x72ykzUzyLA4u1pzDvy1Ktn53aqDGoRFxiyB67jDGDn",
+      "owner": "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW",
+      "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "amount": "0",
+      "openTime": "1796872790"
+     }
+    }
+   ],
+   "cpiInstructions": 0
+  }
+ ]
+}
