@@ -141,3 +141,27 @@ A separate lab that implements the frozen math spec (`math-lab/SPEC.md`, v3-mini
 
 Read first: `math-lab/REPORT.md` (the plain-language summary at the top), then `src/core/discovery/engine.ts` (`runTests`).
 Try it: in `src/core/discovery/engine.ts`, change `MIN_INFORMATIVE_WEEKS` from 6 to 3 and run `pnpm stage3`. More tests become testable on Wallets B and C, and the null simulation's false-positive rate moves. That shows why the gate exists.
+
+## Module 9: the engine in the app (core-port)
+**What it does:** the math lab's three layers now run inside the product. The maths is the same code: it was copied into `packages/core/src/engine/`, and tests prove it gives identical answers.
+
+**Where each layer runs:**
+- **Layer 1, weather (server).**
+  - `apps/server/src/jobs/marketWeather.ts` replays 720 days of CoinGecko hourly prices once an hour, while someone is using the app.
+  - It stores the latest volatility / trend / mood per coin in `market_weather`.
+- **Layer 2, live checks (extension, at the click).**
+  - The server sends *inputs* in `/v1/context` → `context.engine`: weather, the price about an hour ago, your last losing close, your previous opening sizes, and today's first account value.
+  - The extension turns them into facts with core's functions (`computeFacts` in `packages/core/src/facts/compute.ts`). This takes about 0.06 ms.
+  - The new facts keep the lab's names: `cooldown_min`, `risk_pct`, `chase_z`, and so on.
+  - The older overlapping facts still work but are marked `legacy`.
+- **Layer 3, your record (server, background).**
+  - `apps/server/src/jobs/record.ts` reads your newest 5,000 Jupiter transactions. They are cached in `perps_txs`, so each one is fetched only once.
+  - From those it builds episodes, runs the 8 questions, and stores the findings JSON in `record_findings`.
+  - It runs when there is no record yet, after you sign in again, or after a trade closes. At most once an hour.
+
+**How data flows:** CoinGecko + Helius → server jobs → Postgres → `/v1/context` → extension → `computeFacts` → `check`. If any engine piece fails, its facts are simply missing (rules on them are skipped) and `notes.engine` says why. It never causes an error or a block.
+
+**Proof it matches the lab:** `packages/core/test/engine-parity.test.ts` runs the port on four real wallets (addresses anonymised) and compares every episode, fact and finding with the lab's own output.
+
+Read first: `packages/core/src/facts/compute.ts` (the `engineFacts` function at the bottom), then `apps/server/src/routes/context.ts` (`engineBlock`).
+Try it: in `apps/server/src/jobs/record.ts`, change `RECORD_MIN_GAP_MS` from 1 hour to 6 hours. Then run `pnpm test`: the "due" test shows what that changes.
