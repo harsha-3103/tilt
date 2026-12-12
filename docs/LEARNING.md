@@ -164,4 +164,4 @@ Try it: in `src/core/discovery/engine.ts`, change `MIN_INFORMATIVE_WEEKS` from 6
 **Proof it matches the lab:** `packages/core/test/engine-parity.test.ts` runs the port on four real wallets (addresses anonymised) and compares every episode, fact and finding with the lab's own output.
 
 Read first: `packages/core/src/facts/compute.ts` (the `engineFacts` function at the bottom), then `apps/server/src/routes/context.ts` (`engineBlock`).
-Try it: in `apps/server/src/jobs/record.ts`, change `RECORD_MIN_GAP_MS` from 1 hour to 6 hours. Then run `pnpm test`: the "due" test shows what that changes.
+Try it: in `apps/server/src/jobs/record.ts`, change `RECORD_MIN_GAP_MS` from 1 hour to 6 hours. The tests still pass because they read the constant. In the app, a trade closed within 6 h of the last record would then wait for the next refresh: fewer Helius calls, a staler record.
