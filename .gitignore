@@ -8,3 +8,6 @@ dist/
 *.log
 .DS_Store
 .dev-session
+
+# Engine parity fixtures with raw CoinGecko history: generated locally, never committed
+packages/core/test/fixtures/engine/local/
