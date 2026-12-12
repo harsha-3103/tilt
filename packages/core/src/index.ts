@@ -10,6 +10,7 @@ export * from "./facts/catalog";
 export * from "./facts/compute";
 export * from "./rules/schema";
 export * from "./rules/check";
+export * from "./rules/tx-safety";
 export { readback } from "./rules/readback";
 export { DEMO_RULES } from "./rules/demo";
 export { compareRules, implies, type RuleChange } from "./rules/compare";
