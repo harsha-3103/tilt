@@ -4,9 +4,11 @@ import { describe, expect, it } from "vitest";
 import { FACT_CATEGORIES, FACTS, factsByCategory, type FactId } from "../src/facts/catalog";
 import { FINDING_TAIL, SEVERE_LOSS_DEFINITION, TESTS, sentence } from "../src/engine/record/engine";
 import { freshnessNow, type AssetFreshness } from "../src/freshness";
-import { findingBadge } from "../src/engine/findings";
+import { findingBadge, DESCRIPTIVE_ONLY, OBSERVATION_ONLY_NOTE } from "../src/engine/findings";
 
 const T1 = TESTS[0]!;
+const T4 = TESTS[3]!;
+const T5 = TESTS[4]!;
 const say = (label: "not enough data" | "early sign" | "pattern", si: number, ni: number, so: number, no: number) =>
   sentence(T1, { label, severe_loss_in: si, n_in: ni, severe_loss_out: so, n_out: no });
 
@@ -105,7 +107,7 @@ describe("finding badge matches the sentence", () => {
     let n = 0;
     for (const label of labels)
       for (const [si, ni, so, no] of [[0, 9, 5, 40], [2, 10, 8, 40], [4, 9, 10, 60], [6, 12, 10, 80], [3, 9, 0, 0], [1, 3, 10, 40], [5, 5, 0, 20], [0, 8, 0, 30]] as const) {
-        const c = { label, severe_loss_in: si, n_in: ni, severe_loss_out: so, n_out: no };
+        const c = { id: "T1" as const, label, severe_loss_in: si, n_in: ni, severe_loss_out: so, n_out: no };
         const badge = findingBadge(c);
         const s = sentence(T1, c);
         expect(s, `${badge}: ${s}`).toMatch(SAYS[badge]!);
@@ -116,9 +118,28 @@ describe("finding badge matches the sentence", () => {
     expect(n).toBe(24);
   });
 
+  it("T4 and T5 say 'observation only' in both badge and sentence, never 'early sign' or 'pattern'", () => {
+    expect(DESCRIPTIVE_ONLY).toEqual(["T4", "T5"]);
+    for (const t of [T4, T5])
+      for (const label of ["early sign", "pattern"] as const) {
+        const c = { id: t.id, label, severe_loss_in: 4, n_in: 9, severe_loss_out: 10, n_out: 60 };
+        expect(findingBadge(c)).toBe("observation only");
+        const s = sentence(t, c);
+        expect(s).toMatch(/Observation only:/);
+        expect(s).toContain(OBSERVATION_ONLY_NOTE);
+        expect(s).not.toMatch(/Early sign|held up under the luck check/);
+        expect(s.endsWith(FINDING_TAIL)).toBe(true);
+      }
+    // the other branches are untouched for these tests
+    expect(findingBadge({ id: "T4", label: "early sign", severe_loss_in: 0, n_in: 9, severe_loss_out: 5, n_out: 40 })).toBe("no link");
+    expect(findingBadge({ id: "T5", label: "not enough data", severe_loss_in: 1, n_in: 3, severe_loss_out: 10, n_out: 40 })).toBe("not enough data");
+    // a testable test still says early sign
+    expect(findingBadge({ id: "T1", label: "early sign", severe_loss_in: 4, n_in: 9, severe_loss_out: 10, n_out: 60 })).toBe("early sign");
+  });
+
   it("reverse or flat direction says 'no link', never 'early sign'", () => {
-    expect(findingBadge({ label: "early sign", severe_loss_in: 0, n_in: 9, severe_loss_out: 5, n_out: 40 })).toBe("no link");
-    expect(findingBadge({ label: "early sign", severe_loss_in: 2, n_in: 10, severe_loss_out: 8, n_out: 40 })).toBe("no link");
-    expect(findingBadge({ label: "early sign", severe_loss_in: 4, n_in: 9, severe_loss_out: 10, n_out: 60 })).toBe("early sign");
+    expect(findingBadge({ id: "T1", label: "early sign", severe_loss_in: 0, n_in: 9, severe_loss_out: 5, n_out: 40 })).toBe("no link");
+    expect(findingBadge({ id: "T1", label: "early sign", severe_loss_in: 2, n_in: 10, severe_loss_out: 8, n_out: 40 })).toBe("no link");
+    expect(findingBadge({ id: "T1", label: "early sign", severe_loss_in: 4, n_in: 9, severe_loss_out: 10, n_out: 60 })).toBe("early sign");
   });
 });

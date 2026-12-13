@@ -230,3 +230,10 @@ Try it: in `compute.ts`, change the open case back to `stop: null`. The four "a 
 
 Read first: `findingBadge` and its tests in `packages/core/test/polish.test.ts`.
 Try it: in `make-synthetic-wallet.ts`, set `PLANTED_SEVERE` to 0.2 and rerun both commands. Cooldown should drop from "pattern" to "early sign", and the demo-page test that pins it fails.
+
+## Observation-only badge (polish-2)
+
+**What it does:** the two record tests that can't be fairly tested on history ("no stop at open" T4, "loss streak today" T5) now show the badge "observation only" instead of "early sign" or "pattern", and their sentence starts "Observation only:" so the two always agree.
+**Data flow:** `sentence()` (engine.ts) writes the sentence; `findingBadge()` (findings.ts) picks the badge; both check `DESCRIPTIVE_ONLY`. The demo page shows the caption as a hover tooltip.
+**Read first:** `packages/core/src/engine/record/engine.ts` (DESCRIPTIVE_ONLY, OBSERVATION_ONLY_NOTE), then `findingBadge` in `findings.ts`.
+**Change it yourself:** edit OBSERVATION_ONLY_NOTE to reword the caption.

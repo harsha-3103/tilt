@@ -1,18 +1,12 @@
 // The findings JSON: the ONLY thing the AI coach sees about a trader's record. Every number here is
 // computed by the engine; the only text is the engine's own template sentence and fixed labels.
 import type { Episode } from "./record/episodes";
-import { runDiscovery, SEVERE_LOSS_DEFINITION, TESTS, type Label, type TestId } from "./record/engine";
 import type { EpisodeFacts } from "./behaviour/episode-facts";
+import { DESCRIPTIVE_ONLY, OBSERVATION_ONLY_NOTE, runDiscovery, SEVERE_LOSS_DEFINITION, TESTS, type Label, type TestId } from "./record/engine";
+
+export { DESCRIPTIVE_ONLY, OBSERVATION_ONLY_NOTE };
 
 export const ENGINE_VERSION = "v3-minimal" as const;
-
-/**
- * Tests that stay descriptive only: they can never become a "pattern".
- * Source: math-lab/REPORT.md, Stage 3 "Simulation 1: null" (1,000 histories on Wallet A's structure,
- * seed 100000, 999 shuffles): T5's false-positive rate was 7.2% against a 6.4% limit (fail);
- * T4 could not be checked (Wallet A has no episodes with a stop at open). Approved 12 Dec 2026.
- */
-export const DESCRIPTIVE_ONLY: readonly TestId[] = ["T4", "T5"];
 
 /** Cap on transactions loaded per user (newest first). Approved 12 Dec 2026. */
 export const MAX_HISTORY_TXS = 5000;
@@ -55,7 +49,7 @@ export interface TestFinding {
 }
 
 /** What a finding's badge says. "no link" / "nothing to compare" are display words, not engine labels. */
-export type FindingBadge = Label | "no link" | "nothing to compare";
+export type FindingBadge = Label | "no link" | "nothing to compare" | "observation only";
 
 /**
  * The badge shown next to a finding. It follows the SAME branches as the engine's sentence(), so the
@@ -63,10 +57,12 @@ export type FindingBadge = Label | "no link" | "nothing to compare";
  * "no link to report", and so does the badge, even though the engine's label is still "early sign".
  * The engine's label itself is left unchanged (math-lab parity).
  */
-export function findingBadge(t: Pick<TestFinding, "label" | "n_in" | "severe_loss_in" | "n_out" | "severe_loss_out">): FindingBadge {
+export function findingBadge(t: Pick<TestFinding, "id" | "label" | "n_in" | "severe_loss_in" | "n_out" | "severe_loss_out">): FindingBadge {
   if (t.label === "not enough data") return t.label;
   if (t.n_out === 0) return "nothing to compare";
   if (t.severe_loss_in / t.n_in <= t.severe_loss_out / t.n_out) return "no link";
+  // Descriptive-only tests (T4, T5) are never fairly tested, so they are never an "early sign" or "pattern".
+  if (DESCRIPTIVE_ONLY.includes(t.id)) return "observation only";
   return t.label;
 }
 

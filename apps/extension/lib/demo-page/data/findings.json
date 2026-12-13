@@ -149,7 +149,7 @@
           "ETH-long-2026-10-23T17:19-0000",
           "SOL-long-2026-10-17T13:17-0000"
         ],
-        "sentence": "Trades that opened without a stop: 16 of 89 trades (18%) had a severe-loss outcome (lost at least 50% of the collateral committed, or liquidated), vs 22 of 145 trades (15%) of your other trades. Early sign: in your history this is associated with more severe-loss outcomes, but it hasn't passed every check. An observation from your history, not proof.",
+        "sentence": "Trades that opened without a stop: 16 of 89 trades (18%) had a severe-loss outcome (lost at least 50% of the collateral committed, or liquidated), vs 22 of 145 trades (15%) of your other trades. Observation only: in your history this is associated with more severe-loss outcomes. Shown for your information; this one can't be fairly tested on history. An observation from your history, not proof.",
         "suggestion": null
       },
       {
@@ -178,7 +178,7 @@
           "ETH-long-2026-10-23T17:19-0000",
           "SOL-long-2026-09-29T17:10-0000"
         ],
-        "sentence": "Trades that opened after 2 or more losing closes the same day: 9 of 26 trades (35%) had a severe-loss outcome (lost at least 50% of the collateral committed, or liquidated), vs 29 of 208 trades (14%) of your other trades. Early sign: in your history this is associated with more severe-loss outcomes, but it hasn't passed every check. An observation from your history, not proof.",
+        "sentence": "Trades that opened after 2 or more losing closes the same day: 9 of 26 trades (35%) had a severe-loss outcome (lost at least 50% of the collateral committed, or liquidated), vs 29 of 208 trades (14%) of your other trades. Observation only: in your history this is associated with more severe-loss outcomes. Shown for your information; this one can't be fairly tested on history. An observation from your history, not proof.",
         "suggestion": null
       },
       {
