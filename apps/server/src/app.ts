@@ -9,6 +9,7 @@ import type { Db } from "./db/client";
 import { accountRoutes, contextRoutes, type LiveServices } from "./routes/context";
 import { ruleRoutes } from "./routes/rules";
 import { verdictRoutes } from "./routes/verdicts";
+import { weatherRoutes } from "./routes/weather";
 
 export const HEALTH_DB_TIMEOUT_MS = 2_000;
 
@@ -28,7 +29,12 @@ async function dbAnswers(db: Db): Promise<boolean> {
 export interface AppOptions {
   /** Built Connect page (apps/web/dist). Left out in tests: /connect then answers 404. */
   webDir?: string;
+  /** Built hosted demo (apps/web/dist-demo). Left out: /demo answers 404. */
+  demoDir?: string;
 }
+
+/** The hosted demo page: the extension's demo, no install needed. */
+export const DEMO_PATH = "/demo";
 
 /**
  * The only origins a browser may call us from: our extension (pinned ID) and our own
@@ -58,6 +64,9 @@ export function createApp(db: Db, cfg: AuthConfig, live?: LiveServices, opts: Ap
 
   app.route("/auth", authRoutes(db, cfg));
 
+  // Public and read-only (the demo page's market weather). Mounted before the session check below.
+  app.route("/v1/weather", weatherRoutes(live?.weather, cfg.now));
+
   const v1 = new Hono<AuthVars>();
   v1.use("*", requireSession(db, cfg));
   // Who this token belongs to: the extension checks a token from the Connect page with it.
@@ -79,6 +88,13 @@ export function createApp(db: Db, cfg: AuthConfig, live?: LiveServices, opts: Ap
     app.get(CONNECT_PATH, (c) => c.redirect(`${CONNECT_PATH}/`));
     app.use(`${CONNECT_PATH}/*`, serveStatic({ root, rewriteRequestPath: (p) => p.slice(CONNECT_PATH.length) }));
     app.get(`${CONNECT_PATH}/*`, serveStatic({ root, path: "index.html" }));
+  }
+
+  if (opts.demoDir) {
+    const root = opts.demoDir;
+    app.get(DEMO_PATH, (c) => c.redirect(`${DEMO_PATH}/`));
+    app.use(`${DEMO_PATH}/*`, serveStatic({ root, rewriteRequestPath: (p) => p.slice(DEMO_PATH.length) }));
+    app.get(`${DEMO_PATH}/*`, serveStatic({ root, path: "index.html" }));
   }
 
   // Never leak a stack trace (or anything in it) to the client.

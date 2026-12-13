@@ -55,7 +55,11 @@ const live = {
   record,
   dayStart: createDayStart(db),
 };
-const app = createApp(db, { domain: new URL(publicUrl).host, uri: publicUrl, now: Date.now }, live, { webDir: existsSync(WEB_DIR) ? WEB_DIR : undefined });
+const DEMO_DIR = fileURLToPath(new URL("../../web/dist-demo", import.meta.url));
+const app = createApp(db, { domain: new URL(publicUrl).host, uri: publicUrl, now: Date.now }, live, {
+  webDir: existsSync(WEB_DIR) ? WEB_DIR : undefined,
+  demoDir: existsSync(DEMO_DIR) ? DEMO_DIR : undefined,
+});
 
 // The job ticks every minute but sleeps until a /v1/context call says someone is using the app.
 job.start();
