@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { FACT_CATEGORIES, FACTS, factsByCategory, type FactId } from "../src/facts/catalog";
 import { FINDING_TAIL, SEVERE_LOSS_DEFINITION, TESTS, sentence } from "../src/engine/record/engine";
 import { freshnessNow, type AssetFreshness } from "../src/freshness";
+import { findingBadge } from "../src/engine/findings";
 
 const T1 = TESTS[0]!;
 const say = (label: "not enough data" | "early sign" | "pattern", si: number, ni: number, so: number, no: number) =>
@@ -86,5 +87,38 @@ describe("freshness re-check in the popup (server's limits, re-applied at displa
   it("no data at all stays unavailable", () => {
     const none: AssetFreshness = { source: "CoinGecko", status: "unavailable", parts: { price: { limitMs: 180_000, ok: false }, weather: { limitMs: 10_800_000, ok: false } } };
     expect(freshnessNow(none, T).status).toBe("unavailable");
+  });
+});
+
+// The badge and the sentence must never disagree: each badge maps to exactly one sentence branch.
+describe("finding badge matches the sentence", () => {
+  const SAYS: Record<string, RegExp> = {
+    "not enough data": /not enough to say anything yet/,
+    "nothing to compare": /nothing to compare them with/,
+    "no link": /no link to report/,
+    "early sign": /Early sign:/,
+    pattern: /held up under the luck check/,
+  };
+  const labels = ["not enough data", "early sign", "pattern"] as const;
+
+  it("on every label × count combination (reverse, flat, worse, no comparison)", () => {
+    let n = 0;
+    for (const label of labels)
+      for (const [si, ni, so, no] of [[0, 9, 5, 40], [2, 10, 8, 40], [4, 9, 10, 60], [6, 12, 10, 80], [3, 9, 0, 0], [1, 3, 10, 40], [5, 5, 0, 20], [0, 8, 0, 30]] as const) {
+        const c = { label, severe_loss_in: si, n_in: ni, severe_loss_out: so, n_out: no };
+        const badge = findingBadge(c);
+        const s = sentence(T1, c);
+        expect(s, `${badge}: ${s}`).toMatch(SAYS[badge]!);
+        // and no other branch's words
+        for (const [b, re] of Object.entries(SAYS)) if (b !== badge) expect(s).not.toMatch(re);
+        n++;
+      }
+    expect(n).toBe(24);
+  });
+
+  it("reverse or flat direction says 'no link', never 'early sign'", () => {
+    expect(findingBadge({ label: "early sign", severe_loss_in: 0, n_in: 9, severe_loss_out: 5, n_out: 40 })).toBe("no link");
+    expect(findingBadge({ label: "early sign", severe_loss_in: 2, n_in: 10, severe_loss_out: 8, n_out: 40 })).toBe("no link");
+    expect(findingBadge({ label: "early sign", severe_loss_in: 4, n_in: 9, severe_loss_out: 10, n_out: 60 })).toBe("early sign");
   });
 });

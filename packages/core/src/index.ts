@@ -16,5 +16,5 @@ export { readback } from "./rules/readback";
 export { DEMO_RULES } from "./rules/demo";
 export { compareRules, implies, type RuleChange } from "./rules/compare";
 export * as engine from "./engine/index";
-export { ENGINE_VERSION, DESCRIPTIVE_ONLY, MAX_HISTORY_TXS, buildFindings, bhAdjusted, type Findings, type TestFinding, type HistoryInfo } from "./engine/findings";
+export { ENGINE_VERSION, DESCRIPTIVE_ONLY, MAX_HISTORY_TXS, buildFindings, bhAdjusted, findingBadge, type FindingBadge, type Findings, type TestFinding, type HistoryInfo } from "./engine/findings";
 export { parseTx, positionPdas, type RawTx, type PositionPda } from "./adapters/jupiter/parse-tx";
