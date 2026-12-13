@@ -139,10 +139,14 @@ export const SCENARIOS: Scenario[] = [
   {
     id: "b",
     title: "Open a position risking 7% of the account",
-    setup: "$350 collateral (7% of $5,000), 3x, no stop: all $350 is at risk.",
+    setup: "$350 collateral, 10x: a $3,500 long on SOL, with a stop 10% below price sent along with the open. Hitting it costs about $354 (7% of $5,000).",
     expected: "pause",
-    source: "open-2D41JoPR",
-    build: (m, now) => ({ txs: [openTx(1_050, 350, solPrice(m))], ctx: setupFor(m, now, 180, []) }),
+    source: "open-2D41JoPR + set-stop-5HDYvnif",
+    // Open and stop in one request (a batch), as the custom ticket sends them: the stop counts at open.
+    build: (m, now) => {
+      const p = solPrice(m);
+      return { txs: [openTx(3_500, 350, p), setStopTx(p * 0.9, 3_500)], ctx: setupFor(m, now, 180, []) };
+    },
   },
   {
     id: "c",

@@ -72,7 +72,7 @@ Flow:
 - **Positions** (`services/positions.ts`): two Helius calls (all your Position accounts, all your order accounts), decoded by core's `accounts.ts`. Stop vs target comes from the order's "trigger above/below" flag + your side, the same rule the doorway uses. It's never decided from the current price, because that comparison flips when price crosses the trigger. Limit orders to ADD are Trigger orders too, but they're `Increase`, so they're ignored. Cached 15 s.
 - **Today's losses** (`services/today.ts` + core's `history.ts`): reads the transactions of each position account touched today and decodes the events Jupiter writes into every trade. One trade = size 0 -> 0, however many partial closes. Net = USD paid back - USD collateral put in. That counts every fee exactly once: Jupiter's `pnlDelta` is the price move only (no fees), the payout already has the close and borrow fees taken out, and the open fee comes out of the deposit (proven by a test on real trades). Two of your 9 Dec trades were "profit" by Jupiter's flag but losses after fees. Closes by Jupiter's keeper (your stop or target triggering) count too. If any trade closed today can't be valued, the answer is "unknown" with the reason, never a partial count.
 - **Account value** (`services/account.ts`): wallet tokens (CoinGecko onchain balances) + for each open position, collateral + unrealised PnL at the CoinGecko price. It's **approximate**: borrow fees since open and the close fee are left out, and `notes.accountValue` says so, so the UI can show "about $X". `PUT /v1/account {"manualAccountValueUsd": 2500}` overrides it; `null` clears it.
-- Keys: `services/coingecko.ts` is the only file that reads COINGECKO_API_KEY, `services/helius.ts` the only one for HELIUS_API_KEY. Both retry on 429/5xx and scrub the key from errors. Everything sent to clients carries `attribution: "Data by CoinGecko"`.
+- Keys: `services/coingecko.ts` is the only file that reads COINGECKO_API_KEY, `services/helius.ts` the only one for HELIUS_API_KEY. Both retry on 429/5xx and scrub the key from errors. Everything sent to clients carries `attribution: "Data by Coingecko API"`.
 Read first: `apps/server/src/routes/context.ts` (the whole answer assembled in one place), then `packages/core/src/adapters/jupiter/history.ts` (how a trade's result is worked out), then `test/live.test.ts`.
 Try it: run `pnpm --filter @tilt/server live:positions` to see your wallet read live (positions, orders, today's losses, account value). Then change `REFRESH_MS.trending` in `jobs/marketSnapshot.ts` to `5 * MIN` and run `pnpm test`: the tier test fails: at 15 minutes trending has been fetched 4 times, not the expected 2.
 
@@ -206,5 +206,18 @@ Try it: in `tx-safety.ts`, change the `mixed` ceiling from `"remind"` to `"pass"
 **How data flows:** button → `scenarios.ts` builds bytes + a made-up context → `decide()` → `firedViews` → `Card` (the same component the doorway shows).
 
 Read first: `apps/extension/lib/demo-page/scenarios.ts`, then `apps/extension/ui/demo/DemoApp.tsx`.
-Try it: in `rules.ts`, change `demo-capital-5pct` from `> 5` to `> 10`. Scenario b now gives only a reminder, and its test fails. That shows the test pins each scenario to its rule.
+Try it: in `rules.ts`, change `demo-risk-5pct` from `> 5` to `> 10`. Scenario b now passes, and its test fails. That shows the test pins each scenario to its rule.
 To refresh the snapshot with real CoinGecko-derived weather once /v1/weather is live: `DEMO_SNAPSHOT_URL=<server> pnpm --filter @tilt/extension demo:data`.
+
+## Fix: a stop sent with the open counts as a stop
+**What it does:** if one sign request opens (or adds to) a position AND sets a stop on that SAME position (same market + side), the open is judged as having that stop. `has_stop` is true, `no_stop_at_open` is false, and `risk_pct` is worked out from that stop price (not `collateral_exposure_pct`). "Same request" means the same transaction, or the same `signAllTransactions` batch.
+
+- A stop sent in a LATER request still doesn't count at click time: the checker can only see what's in front of it.
+- A stop for a different position (say ETH long while opening SOL long) doesn't count.
+- An add to a position that already has a stop keeps that stop. The one in the request only fills in a missing stop.
+- The safety matrix is unchanged. A single transaction that both opens and sets a stop is "mixed", so it's a reminder at most. A batch keeps the open's own transaction as "adds".
+
+**How data flows:** `decide()` normalizes every transaction first. Then `stopsInRequest()` collects the request's `set_stop` actions into `FactContext.requestStops`. `computeFacts` picks the one for the action's asset + side.
+
+Read first: `stopsInRequest` and `resultingPosition` in `packages/core/src/facts/compute.ts`, then the "a stop sent with the open" tests in `packages/core/test/facts.test.ts`.
+Try it: in `compute.ts`, change the open case back to `stop: null`. The four "a stop sent with the open" tests show which cases break.

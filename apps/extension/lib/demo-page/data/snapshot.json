@@ -1,14 +1,84 @@
 {
-  "source": "synthetic",
-  "at": 1795953600000,
+  "source": "server",
+  "at": 1797174000000,
   "assets": {
     "SOL": {
-      "price": 128.3310433964403,
-      "hourAt": 1795953600000,
+      "price": 57.61142000813346,
+      "hourAt": 1797174000000,
       "volatility": "low",
-      "trend": "down",
+      "trend": "ranging",
       "mood": "extreme_fear",
-      "sigma": 0.00838977105729282
+      "sigma": 0.004417459904052291
+    },
+    "ETH": {
+      "price": 1481.1668250174046,
+      "hourAt": 1797174000000,
+      "volatility": "normal",
+      "trend": "ranging",
+      "mood": "extreme_fear",
+      "sigma": 0.004399921954684662
+    },
+    "BTC": {
+      "price": 47951.474166920685,
+      "hourAt": 1797174000000,
+      "volatility": "high",
+      "trend": "ranging",
+      "mood": "extreme_fear",
+      "sigma": 0.004678797831751403
     }
-  }
+  },
+  "freshness": {
+    "SOL": {
+      "updatedAt": 1797174000000,
+      "source": "CoinGecko",
+      "status": "usable",
+      "parts": {
+        "price": {
+          "at": 1797174000000,
+          "limitMs": 10800000,
+          "ok": true
+        },
+        "weather": {
+          "at": 1797174000000,
+          "limitMs": 10800000,
+          "ok": true
+        }
+      }
+    },
+    "ETH": {
+      "updatedAt": 1797174000000,
+      "source": "CoinGecko",
+      "status": "usable",
+      "parts": {
+        "price": {
+          "at": 1797174000000,
+          "limitMs": 10800000,
+          "ok": true
+        },
+        "weather": {
+          "at": 1797174000000,
+          "limitMs": 10800000,
+          "ok": true
+        }
+      }
+    },
+    "BTC": {
+      "updatedAt": 1797174000000,
+      "source": "CoinGecko",
+      "status": "usable",
+      "parts": {
+        "price": {
+          "at": 1797174000000,
+          "limitMs": 10800000,
+          "ok": true
+        },
+        "weather": {
+          "at": 1797174000000,
+          "limitMs": 10800000,
+          "ok": true
+        }
+      }
+    }
+  },
+  "attribution": "Data by Coingecko API"
 }
