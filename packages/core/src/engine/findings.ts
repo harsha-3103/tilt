@@ -54,6 +54,22 @@ export interface TestFinding {
   suggestion: { level: "remind"; preTicked: boolean } | null;
 }
 
+/** What a finding's badge says. "no link" / "nothing to compare" are display words, not engine labels. */
+export type FindingBadge = Label | "no link" | "nothing to compare";
+
+/**
+ * The badge shown next to a finding. It follows the SAME branches as the engine's sentence(), so the
+ * two can never disagree: when the group did no worse (reverse or flat), the sentence says
+ * "no link to report", and so does the badge, even though the engine's label is still "early sign".
+ * The engine's label itself is left unchanged (math-lab parity).
+ */
+export function findingBadge(t: Pick<TestFinding, "label" | "n_in" | "severe_loss_in" | "n_out" | "severe_loss_out">): FindingBadge {
+  if (t.label === "not enough data") return t.label;
+  if (t.n_out === 0) return "nothing to compare";
+  if (t.severe_loss_in / t.n_in <= t.severe_loss_out / t.n_out) return "no link";
+  return t.label;
+}
+
 export interface Findings {
   engineVersion: typeof ENGINE_VERSION;
   /** The outcome every test counts: a severe-loss outcome (see outcomeDefinition). */

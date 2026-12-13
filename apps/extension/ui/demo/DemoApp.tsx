@@ -2,10 +2,10 @@
 // Used twice: inside the extension (demo.html) and as the hosted /demo page. Nothing is signed or
 // sent; the only network call is GET /v1/weather (public market weather), with a bundled snapshot
 // when the server can't be reached.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 import { APP_NAME } from "@tilt/core/name";
 import { FACTS } from "@tilt/core/catalog";
-import { readback, type Findings, type Rule } from "@tilt/core";
+import { findingBadge, readback, type Findings, type Rule } from "@tilt/core";
 import { pauseRuleIds, releases, type Decision } from "../../lib/decide";
 import { firedViews } from "../../lib/fired";
 import { PassBook } from "../../lib/pass";
@@ -56,6 +56,16 @@ export function DemoApp({ weatherUrl }: { weatherUrl: string }) {
   const [passReady, setPassReady] = useState(false);
   const passes = useRef(new PassBook());
   const lastClick = useRef({ x: window.innerWidth / 2, y: 200 });
+  // The result panel sits below the buttons: after each run, bring it into view and highlight it,
+  // so a judge sees the outcome without scrolling (the card pops up over the page as well).
+  const resultRef = useRef<HTMLElement>(null);
+  const [flash, setFlash] = useState(0);
+  useEffect(() => {
+    if (!flash) return;
+    resultRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    const t = setTimeout(() => setFlash(0), 1600);
+    return () => clearTimeout(t);
+  }, [flash]);
 
   useEffect(() => {
     void loadMarket(weatherUrl).then(setMarket);
@@ -83,7 +93,9 @@ export function DemoApp({ weatherUrl }: { weatherUrl: string }) {
           onCancel: () => undefined,
         });
       } else if (decision.kind === "remind") setCard({ kind: "remind", at: lastClick.current, items: views("remind") });
-      else setCard(undefined);
+      // Nothing fired: no rule card, so a short pop-up says what would happen.
+      else setCard({ kind: "toast", text: `Checker: ${decision.kind}. ${exit && releases(decision.kind) ? `${EXIT_LINE}. ` : ""}${WALLET_LINE}.` });
+      setFlash(Date.now());
     };
     go();
   }
@@ -114,7 +126,7 @@ export function DemoApp({ weatherUrl }: { weatherUrl: string }) {
               </div>
             </section>
             <TicketPanel disabled={!market} onRun={(t) => show(ticketLabel(t), () => runTicket(t, market!, passes.current, Date.now()))} />
-            {run && <Result run={run} passReady={passReady} />}
+            {run && <Result run={run} passReady={passReady} ref={resultRef} highlight={flash > 0} />}
           </div>
           <aside className="flex flex-col gap-4">
             <RulesPanel rules={DEMO_PAGE_RULES} />
@@ -140,12 +152,12 @@ function ScenarioButton({ s, onClick, disabled }: { s: Scenario; onClick: () => 
   );
 }
 
-function Result({ run, passReady }: { run: Run; passReady: boolean }) {
+function Result({ run, passReady, ref, highlight }: { run: Run; passReady: boolean; ref: Ref<HTMLElement>; highlight: boolean }) {
   const d = run.decision;
   const through = releases(d.kind);
   const tone = d.kind === "block" ? "text-red-400" : d.kind === "pause" ? "text-amber-300" : d.kind === "remind" ? "text-sky-300" : "text-emerald-400";
   return (
-    <section className="rounded-xl bg-zinc-900 p-4">
+    <section ref={ref} className={`scroll-mb-4 rounded-xl bg-zinc-900 p-4 ring-2 transition-shadow duration-700 ${highlight ? "ring-amber-300" : "ring-transparent"}`}>
       <h2 className="font-semibold text-zinc-100">{run.label}</h2>
       {run.simulated && <p className="mt-1 text-xs text-amber-300">simulated (no real short transaction yet)</p>}
       <p className={`mt-2 text-base font-semibold ${tone}`}>Checker: {d.kind === "pass" && d.results.some((r) => r.passed) ? "pass (one-time pass used)" : d.kind}</p>
@@ -295,7 +307,7 @@ function RecordPanel({ findings }: { findings: Findings }) {
           <li key={t.id} className="rounded-lg bg-zinc-800 p-3 text-xs">
             <div className="flex justify-between gap-2">
               <span className="font-medium text-zinc-100">{t.name}</span>
-              <span className="text-zinc-400">{t.label}</span>
+              <span className="text-zinc-400">{findingBadge(t)}</span>
             </div>
             <div className="mt-1 text-zinc-400">
               {t.severe_loss_in} of {t.n_in} trades vs {t.severe_loss_out} of {t.n_out} otherwise
