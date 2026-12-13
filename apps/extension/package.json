@@ -9,6 +9,7 @@
     "build:local": "TILT_SERVER_URL=http://localhost:8787 wxt build",
     "zip": "wxt zip",
     "typecheck": "wxt prepare && tsc --noEmit",
+    "postinstall": "wxt prepare",
     "demo:data": "tsx scripts/demo-data.ts"
   },
   "devDependencies": {
