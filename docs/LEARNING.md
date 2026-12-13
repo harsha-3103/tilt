@@ -188,3 +188,23 @@ Try it: in `apps/server/src/jobs/record.ts`, change `RECORD_MIN_GAP_MS` from 1 h
 
 Read first: `packages/core/src/rules/tx-safety.ts`, then `apps/extension/test/tx-safety.test.ts` (one test per row of the matrix).
 Try it: in `tx-safety.ts`, change the `mixed` ceiling from `"remind"` to `"pass"`. The "close + open in one tx" test fails, which shows the test pins the ceiling.
+
+## Module 11: the demo page (judges try it with no wallet)
+**What it does:** a page that runs made-up trades through the REAL checker and shows the same cards as on jup.ag. Nothing is signed or sent.
+
+- **Where:** "Try the demo" in the popup opens `demo.html` inside the extension. The same page is also hosted at `/demo` on the server, so no install is needed.
+- **Real transactions:** each scenario starts from a real Jupiter transaction in `packages/core/test/fixtures`.
+  - `scripts/demo-data.ts` saves its exact bytes and where the Perps instruction's numbers sit.
+  - `lib/demo-page/scenarios.ts` overwrites those numbers in place (size, collateral, stop price), so the real decoder reads them.
+  - Custom shorts have no real transaction yet: they skip decode and are labelled "simulated".
+- **The trader:** a $5,000 made-up account. Its "Your record" panel is the real engine run on the SYNTHETIC wallet fixture (bundled; a test re-runs it to check).
+- **Market data:** `GET /v1/weather` is public and read-only (`apps/server/src/routes/weather.ts`).
+  - It returns only the weather rows the job already stored, cached for 60 s, with 30 calls per IP per minute.
+  - When it can't be reached, the page uses the bundled snapshot.
+- **Rules:** `lib/demo-page/rules.ts` holds six demo rules. The jup.ag Demo mode keeps its own three.
+
+**How data flows:** button → `scenarios.ts` builds bytes + a made-up context → `decide()` → `firedViews` → `Card` (the same component the doorway shows).
+
+Read first: `apps/extension/lib/demo-page/scenarios.ts`, then `apps/extension/ui/demo/DemoApp.tsx`.
+Try it: in `rules.ts`, change `demo-capital-5pct` from `> 5` to `> 10`. Scenario b now gives only a reminder, and its test fails. That shows the test pins each scenario to its rule.
+To refresh the snapshot with real CoinGecko-derived weather once /v1/weather is live: `DEMO_SNAPSHOT_URL=<server> pnpm --filter @tilt/extension demo:data`.
