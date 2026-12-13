@@ -11,9 +11,14 @@ No install, no wallet, nothing signed. It runs the real checker on made-up trade
 
 ## Install the extension
 
-Zip download: _[link to be added]_
+**From the zip** (download: _[link to be added]_):
 
-Or build it yourself (needs Node and pnpm):
+1. Unzip `tilt-extension.zip` into a folder (it contains `manifest.json` directly).
+2. Open `chrome://extensions` and turn on **Developer mode** (top right).
+3. Click **Load unpacked** and choose the unzipped folder, the one holding `manifest.json`.
+4. Open jup.ag and trade as usual.
+
+**Or build it yourself** (needs Node 24 and pnpm 12; run from the repo root):
 
 1. `pnpm install`
 2. `pnpm --filter @tilt/extension build`
