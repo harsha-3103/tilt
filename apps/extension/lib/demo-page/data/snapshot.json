@@ -1,0 +1,14 @@
+{
+  "source": "synthetic",
+  "at": 1795953600000,
+  "assets": {
+    "SOL": {
+      "price": 128.3310433964403,
+      "hourAt": 1795953600000,
+      "volatility": "low",
+      "trend": "down",
+      "mood": "extreme_fear",
+      "sigma": 0.00838977105729282
+    }
+  }
+}

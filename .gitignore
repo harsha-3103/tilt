@@ -15,3 +15,4 @@ packages/core/test/fixtures/engine/local/
 # packages/core/scripts/export-engine-fixtures.ts, never committed
 packages/core/test/fixtures/engine/wallets.json.gz
 packages/core/test/fixtures/engine/sim-null.json
+dist-demo/

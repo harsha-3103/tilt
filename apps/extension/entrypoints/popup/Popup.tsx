@@ -9,6 +9,7 @@ import { CONNECT_PATH, SERVER_URL } from "@tilt/core/config";
 import { factsByCategory } from "@tilt/core/catalog";
 import { freshnessNow, type AssetFreshness } from "@tilt/core/freshness";
 import type { RuntimeMessage, Status } from "../../lib/messages";
+import { COINGECKO_CREDIT } from "../../ui/cards";
 
 const ask = (msg: RuntimeMessage) => browser.runtime.sendMessage(msg) as Promise<Status>;
 const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
@@ -62,6 +63,13 @@ export function Popup() {
           Connect wallet
         </button>
       )}
+
+      <button
+        onClick={() => void browser.tabs.create({ url: browser.runtime.getURL("/demo.html") })}
+        className="mt-3 w-full rounded-lg bg-amber-300 px-3 py-2 text-sm font-medium text-zinc-900 hover:bg-amber-200"
+      >
+        Try the demo
+      </button>
 
       <label className="mt-4 flex items-center justify-between border-t border-zinc-200 pt-3 text-sm dark:border-zinc-800">
         <span>
@@ -120,7 +128,7 @@ function Freshness({ freshness }: { freshness?: Record<string, AssetFreshness> }
           </div>
         );
       })}
-      <p className="mt-1 text-[11px] text-zinc-400">Data by CoinGecko</p>
+      <p className="mt-1 text-[11px] text-zinc-400">{COINGECKO_CREDIT}</p>
     </div>
   );
 }
