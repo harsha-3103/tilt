@@ -215,7 +215,8 @@ To refresh the snapshot with real CoinGecko-derived weather once /v1/weather is 
 - A stop sent in a LATER request still doesn't count at click time: the checker can only see what's in front of it.
 - A stop for a different position (say ETH long while opening SOL long) doesn't count.
 - An add to a position that already has a stop keeps that stop. The one in the request only fills in a missing stop.
-- The safety matrix is unchanged. A single transaction that both opens and sets a stop is "mixed", so it's a reminder at most. A batch keeps the open's own transaction as "adds".
+- Safety matrix: a stop for the position being opened or increased in the SAME transaction is part of that open, so the transaction is "adds" (the rules decide). "Mixed" (a reminder at most) is only for an open alongside a reduction of an EXISTING position: a close, a partial close, a tighter stop or a stop on another position.
+- With no stop, the reminder says: "No stop yet. Add one within 2 minutes and it counts." (on jup.ag the stop usually comes as a separate request). The text lives in `NO_STOP_AT_OPEN_TEXT` in `packages/core/src/rules/check.ts`.
 
 **How data flows:** `decide()` normalizes every transaction first. Then `stopsInRequest()` collects the request's `set_stop` actions into `FactContext.requestStops`. `computeFacts` picks the one for the action's asset + side.
 

@@ -115,6 +115,48 @@ describe("transaction safety matrix (a 'block everything' rule is active in ever
     expect(d.results[1]!.verdict.fired.map((f) => f.then)).toEqual(["remind"]); // the open is checked, capped
   });
 
+  it("open + its own stop in one tx: adds (the stop is part of the open), the rules decide (block allowed)", () => {
+    const d = synth(
+      [ix("instantIncreasePosition", SOL_SHORT, { side: "Short", sizeUsdDelta: usd(100), collateralTokenDelta: usd(20) }), ix("instantCreateTpsl", SOL_SHORT, { triggerPrice: usd(66), triggerAboveThreshold: true })],
+      [],
+    );
+    expect(d.results.map((r) => r.action.type)).toEqual(["open", "set_stop"]);
+    expect([classOf(d), d.kind]).toEqual(["adds", "block"]);
+    expect(d.results[1]!.verdict.verdict).toBe("pass"); // the stop itself is never blocked
+    expect(d.results[1]!.verdict.safety).toBe("adding a stop only lowers risk");
+  });
+
+  it("increase + its own stop in one tx: adds, the rules decide (block allowed)", () => {
+    const d = synth(
+      [ix("instantIncreasePosition", SOL_SHORT, { side: "Short", sizeUsdDelta: usd(50), collateralTokenDelta: usd(10) }), ix("instantCreateTpsl", SOL_SHORT, { triggerPrice: usd(66), triggerAboveThreshold: true })],
+      [solShort()],
+    );
+    expect(d.results.map((r) => r.action.type)).toEqual(["add", "set_stop"]);
+    expect([classOf(d), d.kind]).toEqual(["adds", "block"]);
+  });
+
+  it("open + a stop on a DIFFERENT, existing position: still mixed, a reminder at most", () => {
+    const d = synth(
+      [ix("instantIncreasePosition", SOL_SHORT, { side: "Short", sizeUsdDelta: usd(100), collateralTokenDelta: usd(20) }), ix("instantCreateTpsl", SOL_LONG, { triggerPrice: usd(55), triggerAboveThreshold: false })],
+      [solLong()],
+    );
+    expect(d.results.map((r) => r.action.type)).toEqual(["open", "set_stop"]);
+    expect([classOf(d), d.kind]).toEqual(["mixed", "remind"]);
+  });
+
+  it("open + tightening an existing stop in one tx: still mixed, a reminder at most", () => {
+    const d = synth(
+      [
+        ix("instantIncreasePosition", SOL_SHORT, { side: "Short", sizeUsdDelta: usd(100), collateralTokenDelta: usd(20) }),
+        ix("closePositionRequest3", SOL_LONG, {}, { positionRequest: "req1" }),
+        ix("instantCreateTpsl", SOL_LONG, { triggerPrice: usd(55), triggerAboveThreshold: false }),
+      ],
+      [solLong({ stopPrice: 50 })],
+    );
+    expect(d.results.map((r) => r.action.type)).toEqual(["open", "move_stop"]);
+    expect([classOf(d), d.kind]).toEqual(["mixed", "remind"]);
+  });
+
   it("unknown instruction: fail open (released as unreadable, reason logged)", () => {
     const d = synth([ix("unknown(0123456789abcdef)", SOL_LONG)], [solLong()]);
     expect([classOf(d), d.kind]).toEqual(["unknown", "unreadable"]);

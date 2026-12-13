@@ -68,12 +68,19 @@ function holds(c: Condition, actual: number | boolean | string): boolean {
   }
 }
 
+/** What the trader sees when an open has no stop (a reminder in the default rules). */
+export const NO_STOP_AT_OPEN_TEXT = "No stop yet. Add one within 2 minutes and it counts.";
+
 /** One fact as a short phrase with its real number: "leverage after this trade is 7x, ...". */
 function describe(id: FactId, value: number | boolean | string, note: string | undefined): string {
   const def = FACTS[id];
   let text: string;
   if (id === "stop_moved_away_pct" && typeof value === "number") {
     text = value >= 0 ? `stop moved ${formatValue(id, value)} further away` : `stop moved ${formatValue(id, -value)} closer`;
+  } else if (id === "no_stop_at_open" && value === true) {
+    // jup.ag usually sends the stop as a separate request after the open; the record counts a stop
+    // added within 2 minutes (engine episodes), so the reminder says so. The note is left out on purpose.
+    return NO_STOP_AT_OPEN_TEXT;
   } else if (def.kind === "boolean") {
     text = value ? def.whenTrue : def.whenFalse;
   } else {

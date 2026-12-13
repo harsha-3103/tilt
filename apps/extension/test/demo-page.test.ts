@@ -41,6 +41,12 @@ describe("demo scenarios through the real checker", () => {
     expect(fired("g")).toEqual([]);
   });
 
+  it("the no-stop reminder says a stop added within 2 minutes counts, and stays a reminder", () => {
+    const { decision } = runScenario(SCENARIOS.find((s) => s.id === "c")!, SNAPSHOT, new PassBook(), NOW);
+    expect(decision.kind).toBe("remind");
+    expect(decision.results[0]!.verdict.fired).toMatchObject([{ ruleId: "demo-no-stop", then: "remind", reason: "No stop yet. Add one within 2 minutes and it counts." }]);
+  });
+
   it("exits and tighter stops are risk-reducing transactions", () => {
     for (const id of ["f", "g"]) {
       const { decision } = runScenario(SCENARIOS.find((s) => s.id === id)!, SNAPSHOT, new PassBook(), NOW);
@@ -99,9 +105,9 @@ describe("a stop sent with the open counts at click time", () => {
     const [o, s] = [decodeTransaction(open()), decodeTransaction(stop())];
     const d = decideDecoded([{ ...o, instructions: [...o.instructions, ...s.instructions] }], ctx, new PassBook(), NOW);
     expect(openFired(d)).toEqual(["demo-risk-5pct"]);
-    // The safety matrix is unchanged: a tx that both adds risk and sets a stop is "mixed", a reminder at most.
-    expect(d.txs.map((t) => t.class)).toEqual(["mixed"]);
-    expect(d.kind).toBe("remind");
+    // The stop is part of the open, not a reduction: "adds", so the risk rule can pause.
+    expect(d.txs.map((t) => t.class)).toEqual(["adds"]);
+    expect(d.kind).toBe("pause");
   });
 
   it("a stop for a DIFFERENT position (ETH long) doesn't count", () => {
