@@ -222,3 +222,11 @@ To refresh the snapshot with real CoinGecko-derived weather once /v1/weather is 
 
 Read first: `stopsInRequest` and `resultingPosition` in `packages/core/src/facts/compute.ts`, then the "a stop sent with the open" tests in `packages/core/test/facts.test.ts`.
 Try it: in `compute.ts`, change the open case back to `stop: null`. The four "a stop sent with the open" tests show which cases break.
+
+## Demo polish: result pop-up, "no link" badges, a demo trader with one real pattern
+- **Result in view:** after a scenario or ticket runs, a card pops up over the page (pause/block/remind as on jup.ag; a short pop-up for a pass), and the result panel scrolls into view with a brief amber ring (`DemoApp.tsx`, `show()`).
+- **Badges:** `findingBadge()` in `packages/core/src/engine/findings.ts` picks the badge with the same branches as the engine's sentence. A group that did no worse (reverse or flat) shows "no link", like its sentence. The engine's own label stays "early sign" (math-lab parity); only the display word changes.
+- **Demo trader:** `pnpm exec tsx packages/core/scripts/make-synthetic-wallet.ts --demo` writes `test/fixtures/engine/demo-wallet.json`. It's another seed, plus ONE planted effect: a trade opened within 15 min of a losing close gets a severe-loss move 60% of the time. The real engine finds it as the only "pattern" (cooldown). `pnpm --filter @tilt/extension demo:data` bundles its findings. Without `--demo` the generator's output is unchanged.
+
+Read first: `findingBadge` and its tests in `packages/core/test/polish.test.ts`.
+Try it: in `make-synthetic-wallet.ts`, set `PLANTED_SEVERE` to 0.2 and rerun both commands. Cooldown should drop from "pattern" to "early sign", and the demo-page test that pins it fails.

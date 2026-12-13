@@ -3,8 +3,9 @@
 //   txs.json       REAL Jupiter transactions (from packages/core/test/fixtures), serialized to the exact
 //                  bytes a wallet would be asked to sign, plus where the Perps instruction's data sits,
 //                  so the demo can change amounts/prices in place and the real decoder still runs.
-//   findings.json  The demo trader's record: the real engine (buildFindings) on the SYNTHETIC wallet
-//                  fixture. Never real wallet data. A test checks it still matches a fresh run.
+//   findings.json  The demo trader's record: the real engine (buildFindings) on the SYNTHETIC demo
+//                  wallet (fixtures/engine/demo-wallet.json, from make-synthetic-wallet.ts --demo: one
+//                  planted cooldown effect). Never real wallet data. A test checks it matches a fresh run.
 //   snapshot.json  Market weather for when /v1/weather can't be reached. Taken from the live server
 //                  (DEMO_SNAPSHOT_URL) if given, else from the synthetic fixture's last replayed hour.
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
@@ -43,7 +44,7 @@ const txs = {
 writeFileSync(new URL("txs.json", OUT), JSON.stringify(txs, null, 2) + "\n");
 
 // ---- the demo trader's record (synthetic) ----
-const W = JSON.parse(readFileSync(new URL("../../../packages/core/test/fixtures/engine/synthetic-wallet.json", import.meta.url), "utf8")) as WalletInput & { seed: number; note: string };
+const W = JSON.parse(readFileSync(new URL("../../../packages/core/test/fixtures/engine/demo-wallet.json", import.meta.url), "utf8")) as WalletInput & { seed: number; note: string };
 export const DEMO_SEED = 20261213;
 const eps = engine.buildEpisodes(W.input.txs, W.input.meta);
 const ctx = contextOf(W);

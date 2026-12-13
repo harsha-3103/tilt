@@ -3,7 +3,7 @@
 // be what the real engine gives for the synthetic trader.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { buildFindings, decodeTransaction, engine } from "@tilt/core";
+import { buildFindings, decodeTransaction, engine, findingBadge } from "@tilt/core";
 import { positionPdas } from "@tilt/core";
 import { decide, decideDecoded, pauseRuleIds } from "../lib/decide";
 import { PassBook } from "../lib/pass";
@@ -149,9 +149,10 @@ describe("demo data", () => {
   it("the rules are the demo page's own (the jup.ag Demo mode keeps DEMO_RULES)", () => {
     expect(DEMO_PAGE_RULES.map((r) => r.then).sort()).toEqual(["block", "block", "pause", "pause", "pause", "remind"]);
   });
-  it("the bundled record is what the real engine gives for the SYNTHETIC trader", () => {
-    const W = JSON.parse(readFileSync(new URL("../../../packages/core/test/fixtures/engine/synthetic-wallet.json", import.meta.url), "utf8")) as WalletInput & { note: string };
-    expect(W.note).toMatch(/^SYNTHETIC/);
+  it("the bundled record is what the real engine gives for the SYNTHETIC demo trader", () => {
+    const W = JSON.parse(readFileSync(new URL("../../../packages/core/test/fixtures/engine/demo-wallet.json", import.meta.url), "utf8")) as WalletInput & { note: string };
+    expect(W.note).toMatch(/^SYNTHETIC \(demo\)/);
+    expect(BUNDLED.note).toBe(W.note);
     const eps = engine.buildEpisodes(W.input.txs, W.input.meta);
     const ctx = contextOf(W);
     const facts = Object.fromEntries(eps.map((e) => [e.id, engine.episodeFacts(e, eps, ctx)]));
@@ -159,5 +160,19 @@ describe("demo data", () => {
     const fresh = buildFindings({ episodes: eps, facts, now: b.computedAt, seed: b.seed, timeZone: W.tz, history: { transactions: b.history.transactions, truncated: false, from: b.history.from, to: b.history.to } });
     expect(JSON.parse(JSON.stringify(fresh))).toEqual(b);
     for (const t of b.tests) expect(t.sentence.endsWith("An observation from your history, not proof.")).toBe(true);
+  });
+
+  it("the planted effect shows: cooldown is the one pattern, and every badge agrees with its sentence", () => {
+    const tests = BUNDLED.findings.tests;
+    expect(tests.filter((t) => t.label === "pattern").map((t) => t.id)).toEqual(["T1"]);
+    const t1 = tests.find((t) => t.id === "T1")!;
+    expect(t1.name).toBe("cooldown");
+    expect(t1.severe_loss_in / t1.n_in).toBeGreaterThan(3 * (t1.severe_loss_out / t1.n_out)); // clearly higher
+    for (const t of tests) {
+      const badge = findingBadge(t as Parameters<typeof findingBadge>[0]);
+      if (badge === "no link") expect(t.sentence).toMatch(/no link to report/);
+      if (badge === "early sign") expect(t.sentence).toMatch(/Early sign:/);
+      if (badge === "pattern") expect(t.sentence).toMatch(/held up under the luck check/);
+    }
   });
 });
