@@ -2,7 +2,10 @@
 import { describe, expect, it } from "vitest";
 import { decodeTransaction } from "../src/adapters/jupiter/decode";
 import { normalize } from "../src/adapters/jupiter/normalize";
-import { computeFacts, usMarketOpen, type FactContext, type FactPosition } from "../src/facts/compute";
+import { riskPct } from "../src/engine/behaviour/live";
+import { computeFacts, stopsInRequest, usMarketOpen, type FactContext, type FactPosition } from "../src/facts/compute";
+import { positionPdas } from "../src/adapters/jupiter/parse-tx";
+import type { DecodedTx } from "../src/adapters/jupiter/decode";
 import { loadFixture, toBytes } from "./helpers/fixtures";
 
 const NOW = Date.parse("2026-12-09T15:00:00Z"); // Wednesday 10:00 New York
@@ -76,6 +79,70 @@ describe("stop facts", () => {
     const market = { assets: { SOL: { volatilityPct: 4 } } };
     const f = computeFacts(action("move-stop-2H2N4sZy.json", pos), ctx(pos, { market }));
     expect(f.values.stop_vs_volatility).toBeCloseTo(8.3333 / 4, 3);
+  });
+});
+
+// The trader's real SOL-long open (2D41JoPR) and real stop (5HDYvnif) are on the same position,
+// so they can be put in one request the way a wallet would see them.
+describe("a stop sent with the open (same sign request)", () => {
+  const TRADER = "3kbKk6aTFXGVTbctiBjH3ndfMqDFz8yJonKSCGF9U2hW";
+  const decoded = (f: string) => decodeTransaction(toBytes(loadFixture(f)));
+  const actionsOf = (txs: DecodedTx[]) => txs.flatMap((tx) => normalize(tx, { positions: [], prices: { SOL: 60 } }));
+  const openFacts = (txs: DecodedTx[]) => {
+    const all = actionsOf(txs);
+    const open = all.find((a) => a.type === "open")!;
+    return computeFacts(open, ctx([], { requestStops: stopsInRequest(all) }));
+  };
+  // risk_pct from the real stop's price, by the math lab's own formula (entry = the $60 price, $1000 account).
+  const stopPrice = actionsOf([decoded("set-stop-5HDYvnif.json")])[0]!.stopPrice!;
+  const openSize = actionsOf([decoded("open-2D41JoPR.json")])[0]!.sizeUsd!;
+  const riskFromStop = riskPct(openSize, 60, stopPrice, 1000)! * 100;
+
+  it("same transaction: the open has a stop, risk_pct comes from it", () => {
+    const open = decoded("open-2D41JoPR.json");
+    const both = { ...open, instructions: [...open.instructions, ...decoded("set-stop-5HDYvnif.json").instructions] };
+    const f = openFacts([both]);
+    expect(f.values.has_stop).toBe(true);
+    expect(f.values.no_stop_at_open).toBe(false);
+    expect(f.values.risk_pct).toBeCloseTo(riskFromStop, 6);
+    expect(f.values.collateral_exposure_pct).toBeUndefined(); // never both
+  });
+
+  it("same batch (signAllTransactions): the open has a stop, risk_pct comes from it", () => {
+    const f = openFacts([decoded("open-2D41JoPR.json"), decoded("set-stop-5HDYvnif.json")]);
+    expect(f.values.has_stop).toBe(true);
+    expect(f.values.no_stop_at_open).toBe(false);
+    expect(f.values.risk_pct).toBeCloseTo(riskFromStop, 6);
+    expect(f.values.collateral_exposure_pct).toBeUndefined();
+  });
+
+  it("a stop for a DIFFERENT position doesn't count", () => {
+    // The real set-stop, pointed at the trader's ETH-long position instead of SOL long.
+    const stop = decoded("set-stop-5HDYvnif.json");
+    const ethLong = positionPdas(TRADER).find((p) => p.asset === "ETH" && p.side === "long")!.address;
+    const ix = stop.instructions[0]!;
+    const other = { ...stop, instructions: [{ ...ix, accounts: { ...ix.accounts, position: ethLong } }] };
+    expect(actionsOf([other])[0]).toMatchObject({ type: "set_stop", asset: "ETH", side: "long" });
+    const f = openFacts([decoded("open-2D41JoPR.json"), other]);
+    expect(f.values.has_stop).toBe(false);
+    expect(f.values.no_stop_at_open).toBe(true);
+    expect(f.values.risk_pct).toBeUndefined();
+    expect(f.values.collateral_exposure_pct).toBeCloseTo(1.08, 6); // $10.80 collateral of $1000
+  });
+
+  it("open alone: no stop, capital committed instead of risk", () => {
+    const f = openFacts([decoded("open-2D41JoPR.json")]);
+    expect(f.values.has_stop).toBe(false);
+    expect(f.values.no_stop_at_open).toBe(true);
+    expect(f.values.risk_pct).toBeUndefined();
+    expect(f.values.collateral_exposure_pct).toBeCloseTo(1.08, 6);
+  });
+
+  it("an add keeps the stop the position already has", () => {
+    const pos = [solLong({ stopPrice: 50 })];
+    const add = normalize(decoded("open-2D41JoPR.json"), { positions: pos, prices: { SOL: 60 } })[0]!;
+    const f = computeFacts(add, ctx(pos, { requestStops: [{ asset: "SOL", side: "long", stopPrice: 58 }] }));
+    expect(f.notes.risk_pct).toContain("stop $50");
   });
 });
 

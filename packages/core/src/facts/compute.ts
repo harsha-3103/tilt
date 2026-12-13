@@ -73,6 +73,28 @@ export interface FactContext {
   today?: TodaySummary;
   market?: MarketSnapshot;
   engine?: EngineInputs;
+  /**
+   * Stops set in the SAME sign request as this action (same tx, or same signAllTransactions batch).
+   * A stop attached at open counts as a stop. A stop sent in a later request isn't visible at click
+   * time, so it can't count here. Build it with stopsInRequest().
+   */
+  requestStops?: RequestStop[];
+}
+
+/** A stop being set in this sign request, for one position (asset + side, i.e. custody + side). */
+export interface RequestStop {
+  asset: string;
+  side: Side;
+  stopPrice: number;
+}
+
+/** Every new stop (set_stop) in one sign request's actions, for positions we could identify. */
+export function stopsInRequest(actions: Action[]): RequestStop[] {
+  const out: RequestStop[] = [];
+  for (const a of actions)
+    if (a.type === "set_stop" && a.stopPrice !== undefined && a.asset !== "unknown" && a.side !== "unknown")
+      out.push({ asset: a.asset, side: a.side, stopPrice: a.stopPrice });
+  return out;
 }
 
 /**
@@ -91,12 +113,16 @@ interface Resulting {
   stop?: number | null;
 }
 
-function resultingPosition(a: Action, pos: FactPosition | undefined): Resulting {
+/**
+ * `attached` = a stop for this same position set in the same sign request (see requestStops).
+ * It only fills in a missing stop: it never replaces a stop the position already has.
+ */
+function resultingPosition(a: Action, pos: FactPosition | undefined, attached: number | undefined): Resulting {
   switch (a.type) {
     case "open":
       // Without positions, "open" might really be an add: the resulting position is unknown.
       if (a.contextMissing) return {};
-      return { sizeUsd: a.sizeUsd, collateralUsd: a.collateralUsd, stop: null };
+      return { sizeUsd: a.sizeUsd, collateralUsd: a.collateralUsd, stop: attached ?? null };
     case "add":
       if (!pos) return {};
       return {
@@ -105,7 +131,7 @@ function resultingPosition(a: Action, pos: FactPosition | undefined): Resulting 
           a.collateralUsd !== undefined && pos.collateralUsd !== undefined
             ? pos.collateralUsd + a.collateralUsd
             : undefined,
-        stop: pos.stopPrice ?? null,
+        stop: pos.stopPrice ?? attached ?? null,
       };
     case "set_stop":
     case "move_stop":
@@ -159,7 +185,9 @@ export function computeFacts(a: Action, ctx: FactContext): Facts {
   const pos = asset && side ? ctx.positions?.find((p) => p.asset === asset && p.side === side) : undefined;
   const price = asset ? ctx.prices?.[asset] : undefined;
   const market = asset ? ctx.market?.assets[asset] : undefined;
-  const res = resultingPosition(a, pos);
+  // The last stop for this position in the request, if any (normally there's only one).
+  const attached = asset && side ? ctx.requestStops?.filter((s) => s.asset === asset && s.side === side).at(-1)?.stopPrice : undefined;
+  const res = resultingPosition(a, pos, attached);
 
   v.action_type = a.type;
   if (asset) v.asset = asset;

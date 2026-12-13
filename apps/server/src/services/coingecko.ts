@@ -5,7 +5,7 @@
 // - Anything shown to clients carries ATTRIBUTION. Data is shown, never used to train models.
 import { required } from "../env";
 
-export const ATTRIBUTION = "Data by CoinGecko";
+export const ATTRIBUTION = "Data by Coingecko API";
 export const withAttribution = <T extends object>(data: T) => ({ ...data, attribution: ATTRIBUTION });
 
 const BASE = "https://pro-api.coingecko.com/api/v3";

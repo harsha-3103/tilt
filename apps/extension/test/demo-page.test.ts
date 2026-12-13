@@ -4,10 +4,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { buildFindings, decodeTransaction, engine } from "@tilt/core";
-import { pauseRuleIds } from "../lib/decide";
+import { positionPdas } from "@tilt/core";
+import { decide, decideDecoded, pauseRuleIds } from "../lib/decide";
 import { PassBook } from "../lib/pass";
 import { DEMO_PAGE_RULES } from "../lib/demo-page/rules";
-import { SCENARIOS, moveStopTx, openTx, runScenario, runTicket, setStopTx, type DemoMarket } from "../lib/demo-page/scenarios";
+import { SCENARIOS, demoPageContext, moveStopTx, openTx, runScenario, runTicket, setStopTx, type DemoMarket } from "../lib/demo-page/scenarios";
 import TXS from "../lib/demo-page/data/txs.json";
 import BUNDLED from "../lib/demo-page/data/findings.json";
 import SNAP from "../lib/demo-page/data/snapshot.json";
@@ -32,12 +33,18 @@ describe("demo scenarios through the real checker", () => {
   it("the fired rules are the ones each scenario is about", () => {
     const fired = (id: string) => runScenario(SCENARIOS.find((s) => s.id === id)!, SNAPSHOT, new PassBook(), NOW).decision.results.flatMap((r) => r.verdict.fired.map((f) => f.ruleId));
     expect(fired("a")).toContain("demo-cooldown");
-    expect(fired("b")).toContain("demo-capital-5pct");
+    expect(fired("b")).toEqual(["demo-risk-5pct"]); // the stop sent with the open counts: risk, not capital committed
     expect(fired("c")).toEqual(["demo-no-stop"]);
     expect(fired("d")).toEqual(["demo-no-widening"]);
     expect(fired("e")).toContain("demo-no-adding-to-losers");
     expect(fired("f")).toEqual([]);
     expect(fired("g")).toEqual([]);
+  });
+
+  it("the no-stop reminder says a stop added within 2 minutes counts, and stays a reminder", () => {
+    const { decision } = runScenario(SCENARIOS.find((s) => s.id === "c")!, SNAPSHOT, new PassBook(), NOW);
+    expect(decision.kind).toBe("remind");
+    expect(decision.results[0]!.verdict.fired).toMatchObject([{ ruleId: "demo-no-stop", then: "remind", reason: "No stop yet. Add one within 2 minutes and it counts." }]);
   });
 
   it("exits and tighter stops are risk-reducing transactions", () => {
@@ -76,6 +83,46 @@ describe("transactions are real Jupiter bytes, patched in place", () => {
     expect((mv.args.params as Record<string, unknown>).triggerPrice).toBe("57250000");
     const st = decodeTransaction(setStopTx(55, 300)).instructions.find((i) => i.name === "instantCreateTpsl")!;
     expect(st.args.params).toMatchObject({ triggerPrice: "55000000", sizeUsdDelta: "300000000", triggerAboveThreshold: false });
+  });
+});
+
+// A $3,500 SOL long ($350 collateral) with a stop 10% below: ~7% of the $5,000 account at risk.
+// Built from the real open + real set-stop bytes (same trader, same SOL-long position).
+describe("a stop sent with the open counts at click time", () => {
+  const p = SNAPSHOT.assets.SOL!.price;
+  const ctx = demoPageContext({ market: SNAPSHOT, now: NOW, lastLossMinAgo: 180, positions: [] });
+  const openFired = (d: ReturnType<typeof decide>) => d.results.find((r) => r.action.type === "open")!.verdict.fired.map((f) => f.ruleId);
+  const open = () => openTx(3_500, 350, p);
+  const stop = () => setStopTx(p * 0.9, 3_500);
+
+  it("same batch (signAllTransactions): risk rule, not capital committed or no-stop", () => {
+    const d = decide([open(), stop()], ctx, new PassBook(), NOW);
+    expect(openFired(d)).toEqual(["demo-risk-5pct"]);
+    expect(d.kind).toBe("pause");
+  });
+
+  it("same transaction: risk rule, not capital committed or no-stop", () => {
+    const [o, s] = [decodeTransaction(open()), decodeTransaction(stop())];
+    const d = decideDecoded([{ ...o, instructions: [...o.instructions, ...s.instructions] }], ctx, new PassBook(), NOW);
+    expect(openFired(d)).toEqual(["demo-risk-5pct"]);
+    // The stop is part of the open, not a reduction: "adds", so the risk rule can pause.
+    expect(d.txs.map((t) => t.class)).toEqual(["adds"]);
+    expect(d.kind).toBe("pause");
+  });
+
+  it("a stop for a DIFFERENT position (ETH long) doesn't count", () => {
+    const s = decodeTransaction(stop());
+    const ix = s.instructions.at(-1)!;
+    const ethLong = positionPdas(ix.accounts.owner!).find((x) => x.asset === "ETH" && x.side === "long")!.address;
+    const other = { ...s, instructions: [...s.instructions.slice(0, -1), { ...ix, accounts: { ...ix.accounts, position: ethLong } }] };
+    const d = decideDecoded([decodeTransaction(open()), other], ctx, new PassBook(), NOW);
+    expect(openFired(d)).toEqual(["demo-capital-5pct", "demo-no-stop"]);
+  });
+
+  it("open alone: no stop, capital committed + the no-stop reminder", () => {
+    const d = decide([open()], ctx, new PassBook(), NOW);
+    expect(openFired(d)).toEqual(["demo-capital-5pct", "demo-no-stop"]);
+    expect(d.kind).toBe("pause");
   });
 });
 

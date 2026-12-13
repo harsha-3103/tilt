@@ -9,7 +9,7 @@ const body: ServerContext = {
   context: { now: T, positions: [serverPos], accountValueUsd: 1234, prices: { SOL: 61 }, today: { lossesToday: 1 } },
   rules: DEMO_RULES,
   notes: { accountValue: "approximate" },
-  attribution: "Data by CoinGecko",
+  attribution: "Data by Coingecko API",
 };
 
 describe("toDoorwayContext", () => {

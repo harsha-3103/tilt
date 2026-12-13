@@ -4,9 +4,11 @@
 //   class          what's in it                                 max verdict
 //   reduces_only   closes, reductions, new/tighter stops,       remind  (never pause, never block)
 //                  cancelled orders
-//   mixed          risk-reducing AND risk-adding actions        remind  (only the risk-adding part is
-//                                                                        checked; never pause or block)
+//   mixed          reduces an EXISTING position (close, partial remind  (only the risk-adding part is
+//                  close, tighter stop, cancel) AND adds risk            checked; never pause or block)
 //   adds           risk-adding actions only                     block   (the trader's rules decide)
+//                  (a new stop for a position this same tx opens or increases is part of that
+//                  open, not a reduction: open + its own stop = adds)
 //   neutral        take-profit set/move only                    block   (as before: rules decide)
 //   unknown        nothing we could read                        unreadable (released, reason logged)
 //   no_perps       no Jupiter Perps instruction (e.g. a swap)   pass
@@ -58,7 +60,11 @@ export interface TxSafety {
 
 export function classifyTx(actions: Action[]): TxSafety {
   if (!actions.length) return { class: "no_perps", max: "pass", reason: "no Jupiter Perps instruction" };
-  const effects = new Set(actions.map(riskEffect));
+  // Positions this tx opens or increases. A new stop on one of them belongs to that open: it doesn't
+  // make the tx "mixed" (which would cap the open at a reminder).
+  const key = (a: Action) => `${a.asset}|${a.side}`;
+  const opening = new Set(actions.filter((a) => (a.type === "open" || a.type === "add") && a.asset !== "unknown" && a.side !== "unknown").map(key));
+  const effects = new Set(actions.map((a): RiskEffect => (a.type === "set_stop" && opening.has(key(a)) ? "adds" : riskEffect(a))));
   const adds = effects.has("adds");
   const reduces = effects.has("reduces");
   if (adds && reduces) return { class: "mixed", max: "remind", reason: "reduces and adds risk in one transaction: only the risk-adding part is checked, a reminder at most" };

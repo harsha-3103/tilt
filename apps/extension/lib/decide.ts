@@ -2,6 +2,7 @@
 // (target: under 50 ms) and can be unit-tested without a browser.
 //
 //   per tx: decodeTransaction -> normalize (with cached positions) -> classifyTx (ALL its actions)
+//   the request's new stops (set_stop) are collected first, so an open sent with its stop has one
 //   per Action: computeFacts -> check (ALWAYS, even on a retry with a pass) -> capped by the tx's
 //   class (risk-reducing or mixed: a reminder at most) -> a live one-time pass can waive the
 //   pause rule(s) it was granted for. The request's decision is its strictest Action.
@@ -13,6 +14,7 @@ import {
   computeFacts,
   decodeTransaction,
   normalize,
+  stopsInRequest,
   type Action,
   type DecodedTx,
   type TxInput,
@@ -98,6 +100,8 @@ export function decideDecoded(decoded: (DecodedTx | { error: string })[], ctx: D
     today: ctx?.today,
     market: ctx?.market,
     engine: ctx?.engine,
+    // A stop sent with the open (same tx or same batch) counts as a stop at open.
+    requestStops: stopsInRequest(perTx.flatMap((t) => t.actions)),
   };
   const rules = ctx?.rules ?? [];
 
