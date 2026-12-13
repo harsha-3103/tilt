@@ -3,9 +3,10 @@
 //   decide() in a few ms -> release (call the wallet) or reject at once with 4001 and show a card.
 // It NEVER holds a request waiting for the trader: Jupiter rejects requests held ~33 s as stale.
 import { defineContentScript } from "wxt/utils/define-content-script";
-import { APP_NAME, readback, type Action, type FactPosition, type Rule } from "@tilt/core";
+import { APP_NAME, type Action, type FactPosition } from "@tilt/core";
 import { decide, pauseRuleIds, releases, type ActionResult, type Decision } from "../lib/decide";
 import { FROM_BRIDGE, FROM_DOORWAY, JUP_MATCHES, type BridgeMessage, type DoorwayContext, type DoorwayMessage } from "../lib/messages";
+import { firedViews } from "../lib/fired";
 import { passReadyText } from "../lib/labels";
 import { PassBook } from "../lib/pass";
 import { applySigned } from "../lib/positions";
@@ -109,19 +110,7 @@ export default defineContentScript({
 
     /** The rules behind this card, with their sentence and the trader's own words. */
     function fired(results: ActionResult[], outcome: "remind" | "pause" | "block"): FiredView[] {
-      const rules = new Map<string, Rule>((ctx?.rules ?? []).map((r) => [r.id, r]));
-      const seen = new Set<string>();
-      return results
-        .flatMap((r) => r.verdict.fired.filter((f) => !r.acknowledged?.includes(f.ruleId)))
-        .filter((f) => {
-          if (f.then !== outcome || seen.has(f.ruleId)) return false; // one line per rule, even if two actions fired it
-          seen.add(f.ruleId);
-          return true;
-        })
-        .map((f) => {
-          const rule = rules.get(f.ruleId);
-          return { ruleId: f.ruleId, rule: rule ? readback(rule) : f.ruleId, traderWords: f.traderWords, reason: f.reason };
-        });
+      return firedViews(results, outcome, ctx?.rules ?? []);
     }
 
     // Keep cached positions in step with a signed trade right away, so a quick follow-up (set a

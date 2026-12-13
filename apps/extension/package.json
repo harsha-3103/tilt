@@ -8,7 +8,8 @@
     "build": "wxt build",
     "build:local": "TILT_SERVER_URL=http://localhost:8787 wxt build",
     "zip": "wxt zip",
-    "typecheck": "wxt prepare && tsc --noEmit"
+    "typecheck": "wxt prepare && tsc --noEmit",
+    "demo:data": "tsx scripts/demo-data.ts"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",

@@ -1,6 +1,15 @@
 // The cards the trader sees. Plain styling for now; polish comes later.
-import { useEffect, useState, type ReactNode } from "react";
-import { APP_NAME } from "@tilt/core";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { APP_NAME } from "@tilt/core/name";
+
+/** Hackathon rule: every screen that shows market data carries this exact text. */
+export const COINGECKO_CREDIT = "Data by Coingecko API";
+
+/**
+ * Where the cards are shown. On jup.ag (the default) they talk about Jupiter; on the demo page
+ * nothing goes to a wallet, so the Jupiter lines are replaced.
+ */
+export const CardPlace = createContext<"jup" | "demo">("jup");
 
 /** One rule that fired, ready to show. */
 export interface FiredView {
@@ -48,7 +57,13 @@ function Rules({ items }: { items: FiredView[] }) {
   );
 }
 
+/** The rules' numbers can come from CoinGecko market data: credit it on every card that shows them. */
+function Credit() {
+  return <div className="mt-1 text-[11px] text-zinc-500">{COINGECKO_CREDIT}</div>;
+}
+
 function Modal({ title, tone, children }: { title: string; tone: "amber" | "red"; children: ReactNode }) {
+  const place = useContext(CardPlace);
   return (
     <div className="fixed inset-0 z-[2147483647] flex items-center justify-center bg-black/60 p-4">
       <div className="w-[420px] max-w-full rounded-xl bg-zinc-900 p-5 text-sm leading-relaxed text-zinc-200 shadow-2xl">
@@ -58,14 +73,16 @@ function Modal({ title, tone, children }: { title: string; tone: "amber" | "red"
         {children}
         {/* We reject with the same error a wallet uses, so jup.ag shows its usual message. */}
         <div className="mt-3 text-xs text-zinc-500">
-          Jupiter will show 'User rejected the request'. That was {APP_NAME}, not an error.
+          {place === "demo" ? "Demo: nothing is signed or sent." : `Jupiter will show 'User rejected the request'. That was ${APP_NAME}, not an error.`}
         </div>
+        <Credit />
       </div>
     </div>
   );
 }
 
 function SlowDown({ spec, onClose }: { spec: Extract<CardSpec, { kind: "pause" }>; onClose: () => void }) {
+  const place = useContext(CardPlace);
   const [reason, setReason] = useState("");
   const length = reason.trim().length;
   const ready = length >= MIN_REASON;
@@ -102,7 +119,7 @@ function SlowDown({ spec, onClose }: { spec: Extract<CardSpec, { kind: "pause" }
         </button>
       </div>
       <div className="mt-2 text-xs text-zinc-500">
-        Proceed gives you a one-time pass. Then click the button on Jupiter again.
+        {place === "demo" ? "Proceed gives you a one-time pass. Then run the trade again." : "Proceed gives you a one-time pass. Then click the button on Jupiter again."}
       </div>
     </Modal>
   );
@@ -142,6 +159,7 @@ function Remind({ spec, onClose }: { spec: Extract<CardSpec, { kind: "remind" }>
     >
       <div className="mb-2 font-semibold text-sky-300">{APP_NAME} · Reminder</div>
       <Rules items={spec.items} />
+      <Credit />
     </div>
   );
 }
