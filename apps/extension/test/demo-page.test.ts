@@ -171,6 +171,7 @@ describe("demo data", () => {
     for (const t of tests) {
       const badge = findingBadge(t as Parameters<typeof findingBadge>[0]);
       if (badge === "no link") expect(t.sentence).toMatch(/no link to report/);
+      if (badge === "observation only") expect(t.sentence).toMatch(/Observation only:/);
       if (badge === "early sign") expect(t.sentence).toMatch(/Early sign:/);
       if (badge === "pattern") expect(t.sentence).toMatch(/held up under the luck check/);
     }

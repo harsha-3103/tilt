@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState, type Ref } from "react";
 import { APP_NAME } from "@tilt/core/name";
 import { FACTS } from "@tilt/core/catalog";
-import { findingBadge, readback, type Findings, type Rule } from "@tilt/core";
+import { findingBadge, OBSERVATION_ONLY_NOTE, readback, type Findings, type Rule } from "@tilt/core";
 import { pauseRuleIds, releases, type Decision } from "../../lib/decide";
 import { firedViews } from "../../lib/fired";
 import { PassBook } from "../../lib/pass";
@@ -307,7 +307,11 @@ function RecordPanel({ findings }: { findings: Findings }) {
           <li key={t.id} className="rounded-lg bg-zinc-800 p-3 text-xs">
             <div className="flex justify-between gap-2">
               <span className="font-medium text-zinc-100">{t.name}</span>
-              <span className="text-zinc-400">{findingBadge(t)}</span>
+              {findingBadge(t) === "observation only" ? (
+                <span className="text-zinc-400" title={OBSERVATION_ONLY_NOTE}>observation only</span>
+              ) : (
+                <span className="text-zinc-400">{findingBadge(t)}</span>
+              )}
             </div>
             <div className="mt-1 text-zinc-400">
               {t.severe_loss_in} of {t.n_in} trades vs {t.severe_loss_out} of {t.n_out} otherwise

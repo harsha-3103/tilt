@@ -5,6 +5,17 @@ import type { Episode } from "./episodes";
 import type { EpisodeFacts } from "../behaviour/episode-facts";
 import { baseRate, benjaminiHochberg, comparisonScore, M, permutationTest, rng, shrunk, tStat, weekStart, type Obs, type PermResult } from "./stats";
 
+/**
+ * Tests that stay descriptive only: they can never become a "pattern".
+ * Source: math-lab/REPORT.md, Stage 3 "Simulation 1: null" (1,000 histories on Wallet A's structure,
+ * seed 100000, 999 shuffles): T5's false-positive rate was 7.2% against a 6.4% limit (fail);
+ * T4 could not be checked (Wallet A has no episodes with a stop at open). Approved 12 Dec 2026.
+ * Lives here (not findings.ts) because sentence() needs it and findings.ts imports this file.
+ */
+export const DESCRIPTIVE_ONLY: readonly TestId[] = ["T4", "T5"];
+/** The one-line caption shown wherever an "observation only" badge is shown. */
+export const OBSERVATION_ONLY_NOTE = "Shown for your information; this one can't be fairly tested on history.";
+
 export const TESTS = [
   { id: "T1", key: "t1", name: "cooldown", cond: "opened within 15 min of a losing close" },
   { id: "T2", key: "t2", name: "size jump", cond: "opened at 2× or more your usual size" },
@@ -142,6 +153,8 @@ export function sentence(t: (typeof TESTS)[number], c: Pick<CoachJson, "n_in" | 
   const head = `Trades that ${t.cond}: ${share(c.severe_loss_in, c.n_in)} had a severe-loss outcome (${SEVERE_LOSS_DEFINITION}), vs ${share(c.severe_loss_out, c.n_out)} of your other trades`;
   if (rin < rout) return `${head}. In your history this group had severe losses less often, so there is no link to report. ${FINDING_TAIL}`;
   if (rin === rout) return `${head}. In your history the rates are the same, so there is no link to report. ${FINDING_TAIL}`;
+  if (DESCRIPTIVE_ONLY.includes(t.id))
+    return `${head}. Observation only: in your history this is associated with more severe-loss outcomes. ${OBSERVATION_ONLY_NOTE} ${FINDING_TAIL}`;
   if (c.label === "pattern")
     return `${head}. In your history this is associated with more severe-loss outcomes; it held up under the luck check and in both halves of your history. ${FINDING_TAIL}`;
   return `${head}. Early sign: in your history this is associated with more severe-loss outcomes, but it hasn't passed every check. ${FINDING_TAIL}`;
