@@ -15,6 +15,7 @@ import FINDINGS from "@tilt/core/demo/findings.json";
 import SNAPSHOT from "@tilt/core/demo/snapshot.json";
 import { Card, CardPlace, COINGECKO_CREDIT, type CardSpec } from "../cards";
 import { DemoCoach } from "./DemoCoach";
+import { DEMO_TICKET_LEVERAGE, DEMO_TICKET_MAX_SIZE_USD, DEMO_WEATHER_TIMEOUT_MS } from "../../lib/config";
 
 const EXIT_LINE = `${APP_NAME} never stops an exit or a tighter stop`;
 const WALLET_LINE = "Demo: would now go to your wallet";
@@ -27,7 +28,7 @@ export const snapshotMarket = (): DemoMarket => ({ from: "snapshot", at: SNAPSHO
 /** GET /v1/weather, else the snapshot. Never throws. */
 export async function loadMarket(weatherUrl: string): Promise<DemoMarket> {
   try {
-    const r = await fetch(weatherUrl, { signal: AbortSignal.timeout(4000) });
+    const r = await fetch(weatherUrl, { signal: AbortSignal.timeout(DEMO_WEATHER_TIMEOUT_MS) });
     if (!r.ok) throw new Error(String(r.status));
     const body = (await r.json()) as { at: number; assets: DemoMarket["assets"] };
     if (!body.assets?.SOL?.price) throw new Error("no SOL weather yet");
@@ -199,7 +200,7 @@ function TicketPanel({ onRun, disabled }: { onRun: (t: Ticket) => void; disabled
   const sizeUsd = Number(size);
   const leverage = Number(lev);
   const stopPrice = stop.trim() === "" ? undefined : Number(stop);
-  const valid = sizeUsd > 0 && sizeUsd <= 1_000_000 && leverage >= 1.1 && leverage <= 100 && (stopPrice === undefined || stopPrice > 0);
+  const valid = sizeUsd > 0 && sizeUsd <= DEMO_TICKET_MAX_SIZE_USD && leverage >= DEMO_TICKET_LEVERAGE.min && leverage <= DEMO_TICKET_LEVERAGE.max && (stopPrice === undefined || stopPrice > 0);
   const input = "w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-zinc-100";
   return (
     <section className="rounded-xl bg-zinc-900 p-4">
@@ -233,7 +234,7 @@ function TicketPanel({ onRun, disabled }: { onRun: (t: Ticket) => void; disabled
       >
         Run through the checker
       </button>
-      {!valid && <p className="mt-1 text-xs text-zinc-500">Size above 0, leverage 1.1 to 100, stop above 0 (or empty).</p>}
+      {!valid && <p className="mt-1 text-xs text-zinc-500">Size above 0, leverage {DEMO_TICKET_LEVERAGE.min} to {DEMO_TICKET_LEVERAGE.max}, stop above 0 (or empty).</p>}
     </section>
   );
 }

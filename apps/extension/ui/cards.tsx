@@ -1,6 +1,7 @@
 // The cards the trader sees. Plain styling for now; polish comes later.
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { APP_NAME } from "@tilt/core/name";
+import { TOAST_MS } from "../lib/config";
 
 /** Hackathon rule: every screen that shows market data carries this exact text. */
 export const COINGECKO_CREDIT = "Data by Coingecko API";
@@ -28,7 +29,7 @@ export type CardSpec =
   | { kind: "toast"; text: string };
 
 /** Characters the trader must write before Proceed unlocks. */
-export const MIN_REASON = 120;
+export const PROCEED_REASON_CHARS = 120;
 
 export function Card({ spec, onClose }: { spec: CardSpec; onClose: () => void }) {
   switch (spec.kind) {
@@ -85,7 +86,7 @@ function SlowDown({ spec, onClose }: { spec: Extract<CardSpec, { kind: "pause" }
   const place = useContext(CardPlace);
   const [reason, setReason] = useState("");
   const length = reason.trim().length;
-  const ready = length >= MIN_REASON;
+  const ready = length >= PROCEED_REASON_CHARS;
   return (
     <Modal title="Slow down" tone="amber">
       <Rules items={spec.items} />
@@ -98,7 +99,7 @@ function SlowDown({ spec, onClose }: { spec: Extract<CardSpec, { kind: "pause" }
         className="mt-1 w-full resize-none rounded-lg border border-zinc-700 bg-zinc-950 p-2 text-zinc-100 outline-none focus:border-zinc-500"
       />
       <div className={`mt-1 text-xs ${ready ? "text-emerald-400" : "text-zinc-500"}`}>
-        {length} / {MIN_REASON} characters
+        {length} / {PROCEED_REASON_CHARS} characters
       </div>
       <div className="mt-4 flex gap-2">
         <button
@@ -166,7 +167,7 @@ function Remind({ spec, onClose }: { spec: Extract<CardSpec, { kind: "remind" }>
 
 function Toast({ text, onClose }: { text: string; onClose: () => void }) {
   useEffect(() => {
-    const t = setTimeout(onClose, 6000);
+    const t = setTimeout(onClose, TOAST_MS);
     return () => clearTimeout(t);
   }, [onClose]);
   return (

@@ -4,6 +4,7 @@
 //   2. Wallet Standard: catch the app's "app-ready" event and hand wallets a wrapped register().
 // Every sign call goes through `intercept`, which decides to release (call the wallet) or reject.
 import { APP_NAME } from "@tilt/core";
+import { WALLET_POLL_MS, WALLET_POLL_TRIES } from "./config";
 
 /** Decide, then either run the real wallet call or throw. */
 export type Interceptor = (via: string, txs: unknown[], run: () => Promise<unknown>) => Promise<unknown>;
@@ -96,8 +97,8 @@ export function installWalletHooks(intercept: Interceptor): void {
   let tries = 0;
   const poll = setInterval(() => {
     for (const [p, n] of legacyTargets()) wrapLegacy(p, n, intercept);
-    if (++tries > 100) clearInterval(poll);
-  }, 200);
+    if (++tries > WALLET_POLL_TRIES) clearInterval(poll);
+  }, WALLET_POLL_MS);
 
   // NOTE: never call stopImmediatePropagation on "wallet-standard:register-wallet": the
   // wallet-standard library forbids it and v0.1 crashed there. Wallets that register late that

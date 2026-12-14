@@ -11,6 +11,7 @@ import { freshnessNow, type AssetFreshness } from "@tilt/core/freshness";
 import type { RuntimeMessage, Status } from "../../lib/messages";
 import { COINGECKO_CREDIT } from "../../ui/cards";
 import { Coach } from "./Coach";
+import { POPUP_POLL_MS } from "../../lib/config";
 
 const ask = (msg: RuntimeMessage) => browser.runtime.sendMessage(msg) as Promise<Status>;
 const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
@@ -34,7 +35,7 @@ export function Popup() {
   useEffect(() => {
     void ask({ type: "status" }).then(setStatus);
     // The first sync after connecting takes a few seconds: keep the numbers current while open.
-    const t = setInterval(() => void ask({ type: "status" }).then(setStatus), 2000);
+    const t = setInterval(() => void ask({ type: "status" }).then(setStatus), POPUP_POLL_MS);
     return () => clearInterval(t);
   }, []);
 
