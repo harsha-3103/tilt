@@ -9,8 +9,8 @@ import { browser } from "wxt/browser";
 import { APP_NAME, type FactPosition } from "@tilt/core";
 import { CONNECT_PATH, SERVER_URL } from "@tilt/core/config";
 import { demoContext } from "../lib/demo";
-import { JUP_MATCHES, type CoachAnswer, type CoachCall, type DoorwayContext, type ExternalMessage, type RuntimeMessage, type Status } from "../lib/messages";
-import { coachCall, fetchContext, fetchMe, postVerdict, ServerError, SignedOutError, signOutOnServer } from "../lib/server";
+import { JUP_MATCHES, type CoachAnswer, type CoachCall, type DoorwayContext, type RecordCall, type ExternalMessage, type RuntimeMessage, type Status } from "../lib/messages";
+import { coachCall, recordCall, fetchContext, fetchMe, postVerdict, ServerError, SignedOutError, signOutOnServer } from "../lib/server";
 import { timeZone, toDoorwayContext, withLocalPositions, type LocalPositions } from "../lib/sync";
 import type { VerdictReport } from "../lib/verdict-report";
 import { CONTEXT_ALARM_MINUTES, MAX_CONTEXT_AGE_MS, MAX_QUEUED_VERDICTS, MIN_REFRESH_GAP_MS } from "../lib/config";
@@ -193,12 +193,15 @@ async function signOut() {
   await pushToAllTabs();
 }
 
-// ---- the coach: the popup asks, the background adds the token ----
-async function coach(c: CoachCall): Promise<CoachAnswer> {
+// ---- the coach and the Record tab: the popup asks, the background adds the token ----
+const coach = (c: CoachCall) => authed("Connect your wallet to use the coach.", (token) => coachCall(token, c, timeZone()));
+const record = (c: RecordCall) => authed("Connect your wallet to see your record.", (token) => recordCall(token, c));
+
+async function authed(signedOut: string, run: (token: string) => Promise<unknown>): Promise<CoachAnswer> {
   const { session } = await getLocal();
-  if (!session) return { ok: false, error: "Connect your wallet to use the coach." };
+  if (!session) return { ok: false, error: signedOut };
   try {
-    return { ok: true, data: await coachCall(session.token, c, timeZone()) };
+    return { ok: true, data: await run(session.token) };
   } catch (e) {
     if (e instanceof SignedOutError) {
       await forgetSession();
@@ -277,6 +280,9 @@ export default defineBackground(() => {
         return true;
       case "coach":
         coach(msg.call).then(sendResponse);
+        return true;
+      case "record":
+        record(msg.call).then(sendResponse);
         return true;
       default:
         return false;

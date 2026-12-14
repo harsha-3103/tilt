@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import { COACH_RESTING, STARTER_QUESTIONS, type CoachCard, type CoachMessage, type CoachTurn, type Outcome, type StarterAnswers } from "@tilt/core/coach-types";
 import { COINGECKO_CREDIT } from "../cards";
+import { BacktestView } from "../record/BacktestView";
 
 export interface CoachApi {
   /** Earlier messages (popup). Absent: the chat starts empty (demo). */
@@ -184,6 +185,7 @@ function RuleCard({ card, t, api, onChange }: { card: CoachCard; t: Tone; api: C
         <span className="font-medium">{card.readbacks[choice]}</span>
       </p>
       {card.why && <p className={`mt-1 text-xs ${t.muted}`}>{card.why}</p>}
+      {card.backtest && <BacktestView backtest={card.backtest} muted={t.muted} />}
 
       {!done && (
         <>
