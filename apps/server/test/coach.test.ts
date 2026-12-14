@@ -1,0 +1,207 @@
+// The coach's pure parts: honesty guard, strength policy, rule cards, context, one turn.
+// The model is always FakeModel; the record is the REAL engine's output on the synthetic demo trader.
+import { describe, expect, it } from "vitest";
+import type { Findings } from "@tilt/core";
+import DEMO from "@tilt/core/demo/findings.json";
+import { DEMO_PAGE_RULES } from "@tilt/core/demo-rules";
+import { Allowed, collectNumbers, numbersIn, strip, unbacked } from "../src/coach/guard";
+import { factCeiling, ruleCeiling } from "../src/coach/policy";
+import { buildCard } from "../src/coach/proposals";
+import { buildContext, dataSufficiency } from "../src/coach/context";
+import { runTurn, type TurnInput } from "../src/coach/coach";
+import { STABLE_SYSTEM, systemBlocks, TOOLS } from "../src/coach/prompt";
+import { coachModelFromEnv } from "../src/coach/model";
+import { FakeModel, leverageRule, type Step } from "./coach-fake";
+
+const FINDINGS = DEMO.findings as unknown as Findings;
+const ctx = () => buildContext({ findings: FINDINGS, rules: DEMO_PAGE_RULES, weather: null, declarations: {} });
+let n = 0;
+const newId = () => `00000000-0000-4000-8000-${String(++n).padStart(12, "0")}`;
+const turn = (steps: Step[], over: Partial<TurnInput> = {}) => {
+  const model = new FakeModel(steps);
+  return { model, run: runTurn({ model, route: "user", context: ctx(), history: [], userText: "Explain my record", activeRules: DEMO_PAGE_RULES, newId, ...over }) };
+};
+
+describe("honesty guard", () => {
+  const allowed = new Allowed(collectNumbers({ rate: 0.7647058823529411, n: 17, x: 13, big: 1234.5 }));
+
+  it("reads numbers as written, not digits inside words", () => {
+    expect(numbersIn("T1 v3-minimal: 13 of 17 trades (76%), 1,234.5 USD, -3, 10x, 15min").map((w) => w.value)).toEqual([13, 17, 76, 1234.5, -3, 10, 15]);
+  });
+
+  it("allows context numbers, rates written as %, at the precision written", () => {
+    for (const ok of ["13 of 17", "76%", "76.5%", "0.76", "1,234.5"]) expect(unbacked(ok, allowed)).toEqual([]);
+  });
+
+  it("catches numbers with no source", () => {
+    expect(unbacked("about 80% of 40 trades", allowed)).toEqual(["80", "40"]);
+    expect(unbacked("76.6%", allowed)).toEqual(["76.6"]); // 76.47 does not round to 76.6
+  });
+
+  it("whitelist stays narrow: counts 0-10 and years only", () => {
+    expect(unbacked("3 rules since 2026", allowed)).toEqual([]);
+    expect(unbacked("11 rules", allowed)).toEqual(["11"]);
+  });
+
+  it("strip removes only the sentences with unbacked numbers", () => {
+    const r = strip("13 of 17 trades had a severe loss. That's 40x the usual rate! An observation, not proof.", allowed);
+    expect(r.text).toBe("13 of 17 trades had a severe loss. An observation, not proof.");
+    expect(r.removed).toEqual(["That's 40x the usual rate!"]);
+  });
+});
+
+describe("strength policy", () => {
+  it("own actions may block; market facts pause at most (chase_z counts as market)", () => {
+    expect(factCeiling("leverage")).toBe("block");
+    expect(factCeiling("size_ratio")).toBe("block");
+    expect(factCeiling("cooldown_min")).toBe("block");
+    expect(factCeiling("chase_z")).toBe("pause");
+    expect(factCeiling("mood")).toBe("pause");
+  });
+
+  it("a rule's ceiling is the weakest of its conditions", () => {
+    expect(ruleCeiling({ if: [{ fact: "leverage", op: ">", value: 5 }, { fact: "volatility", op: "=", value: "high" }] })).toBe("pause");
+  });
+});
+
+describe("rule cards", () => {
+  it("new rule: valid, starts on remind, readback written by code for each option", () => {
+    const r = buildCard(leverageRule(10, "block"), [], "c1");
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.card).toMatchObject({ kind: "new", options: ["remind", "pause", "block"], selected: "remind", ceiling: "block", capped: false });
+    expect(r.card.rule.then).toBe("remind");
+    expect(r.card.readbacks.block).toBe("Stop me if my leverage after the trade is above 10x when I open a position or add to a position.");
+  });
+
+  it("market fact asked to block: capped at pause, never pre-selected", () => {
+    const r = buildCard({ when: ["open"], if: [{ fact: "mood", op: "=", value: "extreme_greed" }], then: "block", traderWords: "greed", why: "" }, [], "c2");
+    expect(r.ok && r.card).toMatchObject({ options: ["remind", "pause"], selected: "remind", ceiling: "pause", capped: true });
+  });
+
+  it("rejects facts outside the catalog, values out of range, and legacy facts", () => {
+    expect(buildCard({ ...leverageRule(), if: [{ fact: "weekday", op: "=", value: "friday" }] }, [], "x").ok).toBe(false);
+    expect(buildCard(leverageRule(5000), [], "x")).toMatchObject({ ok: false, error: expect.stringContaining("between") });
+    expect(buildCard({ ...leverageRule(), if: [{ fact: "losses_today", op: ">", value: 2 }] }, [], "x")).toMatchObject({ ok: false, error: expect.stringContaining("older fact") });
+  });
+
+  it("tighten: shows old -> new, and only outcomes that are provably tighter", () => {
+    const old = DEMO_PAGE_RULES.find((r) => r.id === "demo-cooldown")!; // cooldown_min < 15, pause
+    const r = buildCard({ when: ["open", "add"], if: [{ fact: "cooldown_min", op: "<", value: 30 }], then: "pause", traderWords: "longer", why: "", replacesRuleId: old.id }, DEMO_PAGE_RULES, "c3");
+    expect(r.ok && r.card).toMatchObject({ kind: "tighten", replacesRuleId: "demo-cooldown", options: ["pause", "block"], selected: "pause" });
+    expect(r.ok && r.card.oldReadback).toContain("15 min");
+    expect(r.ok && r.card.readbacks.pause).toContain("30 min");
+  });
+
+  it("never loosens: a looser change to an existing rule is refused", () => {
+    const r = buildCard({ when: ["open", "add"], if: [{ fact: "cooldown_min", op: "<", value: 5 }], then: "pause", traderWords: "shorter", why: "", replacesRuleId: "demo-cooldown" }, DEMO_PAGE_RULES, "c4");
+    expect(r).toMatchObject({ ok: false, error: expect.stringContaining("not clearly tighter") });
+  });
+
+  it("can't target a rule that isn't active", () => {
+    expect(buildCard({ ...leverageRule(), replacesRuleId: "nope" }, DEMO_PAGE_RULES, "x").ok).toBe(false);
+  });
+});
+
+describe("context", () => {
+  it("has the record, rules and counts, and nothing about a wallet", () => {
+    const c = ctx();
+    expect(c.tradeCounts).toMatchObject({ closedTrades: 234, enoughData: true });
+    expect(c.findings?.tests.find((t) => t.id === "T1")).toMatchObject({ label: "pattern", tradesIn: 17, severeLossIn: 13 });
+    expect(c.activeRules).toHaveLength(DEMO_PAGE_RULES.length);
+    const json = JSON.stringify(c);
+    expect(json).not.toMatch(/example_episode_ids|"p":|q_bh|seed|signature|wallet/);
+  });
+
+  it("few trades: 'not enough data', and baseRate 0.5 flagged as a placeholder with 0 trades", () => {
+    expect(dataSufficiency(null)).toMatchObject({ closedTrades: 0, enoughData: false, note: expect.stringContaining("placeholder (0.5)") });
+    const thin = { ...FINDINGS, record: { ...FINDINGS.record, closedWithOutcome: 6 }, tests: FINDINGS.tests.map((t) => ({ ...t, label: "not enough data" as const })) };
+    expect(dataSufficiency(thin)).toMatchObject({ enoughData: false, note: expect.stringContaining("not enough data") });
+  });
+
+  it("prompt cache: tools + the first system block are byte-stable; the trader's context comes after", () => {
+    const a = systemBlocks(ctx());
+    const b = systemBlocks({ other: 1 });
+    expect(a[0]).toBe(STABLE_SYSTEM);
+    expect(b[0]).toBe(STABLE_SYSTEM);
+    expect(STABLE_SYSTEM.cache_control).toEqual({ type: "ephemeral" });
+    expect(STABLE_SYSTEM.text).not.toMatch(/202\d-\d\d-\d\d/); // no dates in the cached part
+    expect(TOOLS.map((t) => t.name)).toEqual(["propose_rule", "cant_track"]);
+  });
+
+  it("no key, no model: the coach rests", () => {
+    expect(coachModelFromEnv({})).toBeUndefined();
+    expect(coachModelFromEnv({ ANTHROPIC_API_KEY: "  " })).toBeUndefined();
+  });
+});
+
+describe("one turn", () => {
+  it("explain my record: numbers from the context pass untouched", async () => {
+    const reply = "Trades opened within 15 min of a losing close: 13 of 17 (76%) had a severe loss, vs 25 of 217 (12%) otherwise. Label: pattern. An observation from your history, not proof.";
+    const { model, run } = turn([{ text: reply }]);
+    const r = await run;
+    expect(r).toMatchObject({ reply, cards: [], resting: false, guard: { retried: false } });
+    expect(model.used).toBe(1);
+    expect(model.calls[0]!.system[1]!.text).toMatch(/^CONTEXT/);
+  });
+
+  it("invented number: retried once with the bad numbers named, and the clean answer is used", async () => {
+    const { model, run } = turn([{ text: "You lose 90% of cooldown trades." }, { text: "13 of 17 cooldown trades (76%) had a severe loss." }]);
+    const r = await run;
+    expect(r.reply).toBe("13 of 17 cooldown trades (76%) had a severe loss.");
+    expect(r.guard).toEqual({ retried: true, removed: [] });
+    const retryMsg = model.calls[1]!.messages.at(-1)!.content as { text: string }[];
+    expect(retryMsg[1]!.text).toContain("90");
+  });
+
+  it("still invented after the retry: that sentence is removed and reported for the log", async () => {
+    const { run } = turn([{ text: "You lose 90% of them." }, { text: "13 of 17 had a severe loss. That's 91% worse. Not proof." }]);
+    const r = await run;
+    expect(r.reply).toBe("13 of 17 had a severe loss. Not proof.");
+    expect(r.guard.removed).toEqual([{ sentence: "That's 91% worse.", numbers: ["91"] }]);
+  });
+
+  it("make me a rule: the tool call becomes a validated card, and the model hears it isn't saved", async () => {
+    const { model, run } = turn([{ text: "Here's a cap.", tools: [{ name: "propose_rule", input: leverageRule(10, "block") }] }, { text: "Tap Confirm to save it." }], { userText: "Block me above 10x leverage" });
+    const r = await run;
+    expect(r.cards).toHaveLength(1);
+    expect(r.cards[0]).toMatchObject({ selected: "remind", options: ["remind", "pause", "block"] });
+    expect(r.reply).toBe("Here's a cap.\n\nTap Confirm to save it.");
+    const results = model.calls[1]!.messages.at(-1)!.content as { content: string; is_error: boolean }[];
+    expect(results[0]).toMatchObject({ is_error: false, content: expect.stringContaining("Not saved until they tap Confirm") });
+  });
+
+  it("an invalid card goes back to the model as an error and is not shown", async () => {
+    const { model, run } = turn([{ tools: [{ name: "propose_rule", input: leverageRule(9999) }] }, { text: "Leverage can go up to the catalog's limit; try a lower cap." }]);
+    const r = await run;
+    expect(r.cards).toEqual([]);
+    const results = model.calls[1]!.messages.at(-1)!.content as { is_error: boolean }[];
+    expect(results[0]!.is_error).toBe(true);
+  });
+
+  it("I can't track that: logged, plus the closest rule", async () => {
+    const closest = { when: ["open"], if: [{ fact: "us_market_open", op: "=", value: true }], then: "pause", traderWords: "no Friday trading", why: "closest: US hours" };
+    const { run } = turn([{ text: "Tilt can't track weekdays yet.", tools: [{ name: "cant_track", input: { wish: "stop me trading on Fridays", closestFact: "us_market_open" } }, { name: "propose_rule", input: closest }] }, { text: "The closest I can do is US market hours." }], { userText: "Stop me trading on Fridays" });
+    const r = await run;
+    expect(r.cantTrack).toEqual([{ wish: "stop me trading on Fridays", closestFact: "us_market_open" }]);
+    expect(r.cards[0]).toMatchObject({ ceiling: "pause", options: ["remind", "pause"] });
+  });
+
+  it("no model, timeout, API error, refusal: resting, never a throw", async () => {
+    expect((await runTurn({ model: undefined, route: "user", context: ctx(), history: [], userText: "hi", activeRules: [], newId })).resting).toBe(true);
+    for (const steps of [[{ throw: new Error("timeout") }], [{ stop: "refusal" }]] as Step[][]) expect((await turn(steps).run).resting).toBe(true);
+  });
+
+  it("stops after 3 rounds even if the model keeps calling tools", async () => {
+    const loop: Step = { tools: [{ name: "cant_track", input: { wish: "x" } }] };
+    const { model, run } = turn([loop, loop, loop, loop]);
+    await run;
+    expect(model.used).toBe(3);
+  });
+
+  it("history goes to the model oldest first, then the new message", async () => {
+    const { model, run } = turn([{ text: "ok" }], { history: [{ role: "user", text: "hi" }, { role: "assistant", text: "hello" }] });
+    await run;
+    expect(model.calls[0]!.messages.map((m) => m.role)).toEqual(["user", "assistant", "user"]);
+  });
+});

@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { serve } from "@hono/node-server";
 import { APP_NAME } from "@tilt/core";
 import { createApp } from "./app";
+import { coachModelFromEnv } from "./coach/model";
 import { connect } from "./db/client";
 import { checkEnv, loadEnv, required } from "./env";
 import { createSnapshotJob } from "./jobs/marketSnapshot";
@@ -59,7 +60,10 @@ const DEMO_DIR = fileURLToPath(new URL("../../web/dist-demo", import.meta.url));
 const app = createApp(db, { domain: new URL(publicUrl).host, uri: publicUrl, now: Date.now }, live, {
   webDir: existsSync(WEB_DIR) ? WEB_DIR : undefined,
   demoDir: existsSync(DEMO_DIR) ? DEMO_DIR : undefined,
+  // Optional: without ANTHROPIC_API_KEY the coach answers "Coach is resting" and everything else works.
+  coach: { model: coachModelFromEnv() },
 });
+if (!process.env.ANTHROPIC_API_KEY?.trim()) console.warn("ANTHROPIC_API_KEY not set: the coach will answer 'Coach is resting'.");
 
 // The job ticks every minute but sleeps until a /v1/context call says someone is using the app.
 job.start();

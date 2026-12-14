@@ -28,6 +28,8 @@ export interface CoachCard {
   readbacks: Partial<Record<Outcome, string>>;
   /** The AI's one-line reason, shown small under the card. */
   why: string;
+  /** In history: what happened to it. Absent on a fresh card (= pending). */
+  status?: "pending" | "confirmed" | "dismissed" | "expired";
 }
 
 export interface CoachTurn {
@@ -48,3 +50,22 @@ export interface CoachMessage {
 
 /** The fixed "can't answer" line. Never an error page, never a block. */
 export const COACH_RESTING = "Coach is resting. Your rules still protect you.";
+
+/** The starter plan: 4 short questions for traders with little history. Stored as declarations. */
+export const STARTER_QUESTIONS = [
+  { key: "style", question: "How do you usually trade?", kind: "choice", choices: ["scalp", "day", "swing"] },
+  { key: "max_risk_pct", question: "The most you want to risk on one trade, as % of your account?", kind: "number", min: 0.1, max: 100 },
+  { key: "pause_after_loss_min", question: "After a losing trade, how many minutes should you wait before the next one?", kind: "number", min: 0, max: 1440 },
+  { key: "hours", question: "When do you trade? (e.g. evenings after work)", kind: "text", maxLength: 80 },
+] as const;
+export type StarterKey = (typeof STARTER_QUESTIONS)[number]["key"];
+export type StarterAnswers = Partial<Record<StarterKey, string | number>>;
+
+/** Suggested-question chips (demo page and popup). */
+export const COACH_CHIPS = [
+  "Explain my record",
+  "Why does Tilt flag my cooldown?",
+  "Make me a rule: no new trade within 15 minutes of a loss",
+  "Block me above 10x leverage",
+  "Stop me trading on Fridays",
+] as const;
