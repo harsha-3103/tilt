@@ -9,9 +9,9 @@ import { decide, decideDecoded, pauseRuleIds } from "../lib/decide";
 import { PassBook } from "../lib/pass";
 import { DEMO_PAGE_RULES } from "../lib/demo-page/rules";
 import { SCENARIOS, demoPageContext, moveStopTx, openTx, runScenario, runTicket, setStopTx, type DemoMarket } from "../lib/demo-page/scenarios";
-import TXS from "../lib/demo-page/data/txs.json";
-import BUNDLED from "../lib/demo-page/data/findings.json";
-import SNAP from "../lib/demo-page/data/snapshot.json";
+import TXS from "@tilt/core/demo/txs.json";
+import BUNDLED from "@tilt/core/demo/findings.json";
+import SNAP from "@tilt/core/demo/snapshot.json";
 import { contextOf, type WalletInput } from "../../../packages/core/test/helpers/engine";
 import { loadFixture, toBytes } from "../../../packages/core/test/helpers/fixtures";
 

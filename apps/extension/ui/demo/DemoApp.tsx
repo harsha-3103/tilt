@@ -11,8 +11,8 @@ import { firedViews } from "../../lib/fired";
 import { PassBook } from "../../lib/pass";
 import { DEMO_PAGE_RULES } from "../../lib/demo-page/rules";
 import { DEMO_ACCOUNT_USD, SCENARIOS, runScenario, runTicket, type DemoMarket, type Scenario, type Ticket } from "../../lib/demo-page/scenarios";
-import FINDINGS from "../../lib/demo-page/data/findings.json";
-import SNAPSHOT from "../../lib/demo-page/data/snapshot.json";
+import FINDINGS from "@tilt/core/demo/findings.json";
+import SNAPSHOT from "@tilt/core/demo/snapshot.json";
 import { Card, CardPlace, COINGECKO_CREDIT, type CardSpec } from "../cards";
 
 const EXIT_LINE = `${APP_NAME} never stops an exit or a tighter stop`;
