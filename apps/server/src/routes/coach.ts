@@ -1,0 +1,261 @@
+// The coach, for a signed-in trader (mounted under /v1, so a session is required):
+//   GET  /v1/coach/history                 last 50 messages, with their cards and what happened to them
+//   POST /v1/coach/message {text, tz?}     one turn -> {reply, cards, left, resting?}
+//   POST /v1/coach/starter {answers, tz?}  store the starter answers, then ask for starter rules
+//   POST /v1/coach/proposals/:id/confirm {outcome}   save the STORED card (never the client's copy)
+//   POST /v1/coach/proposals/:id/dismiss
+// Limits: 30 messages per user per day ("today" in their time zone if sent, else UTC).
+// Coach trouble of any kind answers 200 with COACH_RESTING: never an error page, never a block.
+import { randomUUID } from "node:crypto";
+import { and, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
+import { Hono } from "hono";
+import { z } from "zod";
+import { COACH_RESTING, STARTER_QUESTIONS, type CoachCard, type CoachMessage, type CoachTurn, type Findings, type Rule } from "@tilt/core";
+import type { AuthVars } from "../auth";
+import type { Db } from "../db/client";
+import { coachGuardLog, coachMessages, coachProposals, missingFactRequests, recordFindings, ruleChanges, rules, userDeclarations, verdicts } from "../db/schema";
+import type { WeatherJob } from "../jobs/marketWeather";
+import { weatherInput } from "../jobs/marketWeather";
+import { startOfDay } from "../services/today";
+import { runTurn, type TurnResult } from "../coach/coach";
+import { ACTIVITY_DAYS, ACTIVITY_MAX, buildContext, type ActivityInput, type WeatherSummary } from "../coach/context";
+import type { CoachModel } from "../coach/model";
+import { changeRule, createRule } from "./rules";
+
+export const COACH_DAILY_LIMIT = 30;
+export const COACH_HISTORY = 50;
+export const PROPOSAL_TTL_MS = 24 * 3_600_000;
+export const MAX_MESSAGE_CHARS = 1_000;
+
+export interface CoachDeps {
+  model?: CoachModel;
+  weather?: WeatherJob;
+}
+
+const MessageBody = z.object({ text: z.string().trim().min(1).max(MAX_MESSAGE_CHARS), tz: z.string().optional() });
+const ConfirmBody = z.object({ outcome: z.enum(["remind", "pause", "block"]) });
+
+/** The starter answers, checked against STARTER_QUESTIONS' own limits. */
+const StarterBody = z.object({
+  tz: z.string().optional(),
+  answers: z
+    .object({
+      style: z.enum(["scalp", "day", "swing"]).optional(),
+      max_risk_pct: z.number().min(0.1).max(100).optional(),
+      pause_after_loss_min: z.number().int().min(0).max(1440).optional(),
+      hours: z.string().trim().max(80).optional(),
+    })
+    .refine((a) => Object.values(a).some((v) => v !== undefined && v !== ""), "answer at least one question"),
+});
+
+/** A time zone Intl knows, else UTC. */
+export function safeTz(tz: string | undefined): string {
+  if (!tz) return "UTC";
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: tz });
+    return tz;
+  } catch {
+    return "UTC";
+  }
+}
+
+/** The latest market weather per asset, in the small shape the coach sees. */
+export async function weatherSummary(weather: WeatherJob | undefined): Promise<Record<string, WeatherSummary> | null> {
+  if (!weather) return null;
+  try {
+    const rows = await weather.latest();
+    const out: Record<string, WeatherSummary> = {};
+    for (const [sym, row] of Object.entries(rows)) {
+      const w = weatherInput(row);
+      out[sym] = { price: row.p, hourAt: row.t, volatility: w.volatility, trend: w.trend, mood: w.mood };
+    }
+    return Object.keys(out).length ? out : null;
+  } catch {
+    return null;
+  }
+}
+
+/** History line for the model: the coach's text plus what its cards said and what became of them. */
+const forModel = (m: CoachMessage) =>
+  m.role === "user"
+    ? m.text
+    : [m.text, ...m.cards.map((c) => `(Card: ${c.oldReadback ? `${c.oldReadback} -> ` : ""}${c.readbacks[c.selected]} [${c.status ?? "pending"}])`)].join("\n");
+
+export function coachRoutes(db: Db, deps: CoachDeps, now: () => number) {
+  const app = new Hono<AuthVars>();
+  const body = async (c: { req: { json(): Promise<unknown> } }) => c.req.json().catch(() => null);
+
+  async function usedToday(userId: string, tz: string) {
+    const from = new Date(startOfDay(now(), tz));
+    const [r] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(coachMessages)
+      .where(and(eq(coachMessages.userId, userId), eq(coachMessages.role, "user"), eq(coachMessages.resting, 0), gte(coachMessages.createdAt, from)));
+    return r?.n ?? 0;
+  }
+
+  /** The last 50 messages, oldest first, each with its cards (status filled in). */
+  async function history(userId: string): Promise<CoachMessage[]> {
+    const rows = (await db.select().from(coachMessages).where(eq(coachMessages.userId, userId)).orderBy(desc(coachMessages.createdAt)).limit(COACH_HISTORY)).reverse();
+    const ids = rows.flatMap((r) => r.cardIds);
+    const props = ids.length ? await db.select().from(coachProposals).where(and(eq(coachProposals.userId, userId), inArray(coachProposals.id, ids))) : [];
+    const byId = new Map(props.map((p) => [p.id, p]));
+    const t = now();
+    return rows.map((r) => ({
+      role: r.role,
+      text: r.text,
+      at: r.createdAt.getTime(),
+      cards: r.cardIds.flatMap((id) => {
+        const p = byId.get(id);
+        if (!p) return [];
+        const status = p.status === "pending" && p.expiresAt.getTime() < t ? "expired" : p.status;
+        return [{ ...p.card, status } satisfies CoachCard];
+      }),
+    }));
+  }
+
+  /** One turn for this user: limit, context, model, then save everything it produced. */
+  async function turn(userId: string, text: string, tz: string): Promise<CoachTurn> {
+    const used = await usedToday(userId, tz);
+    if (used >= COACH_DAILY_LIMIT)
+      return { reply: `That's today's ${COACH_DAILY_LIMIT} coach messages. ${COACH_RESTING}`, cards: [], left: 0, resting: true };
+
+    const since = new Date(now() - ACTIVITY_DAYS * 86_400_000);
+    const [past, active, latest, decl, weather, flagged, changes] = await Promise.all([
+      history(userId),
+      db.select().from(rules).where(and(eq(rules.userId, userId), eq(rules.status, "active"))),
+      db
+        .select({ json: recordFindings.json, inputs: recordFindings.inputs, computedAt: recordFindings.computedAt })
+        .from(recordFindings)
+        .where(eq(recordFindings.userId, userId))
+        .orderBy(desc(recordFindings.computedAt))
+        .limit(1),
+      db.select().from(userDeclarations).where(eq(userDeclarations.userId, userId)),
+      weatherSummary(deps.weather),
+      // Every check that wasn't a plain pass (remind, pause, block), newest first.
+      db
+        .select()
+        .from(verdicts)
+        .where(and(eq(verdicts.userId, userId), gte(verdicts.decidedAt, since), ne(verdicts.verdict, "pass"), ne(verdicts.verdict, "unreadable")))
+        .orderBy(desc(verdicts.decidedAt))
+        .limit(ACTIVITY_MAX * 4),
+      db.select().from(ruleChanges).where(and(eq(ruleChanges.userId, userId), gte(ruleChanges.createdAt, since))).orderBy(desc(ruleChanges.createdAt)).limit(ACTIVITY_MAX),
+    ]);
+    const rec = latest[0];
+    const activity: ActivityInput = {
+      now: now(),
+      verdicts: flagged.map((v) => ({ decidedAt: v.decidedAt.getTime(), verdict: v.verdict, choice: v.choice, reason: v.reason, fired: v.fired, actions: v.actions })),
+      ruleChanges: changes.map((c) => ({ at: c.createdAt.getTime(), kind: c.kind, ruleId: c.ruleId, oldRule: c.oldRule, newRule: c.newRule, reason: c.reason })),
+      lastLosingCloseAt: rec?.inputs.lastLosingCloseAt ?? null,
+      recordComputedAt: rec ? rec.computedAt.getTime() : null,
+    };
+    const activeRules: Rule[] = active.map((r) => r.rule);
+    const context = buildContext({
+      findings: (rec?.json as Findings | undefined) ?? null,
+      rules: activeRules,
+      weather,
+      declarations: Object.fromEntries(decl.map((d) => [d.key, d.value])),
+      activity,
+    });
+
+    const result: TurnResult = await runTurn({
+      model: deps.model,
+      route: "user",
+      context,
+      // Resting replies were never the model's words: leave them out of what it reads back.
+      history: past.filter((m) => !(m.role === "coach" && m.text === COACH_RESTING)).map((m) => ({ role: m.role === "user" ? "user" : "assistant", text: forModel(m) })),
+      userText: text,
+      activeRules,
+      newId: randomUUID,
+    });
+
+    const at = now();
+    await db.insert(coachMessages).values({ userId, role: "user", text, resting: result.resting ? 1 : 0, createdAt: new Date(at) });
+    if (result.resting) {
+      await db.insert(coachMessages).values({ userId, role: "coach", text: COACH_RESTING, resting: 1, createdAt: new Date(at + 1) });
+      return { reply: COACH_RESTING, cards: [], left: COACH_DAILY_LIMIT - used, resting: true };
+    }
+    if (result.cards.length)
+      await db.insert(coachProposals).values(result.cards.map((card) => ({ id: card.id, userId, card, expiresAt: new Date(at + PROPOSAL_TTL_MS) })));
+    await db.insert(coachMessages).values({ userId, role: "coach", text: result.reply, cardIds: result.cards.map((c) => c.id), createdAt: new Date(at + 1) });
+    if (result.cantTrack.length) await db.insert(missingFactRequests).values(result.cantTrack.map((m) => ({ userId, wish: m.wish, closestFact: m.closestFact })));
+    if (result.guard.removed.length) await db.insert(coachGuardLog).values(result.guard.removed.map((r) => ({ userId, numbers: r.numbers, removed: r.sentence })));
+    return { reply: result.reply, cards: result.cards, left: COACH_DAILY_LIMIT - used - 1 };
+  }
+
+  app.get("/history", async (c) => c.json({ messages: await history(c.get("userId")), starter: STARTER_QUESTIONS }));
+
+  app.post("/message", async (c) => {
+    const parsed = MessageBody.safeParse(await body(c));
+    if (!parsed.success) return c.json({ error: `text: 1 to ${MAX_MESSAGE_CHARS} characters` }, 400);
+    return c.json(await turn(c.get("userId"), parsed.data.text, safeTz(parsed.data.tz)));
+  });
+
+  app.post("/starter", async (c) => {
+    const parsed = StarterBody.safeParse(await body(c));
+    if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? "invalid answers" }, 400);
+    const userId = c.get("userId");
+    const entries = Object.entries(parsed.data.answers).filter(([, v]) => v !== undefined && v !== "");
+    for (const [key, v] of entries)
+      await db
+        .insert(userDeclarations)
+        .values({ userId, key, value: String(v) })
+        .onConflictDoUpdate({ target: [userDeclarations.userId, userDeclarations.key], set: { value: String(v), updatedAt: new Date(now()) } });
+    return c.json(await turn(userId, "I just answered the starter plan. Suggest my starter rules from my answers.", safeTz(parsed.data.tz)));
+  });
+
+  app.post("/proposals/:id/confirm", async (c) => {
+    const parsed = ConfirmBody.safeParse(await body(c));
+    if (!parsed.success) return c.json({ error: "outcome must be remind, pause or block" }, 400);
+    const userId = c.get("userId");
+    const id = c.req.param("id");
+    if (!z.uuid().safeParse(id).success) return c.json({ error: "no such card" }, 404);
+    const [p] = await db.select().from(coachProposals).where(and(eq(coachProposals.id, id), eq(coachProposals.userId, userId))).limit(1);
+    if (!p) return c.json({ error: "no such card" }, 404);
+    if (p.status !== "pending") return c.json({ error: `this card was already ${p.status}` }, 409);
+    if (p.expiresAt.getTime() < now()) return c.json({ error: "this card expired: ask the coach again" }, 410);
+    if (!p.card.options.includes(parsed.data.outcome)) return c.json({ error: `this card allows: ${p.card.options.join(", ")}` }, 400);
+
+    // Claim the card first, so a double tap can't save twice.
+    const claimed = await db
+      .update(coachProposals)
+      .set({ status: "confirmed", decidedAt: new Date(now()) })
+      .where(and(eq(coachProposals.id, id), eq(coachProposals.status, "pending")))
+      .returning({ id: coachProposals.id });
+    if (!claimed.length) return c.json({ error: "this card was already decided" }, 409);
+
+    const draft = { ...p.card.rule, then: parsed.data.outcome };
+    let saved: { id: string; readback: string } | undefined;
+    let error: { status: 400 | 404 | 409; error: string } | undefined;
+    try {
+      if (p.card.kind === "new") saved = await createRule(db, now, userId, draft);
+      else {
+        // changeRule re-proves "tighter" against the rule as it is NOW.
+        const r = await changeRule(db, now, userId, p.card.replacesRuleId!, draft, "tighten");
+        if (r.status === 200) saved = r.rule;
+        else error = { status: r.status, error: r.error };
+      }
+    } catch {
+      error = { status: 400, error: "the rule didn't pass validation" };
+    }
+    if (!saved) {
+      await db.update(coachProposals).set({ status: "pending", decidedAt: null }).where(eq(coachProposals.id, id));
+      return c.json({ error: error?.error ?? "not saved" }, error?.status ?? 400);
+    }
+    await db.update(coachProposals).set({ savedRuleId: saved.id }).where(eq(coachProposals.id, id));
+    return c.json({ rule: saved });
+  });
+
+  app.post("/proposals/:id/dismiss", async (c) => {
+    const id = c.req.param("id");
+    if (!z.uuid().safeParse(id).success) return c.json({ error: "no such card" }, 404);
+    const r = await db
+      .update(coachProposals)
+      .set({ status: "dismissed", decidedAt: new Date(now()) })
+      .where(and(eq(coachProposals.id, id), eq(coachProposals.userId, c.get("userId")), eq(coachProposals.status, "pending")))
+      .returning({ id: coachProposals.id });
+    return r.length ? c.json({ ok: true }) : c.json({ error: "no pending card with that id" }, 404);
+  });
+
+  return app;
+}

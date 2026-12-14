@@ -13,9 +13,11 @@
     "seed:dev": "tsx scripts/seed-dev.ts",
     "seed:wallet": "tsx scripts/seed-wallet.ts",
     "live:positions": "tsx scripts/live-positions.ts",
-    "snapshot:once": "tsx scripts/snapshot-once.ts"
+    "snapshot:once": "tsx scripts/snapshot-once.ts",
+    "coach:live": "tsx scripts/coach-live.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "@hono/node-server": "^2.1.11",
     "@tilt/core": "workspace:*",
     "bs58": "^5.0.0",

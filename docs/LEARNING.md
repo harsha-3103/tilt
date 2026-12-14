@@ -237,3 +237,37 @@ Try it: in `make-synthetic-wallet.ts`, set `PLANTED_SEVERE` to 0.2 and rerun bot
 **Data flow:** `sentence()` (engine.ts) writes the sentence; `findingBadge()` (findings.ts) picks the badge; both check `DESCRIPTIVE_ONLY`. The demo page shows the caption as a hover tooltip.
 **Read first:** `packages/core/src/engine/record/engine.ts` (DESCRIPTIVE_ONLY, OBSERVATION_ONLY_NOTE), then `findingBadge` in `findings.ts`.
 **Change it yourself:** edit OBSERVATION_ONLY_NOTE to reword the caption.
+
+## Module 12: the AI coach
+
+**What it does:** a chat that explains your record and turns wishes into rules. Three flows:
+1. **Explain my record:** plain words, counts next to every rate, the label exactly as the app shows it, "an observation from your history, not proof". With too little history it says "not enough data yet" and lists the rules that protect you meanwhile.
+2. **Make me a rule:** the AI calls a tool (`propose_rule`) with a rule in the normal rule shape. The server builds a **card**. The card shows Before → After sentences written by `readback()` (code, not the AI). It starts on "remind", and nothing is saved until you tap Confirm.
+3. **I can't track that:** if no fact can express a wish (say, "no trading on Fridays"), the coach says so, logs it in `missing_fact_requests`, and offers the closest rule it can enforce.
+
+There's also a **starter plan** (4 questions: style, max risk per trade, wait after a loss, hours). The answers are saved in `user_declarations` and the coach suggests starter rules through the same cards.
+
+**How data flows:**
+popup Coach tab → background (adds your session token) → `POST /v1/coach/message` → `routes/coach.ts` loads your findings, active rules, weather and starter answers → `coach/context.ts` builds the CONTEXT (the AI's only source of truth) → `coach/coach.ts` asks the model → each tool call goes to `coach/proposals.ts` (RuleSchema + strength policy + tighter-only) → `coach/guard.ts` checks every number in the reply → messages and cards are saved → the popup shows the reply and cards → Confirm calls `createRule`/`changeRule`, the same functions `POST /v1/rules` uses.
+
+**Safety rails, all in code:**
+- **The key** stays on the server: the extension and demo bundles never contain it, and a test checks the source.
+- **Strength policy** (`coach/policy.ts`): "block" only on your own actions or account. Market facts (CoinGecko weather, chase score, US hours) can pause at most.
+- **Never looser:** a change to an existing rule must be proven tighter (`compareRules`). Loosening stays on the rules route with a typed reason.
+- **Honesty guard:** a number with no source triggers one retry. If it's still there, that sentence is removed and logged in `coach_guard_log`. Allowed sources: the context, the catalog, your own words, this turn's cards, counts 0-10 and years.
+- **Failure** of any kind (no key, timeout, no credit, refusal, the 30-a-day limit) gives "Coach is resting. Your rules still protect you."
+- **Demo** (`POST /demo-api/coach`): the made-up trader. Limited to 15 calls per IP and 300 in total per day. Nothing is stored.
+
+**What else the coach sees (recentActivity):** all from stored rows, the last 30 days:
+- Every check that wasn't a plain pass: which rule fired, what you chose ("traded anyway" or "didn't trade"), and the reason you typed (from `verdicts`).
+- Rule changes, with the before → after sentence, your reason, and how often you traded anyway against that rule since (from `rule_changes`).
+- Minutes since your last losing close, and any cooldown still running, from the stored record. This can miss a loss newer than the record.
+
+Three things aren't stored, and the context says so in `notAvailable` so the coach never guesses: today's damage and open positions (read live from the chain at each check), and how a trade ended after a pause (verdicts aren't linked to trade results).
+
+**"Closest rule" only when it's related:** for a wish no fact covers, the coach offers a closest rule only if a fact measures the same thing less precisely ("two losses in a row" → wait after a losing close). "No trading on Fridays" gets no card. Code enforces it in `relatedCards()` (`coach/coach.ts`): a wish logged with no closest fact drops every card in that turn.
+
+**Cost:** each call logs one line, `{"coach_usage":{model,route,input,output,cacheRead,cacheWrite}}`. The instructions, tools and catalog form a cached prefix, so repeat calls should show `cacheRead > 0`.
+
+Read first: `apps/server/src/coach/coach.ts` (one turn), then `proposals.ts` and `guard.ts`.
+Try it: add a fact to `MARKET_FACTS` in `coach/policy.ts` (say `"trending"` is there; try moving `"size_ratio"` in). The "strength policy" tests in `apps/server/test/coach.test.ts` show what changes. Live check (costs a few cents, needs the key): `pnpm --filter @tilt/server coach:live`.

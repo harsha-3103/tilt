@@ -1,7 +1,7 @@
 // The database tables. Drizzle turns this file into SQL migrations (pnpm db:generate).
 // Rules are stored as validated JSON (the same Rule type the checker reads), never as code.
 import { bigint, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import type { Action, FiredRule, Findings, MarketSnapshot, Rule, VerdictKind, engine } from "@tilt/core";
+import type { Action, CoachCard, FiredRule, Findings, MarketSnapshot, Rule, VerdictKind, engine } from "@tilt/core";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
@@ -206,3 +206,64 @@ export const pricePoints = pgTable(
   },
   (t) => [primaryKey({ columns: [t.asset, t.at] })],
 );
+
+// ---- The AI coach (apps/server/src/coach). Additive: nothing above changes. ----
+
+/** The chat history, both sides. Also the daily count (30 user messages a day). */
+export const coachMessages = pgTable(
+  "coach_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    role: text("role", { enum: ["user", "coach"] }).notNull(),
+    text: text("text").notNull(),
+    /** Ids of the cards shown with this reply (rows in coach_proposals). */
+    cardIds: jsonb("card_ids").$type<string[]>().notNull().default([]),
+    /** The coach couldn't answer (no key, API down, limit): not counted, not sent back to the AI. */
+    resting: integer("resting").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [index("coach_messages_user_idx").on(t.userId, t.createdAt)],
+);
+
+/**
+ * A rule card the coach proposed, as the SERVER validated it. Confirm saves this stored copy (never
+ * what a client sends back), only once, and only before it expires.
+ */
+export const coachProposals = pgTable(
+  "coach_proposals",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    card: jsonb("card").$type<CoachCard>().notNull(),
+    status: text("status", { enum: ["pending", "confirmed", "dismissed"] }).notNull().default("pending"),
+    /** The rule it created or tightened, once confirmed. */
+    savedRuleId: text("saved_rule_id"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("coach_proposals_user_idx").on(t.userId, t.createdAt)],
+);
+
+/** What the trader told the starter plan (style, max risk per trade, pause after a loss, hours). One row per key. */
+export const userDeclarations = pgTable(
+  "user_declarations",
+  {
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    value: text("value").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.key] })],
+);
+
+/** Sentences the honesty guard removed (a number not found in the coach's context). user null = demo. */
+export const coachGuardLog = pgTable("coach_guard_log", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+  /** The numbers that weren't in the context. */
+  numbers: jsonb("numbers").$type<string[]>().notNull(),
+  removed: text("removed").notNull(),
+  createdAt: createdAt(),
+});

@@ -9,8 +9,8 @@ import { positionPdas, type DecodedTx, type EngineInputs, type FactPosition, typ
 import { decide, decideDecoded, type Decision } from "../decide";
 import type { DoorwayContext } from "../messages";
 import type { PassBook } from "../pass";
-import { DEMO_PAGE_RULES } from "./rules";
-import TXS from "./data/txs.json";
+import { DEMO_PAGE_RULES } from "@tilt/core/demo-rules";
+import TXS from "@tilt/core/demo/txs.json";
 
 /** Market weather per asset, as GET /v1/weather sends it (or the bundled snapshot). */
 export interface DemoAsset {

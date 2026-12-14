@@ -10,6 +10,7 @@ import { factsByCategory } from "@tilt/core/catalog";
 import { freshnessNow, type AssetFreshness } from "@tilt/core/freshness";
 import type { RuntimeMessage, Status } from "../../lib/messages";
 import { COINGECKO_CREDIT } from "../../ui/cards";
+import { Coach } from "./Coach";
 
 const ask = (msg: RuntimeMessage) => browser.runtime.sendMessage(msg) as Promise<Status>;
 const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
@@ -28,6 +29,7 @@ const FACT_GROUPS = factsByCategory((f) => !f.legacy);
 
 export function Popup() {
   const [status, setStatus] = useState<Status>();
+  const [tab, setTab] = useState<"status" | "coach">("status");
 
   useEffect(() => {
     void ask({ type: "status" }).then(setStatus);
@@ -38,8 +40,18 @@ export function Popup() {
 
   if (!status) return <Shell />;
 
+  // The coach needs a session (its history and rules are the trader's own).
+  if (status.wallet && tab === "coach")
+    return (
+      <Shell wide>
+        <Tabs tab={tab} setTab={setTab} />
+        <Coach />
+      </Shell>
+    );
+
   return (
     <Shell>
+      {status.wallet && <Tabs tab={tab} setTab={setTab} />}
       {status.wallet ? (
         <>
           <Row label="Wallet" value={short(status.wallet)} />
@@ -87,9 +99,23 @@ export function Popup() {
   );
 }
 
-function Shell({ children }: { children?: React.ReactNode }) {
+function Tabs({ tab, setTab }: { tab: "status" | "coach"; setTab: (t: "status" | "coach") => void }) {
+  const cls = (on: boolean) => `flex-1 rounded-md px-2 py-1 text-xs font-medium ${on ? "bg-white shadow-sm dark:bg-zinc-700" : "text-zinc-500"}`;
   return (
-    <div className="w-72 bg-white p-4 font-sans text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100">
+    <div className="mb-3 flex gap-1 rounded-lg bg-zinc-100 p-1 dark:bg-zinc-800">
+      <button className={cls(tab === "status")} onClick={() => setTab("status")}>
+        Status
+      </button>
+      <button className={cls(tab === "coach")} onClick={() => setTab("coach")}>
+        Coach
+      </button>
+    </div>
+  );
+}
+
+function Shell({ children, wide }: { children?: React.ReactNode; wide?: boolean }) {
+  return (
+    <div className={`${wide ? "w-96" : "w-72"} bg-white p-4 font-sans text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100`}>
       <p className="mb-3 text-sm font-semibold">{APP_NAME}</p>
       {children}
     </div>

@@ -57,7 +57,7 @@ export function rateLimiter(max: number, windowMs: number) {
 }
 
 /** The caller's IP: Railway's proxy puts it first in x-forwarded-for. */
-const ipOf = (h: (name: string) => string | undefined) => h("x-forwarded-for")?.split(",")[0]?.trim() || h("x-real-ip") || "unknown";
+export const ipOf = (h: (name: string) => string | undefined) => h("x-forwarded-for")?.split(",")[0]?.trim() || h("x-real-ip") || "unknown";
 
 export function weatherRoutes(weather: WeatherJob | undefined, now: () => number) {
   const app = new Hono();

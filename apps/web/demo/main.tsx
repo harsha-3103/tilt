@@ -6,4 +6,4 @@ import { DemoApp } from "../../extension/ui/demo/DemoApp";
 import "../../extension/ui/demo/demo.css";
 
 document.title = `${APP_NAME} demo`;
-createRoot(document.getElementById("root")!).render(<DemoApp weatherUrl="/v1/weather" />);
+createRoot(document.getElementById("root")!).render(<DemoApp weatherUrl="/v1/weather" coachUrl="/demo-api/coach" />);

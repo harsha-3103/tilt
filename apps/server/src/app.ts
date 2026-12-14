@@ -7,6 +7,8 @@ import { CONNECT_PATH, EXTENSION_ORIGIN } from "@tilt/core/config";
 import { authRoutes, requireSession, signOut, type AuthConfig, type AuthVars } from "./auth";
 import type { Db } from "./db/client";
 import { accountRoutes, contextRoutes, type LiveServices } from "./routes/context";
+import { coachRoutes, type CoachDeps } from "./routes/coach";
+import { DEMO_COACH_PATH, demoCoachRoutes } from "./routes/demo-coach";
 import { ruleRoutes } from "./routes/rules";
 import { verdictRoutes } from "./routes/verdicts";
 import { weatherRoutes } from "./routes/weather";
@@ -31,6 +33,8 @@ export interface AppOptions {
   webDir?: string;
   /** Built hosted demo (apps/web/dist-demo). Left out: /demo answers 404. */
   demoDir?: string;
+  /** The AI coach's model. Left out (no ANTHROPIC_API_KEY): every coach answer is "Coach is resting". */
+  coach?: Pick<CoachDeps, "model">;
 }
 
 /** The hosted demo page: the extension's demo, no install needed. */
@@ -66,6 +70,9 @@ export function createApp(db: Db, cfg: AuthConfig, live?: LiveServices, opts: Ap
 
   // Public and read-only (the demo page's market weather). Mounted before the session check below.
   app.route("/v1/weather", weatherRoutes(live?.weather, cfg.now));
+  // Public: the demo coach on the made-up trader (rate-limited per IP and per day, nothing stored).
+  const coachDeps: CoachDeps = { model: opts.coach?.model, weather: live?.weather };
+  app.route(DEMO_COACH_PATH, demoCoachRoutes(coachDeps, cfg.now));
 
   const v1 = new Hono<AuthVars>();
   v1.use("*", requireSession(db, cfg));
@@ -74,6 +81,7 @@ export function createApp(db: Db, cfg: AuthConfig, live?: LiveServices, opts: Ap
   v1.post("/sign-out", signOut(db));
   v1.route("/rules", ruleRoutes(db, cfg.now));
   v1.route("/verdicts", verdictRoutes(db));
+  v1.route("/coach", coachRoutes(db, coachDeps, cfg.now));
   if (live) {
     v1.route("/context", contextRoutes(db, live, cfg.now));
     v1.route("/account", accountRoutes(live));

@@ -1,4 +1,4 @@
-// Builds the demo page's bundled data (apps/extension/lib/demo-page/data/). Run: pnpm --filter @tilt/extension demo:data
+// Builds the demo page's bundled data (packages/core/demo/). Run: pnpm --filter @tilt/extension demo:data
 //
 //   txs.json       REAL Jupiter transactions (from packages/core/test/fixtures), serialized to the exact
 //                  bytes a wallet would be asked to sign, plus where the Perps instruction's data sits,
@@ -14,7 +14,7 @@ import { buildFindings, engine } from "@tilt/core";
 import { loadFixture, toBytes } from "../../../packages/core/test/helpers/fixtures";
 import { contextOf, type WalletInput } from "../../../packages/core/test/helpers/engine";
 
-const OUT = new URL("../lib/demo-page/data/", import.meta.url);
+const OUT = new URL("../../../packages/core/demo/", import.meta.url);
 mkdirSync(OUT, { recursive: true });
 const b64 = (u: Uint8Array) => Buffer.from(u).toString("base64");
 
