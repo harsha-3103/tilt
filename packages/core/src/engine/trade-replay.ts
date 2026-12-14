@@ -75,8 +75,12 @@ export function replayTradeOf(ep: Episode): ReplayTrade | null {
     const kind = ACTION_KIND[a.type];
     if (kind) events.push({ t: a.t, kind, price: a.price });
   }
+  // Jupiter moves a stop by cancelling it and creating a new one in the same transaction: that
+  // cancel is part of the move, not a removal.
+  const placedAt = new Set(ep.stops.filter((s) => s.kind === "stop" && (s.op === "create" || s.op === "move")).map((s) => s.signature));
   for (const s of ep.stops) {
     if (s.kind !== "stop" || s.t > closeAt) continue;
+    if ((s.op === "cancel" || s.op === "cleanup") && placedAt.has(s.signature)) continue;
     if (s.op === "create") events.push({ t: s.t, kind: "stop_set", price: s.trigger });
     else if (s.op === "move") events.push({ t: s.t, kind: "stop_move", price: s.trigger, from: s.prevTrigger });
     // A stop cancelled at the exit itself is just the exit's clean-up: the chart ends the step there anyway.

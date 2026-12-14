@@ -6,6 +6,8 @@
 //   findings.json  The demo trader's record: the real engine (buildFindings) on the SYNTHETIC demo
 //                  wallet (fixtures/engine/demo-wallet.json, from make-synthetic-wallet.ts --demo: one
 //                  planted cooldown effect). Never real wallet data. A test checks it matches a fresh run.
+//   history.json   The demo trader's past trades (facts at each open, for rule backtests) and 3 trade
+//                  replays drawn on the demo's own SYNTHETIC price path. A test checks it matches a fresh run.
 //   snapshot.json  Market weather for when /v1/weather can't be reached. Taken from the live server
 //                  (DEMO_SNAPSHOT_URL) if given, else from the synthetic fixture's last replayed hour.
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
@@ -13,6 +15,7 @@ import bs58 from "bs58";
 import { buildFindings, engine } from "@tilt/core";
 import { loadFixture, toBytes } from "../../../packages/core/test/helpers/fixtures";
 import { contextOf, type WalletInput } from "../../../packages/core/test/helpers/engine";
+import { demoHistory } from "../lib/demo-page/history";
 
 const OUT = new URL("../../../packages/core/demo/", import.meta.url);
 mkdirSync(OUT, { recursive: true });
@@ -60,6 +63,10 @@ const findings = buildFindings({
   history: { transactions: W.input.txs.length, truncated: false, from: Math.min(...times), to: last },
 });
 writeFileSync(new URL("findings.json", OUT), JSON.stringify({ note: W.note, findings }, null, 2) + "\n");
+
+// ---- the demo trader's past trades (rule backtests) + 3 replays on the demo's OWN synthetic prices ----
+const history = demoHistory(eps, facts, `${W.note} Replay prices are the same made-up price path, never real prices.`);
+writeFileSync(new URL("history.json", OUT), JSON.stringify(history) + "\n");
 
 // ---- market snapshot (used only when /v1/weather can't be reached) ----
 async function snapshot() {

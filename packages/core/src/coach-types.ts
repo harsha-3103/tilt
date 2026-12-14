@@ -1,6 +1,7 @@
 // What the coach sends to a chat window (extension popup, demo page). Types only: the coach itself
 // runs on the server (apps/server/src/coach), so the AI key and SDK never reach a client bundle.
 import type { Outcome, Rule } from "./rules/schema";
+import type { Backtest } from "./rules/backtest";
 import { STARTER_LIMITS } from "./limits";
 
 export type { Outcome };
@@ -31,6 +32,11 @@ export interface CoachCard {
   readbacks: Partial<Record<Outcome, string>>;
   /** The AI's one-line reason, shown small under the card. */
   why: string;
+  /**
+   * The rule run over the trader's past trades, added by CODE when the card is proposed (never by
+   * the AI). Absent when there is no stored record yet.
+   */
+  backtest?: Backtest;
   /** In history: what happened to it. Absent on a fresh card (= pending). */
   status?: "pending" | "confirmed" | "dismissed" | "expired";
 }
