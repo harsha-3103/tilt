@@ -1,7 +1,7 @@
 // The demo page: the REAL checker (decide → the same cards as on jup.ag) on a made-up trader.
 // Used twice: inside the extension (demo.html) and as the hosted /demo page. Nothing is signed or
-// sent; the only network call is GET /v1/weather (public market weather), with a bundled snapshot
-// when the server can't be reached.
+// sent; the network calls are GET /v1/weather (public market weather, with a bundled snapshot when
+// the server can't be reached) and the demo coach (POST /demo-api/coach, made-up trader only).
 import { useEffect, useRef, useState, type Ref } from "react";
 import { APP_NAME } from "@tilt/core/name";
 import { FACTS } from "@tilt/core/catalog";
@@ -14,6 +14,7 @@ import { DEMO_ACCOUNT_USD, SCENARIOS, runScenario, runTicket, type DemoMarket, t
 import FINDINGS from "@tilt/core/demo/findings.json";
 import SNAPSHOT from "@tilt/core/demo/snapshot.json";
 import { Card, CardPlace, COINGECKO_CREDIT, type CardSpec } from "../cards";
+import { DemoCoach } from "./DemoCoach";
 
 const EXIT_LINE = `${APP_NAME} never stops an exit or a tighter stop`;
 const WALLET_LINE = "Demo: would now go to your wallet";
@@ -46,7 +47,7 @@ interface Run {
   again: () => void;
 }
 
-export function DemoApp({ weatherUrl }: { weatherUrl: string }) {
+export function DemoApp({ weatherUrl, coachUrl }: { weatherUrl: string; coachUrl: string }) {
   const [market, setMarket] = useState<DemoMarket>();
   const [run, setRun] = useState<Run>();
   const [card, setCardState] = useState<{ spec: CardSpec; key: number }>();
@@ -131,6 +132,7 @@ export function DemoApp({ weatherUrl }: { weatherUrl: string }) {
           <aside className="flex flex-col gap-4">
             <RulesPanel rules={DEMO_PAGE_RULES} />
             <RecordPanel findings={FINDINGS.findings as unknown as Findings} />
+            <DemoCoach coachUrl={coachUrl} />
           </aside>
         </main>
         {card && <Card key={card.key} spec={card.spec} onClose={() => setCard(undefined)} />}

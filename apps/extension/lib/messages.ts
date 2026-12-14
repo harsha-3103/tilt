@@ -10,7 +10,8 @@
 // the session token stays in the background. The page could fake positions or a verdict report,
 // but that only fools its own checks / adds a row to its own trader's log.
 import { APP_NAME } from "@tilt/core/name";
-import type { AssetFreshness, EngineInputs, FactPosition, MarketSnapshot, Rule, TodaySummary } from "@tilt/core";
+import type { AssetFreshness, EngineInputs, FactPosition, MarketSnapshot, Outcome, Rule, TodaySummary } from "@tilt/core";
+import type { StarterAnswers } from "@tilt/core/coach-types";
 import type { VerdictReport } from "./verdict-report";
 
 /** Where the extension runs. Kept narrow on purpose. */
@@ -62,7 +63,20 @@ export type RuntimeMessage =
   // popup
   | { type: "status" }
   | { type: "set-demo"; demo: boolean }
-  | { type: "sign-out" };
+  | { type: "sign-out" }
+  // popup: the coach (the background adds the token; the AI is only ever called by our server)
+  | { type: "coach"; call: CoachCall };
+
+/** Coach calls the popup asks the background to make. */
+export type CoachCall =
+  | { kind: "history" }
+  | { kind: "send"; text: string }
+  | { kind: "starter"; answers: StarterAnswers }
+  | { kind: "confirm"; id: string; outcome: Outcome }
+  | { kind: "dismiss"; id: string };
+
+/** The background's answer to a coach call. */
+export type CoachAnswer = { ok: true; data: unknown } | { ok: false; error: string };
 
 /** What the popup shows. */
 export interface Status {

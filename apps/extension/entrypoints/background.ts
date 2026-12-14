@@ -9,8 +9,8 @@ import { browser } from "wxt/browser";
 import { APP_NAME, type FactPosition } from "@tilt/core";
 import { CONNECT_PATH, SERVER_URL } from "@tilt/core/config";
 import { demoContext } from "../lib/demo";
-import { JUP_MATCHES, type DoorwayContext, type ExternalMessage, type RuntimeMessage, type Status } from "../lib/messages";
-import { fetchContext, fetchMe, postVerdict, ServerError, SignedOutError, signOutOnServer } from "../lib/server";
+import { JUP_MATCHES, type CoachAnswer, type CoachCall, type DoorwayContext, type ExternalMessage, type RuntimeMessage, type Status } from "../lib/messages";
+import { coachCall, fetchContext, fetchMe, postVerdict, ServerError, SignedOutError, signOutOnServer } from "../lib/server";
 import { timeZone, toDoorwayContext, withLocalPositions, type LocalPositions } from "../lib/sync";
 import type { VerdictReport } from "../lib/verdict-report";
 
@@ -197,6 +197,21 @@ async function signOut() {
   await pushToAllTabs();
 }
 
+// ---- the coach: the popup asks, the background adds the token ----
+async function coach(c: CoachCall): Promise<CoachAnswer> {
+  const { session } = await getLocal();
+  if (!session) return { ok: false, error: "Connect your wallet to use the coach." };
+  try {
+    return { ok: true, data: await coachCall(session.token, c, timeZone()) };
+  } catch (e) {
+    if (e instanceof SignedOutError) {
+      await forgetSession();
+      return { ok: false, error: "Your session ended. Connect again." };
+    }
+    return { ok: false, error: e instanceof ServerError ? e.message : "Couldn't reach the server." };
+  }
+}
+
 // ---- the Connect page hands over a session ----
 const SERVER_ORIGIN = new URL(SERVER_URL).origin;
 
@@ -263,6 +278,9 @@ export default defineBackground(() => {
         return true;
       case "sign-out":
         signOut().then(status).then(sendResponse);
+        return true;
+      case "coach":
+        coach(msg.call).then(sendResponse);
         return true;
       default:
         return false;

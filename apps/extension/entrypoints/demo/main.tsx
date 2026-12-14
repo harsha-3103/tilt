@@ -7,4 +7,4 @@ import { DemoApp } from "../../ui/demo/DemoApp";
 import "../../ui/demo/demo.css";
 
 document.title = `${APP_NAME} demo`;
-createRoot(document.getElementById("root")!).render(<DemoApp weatherUrl={`${SERVER_URL}/v1/weather`} />);
+createRoot(document.getElementById("root")!).render(<DemoApp weatherUrl={`${SERVER_URL}/v1/weather`} coachUrl={`${SERVER_URL}/demo-api/coach`} />);

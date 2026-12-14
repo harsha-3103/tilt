@@ -1,6 +1,7 @@
 // Every call the extension makes to the server, in one file. Only the background imports it:
 // the session token must never reach the jup.ag page.
 import { SERVER_URL } from "@tilt/core/config";
+import type { CoachCall } from "./messages";
 import type { ServerContext } from "./sync";
 import type { VerdictReport } from "./verdict-report";
 
@@ -37,3 +38,21 @@ export const postVerdict = (token: string, report: VerdictReport) =>
   call<{ id: string }>(token, "/v1/verdicts", { method: "POST", body: JSON.stringify(report) });
 
 export const signOutOnServer = (token: string) => call<{ ok: true }>(token, "/v1/sign-out", { method: "POST" });
+
+// ---- the coach (server side does the AI; these only carry the trader's words and taps) ----
+const post = (token: string, path: string, body: unknown) => call<unknown>(token, path, { method: "POST", body: JSON.stringify(body) });
+
+export function coachCall(token: string, c: CoachCall, tz: string): Promise<unknown> {
+  switch (c.kind) {
+    case "history":
+      return call(token, "/v1/coach/history");
+    case "send":
+      return post(token, "/v1/coach/message", { text: c.text, tz });
+    case "starter":
+      return post(token, "/v1/coach/starter", { answers: c.answers, tz });
+    case "confirm":
+      return post(token, `/v1/coach/proposals/${encodeURIComponent(c.id)}/confirm`, { outcome: c.outcome });
+    case "dismiss":
+      return post(token, `/v1/coach/proposals/${encodeURIComponent(c.id)}/dismiss`, {});
+  }
+}

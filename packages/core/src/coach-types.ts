@@ -2,6 +2,8 @@
 // runs on the server (apps/server/src/coach), so the AI key and SDK never reach a client bundle.
 import type { Outcome, Rule } from "./rules/schema";
 
+export type { Outcome };
+
 /** A rule as a client sends it: no server-owned id or timestamps. */
 export type RuleDraft = Omit<Rule, "id" | "createdAt" | "updatedAt">;
 
