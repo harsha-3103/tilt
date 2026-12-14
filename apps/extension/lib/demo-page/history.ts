@@ -4,7 +4,7 @@
 //
 // Replay prices are the demo's OWN made-up price path, never real prices: a synthetic trade on a real
 // chart would be a lie. Labelled "Synthetic prices (demo)" on the chart.
-import { buildReplay, engine, hoursIn, recordTrades, replayWindow, type PastTrade, type PricePoint, type RecordTrade, type ReplayChart } from "@tilt/core";
+import { buildReplay, engine, hoursIn, recordTrades, replayProblems, replayWindow, type PastTrade, type PricePoint, type RecordTrade, type ReplayChart } from "@tilt/core";
 
 const H = 3_600_000;
 const MIN = 60_000;
@@ -36,21 +36,41 @@ export function syntheticSeries(trade: RecordTrade): PricePoint[] {
 export interface DemoHistory {
   note: string;
   trades: PastTrade[];
+  /** Every bundled chart. Each passed replayProblems(): made-up trades are only shown when self-consistent. */
   replays: ReplayChart[];
+  /** The record panel's "Replay a trade": a cooldown trade that went badly, a moved stop, a winner. */
+  panel: string[];
+  /**
+   * Trades the demo coach may attach with show_replay, per record test, clearest first. T1 (the planted
+   * cooldown pattern): its severe-loss trades, biggest loss of collateral first.
+   */
+  examples: Record<string, string[]>;
 }
 
-/** Pick 3 SOL trades that show the chart's parts: a cooldown trade that went badly, a moved stop, a winner. */
-export function pickReplays(trades: RecordTrade[], t1: (id: string) => boolean): RecordTrade[] {
+/** The trade's chart on the demo's synthetic prices, or null when it would contradict itself. */
+function consistentChart(t: RecordTrade): ReplayChart | null {
+  const c = buildReplay(t, syntheticSeries(t), "synthetic");
+  return c.empty === null && replayProblems(c).length === 0 ? c : null;
+}
+
+/** Pick 3 SOL trades that show the chart's parts: a cooldown trade that went badly, a moved stop, a winner. Consistent charts only. */
+export function pickReplays(trades: RecordTrade[], t1: (id: string) => boolean): ReplayChart[] {
   const sol = [...trades].filter((t) => t.asset === "SOL").reverse(); // newest first
   const wants: ((t: RecordTrade) => boolean)[] = [
     (t) => t1(t.id) && t.severeLoss === true,
     (t) => t.events.some((e) => e.kind === "stop_move"),
     (t) => (t.netPnl ?? 0) > 0 && t.events.some((e) => e.kind === "stop_set"),
   ];
-  const out: RecordTrade[] = [];
+  const out: ReplayChart[] = [];
   for (const want of wants) {
-    const p = sol.find((t) => want(t) && !out.includes(t));
-    if (p) out.push(p);
+    for (const t of sol) {
+      if (!want(t) || out.some((c) => c.tradeId === t.id)) continue;
+      const c = consistentChart(t);
+      if (c) {
+        out.push(c);
+        break;
+      }
+    }
   }
   return out;
 }
@@ -58,6 +78,12 @@ export function pickReplays(trades: RecordTrade[], t1: (id: string) => boolean):
 export function demoHistory(eps: engine.Episode[], facts: Record<string, engine.EpisodeFacts>, note: string): DemoHistory {
   const all = recordTrades(eps, facts);
   const trades: PastTrade[] = all.map((t) => ({ id: t.id, openAt: t.openAt, asset: t.asset, side: t.side, severeLoss: t.severeLoss, values: t.values }));
-  const replays = pickReplays(all, (id) => facts[id]?.t1 === true).map((t) => buildReplay(t, syntheticSeries(t), "synthetic"));
-  return { note, trades, replays };
+  const panel = pickReplays(all, (id) => facts[id]?.t1 === true);
+  const lossPct = new Map(eps.map((e) => [e.id, e.lossPctCollateral ?? 0]));
+  const t1 = all
+    .filter((t) => facts[t.id]?.t1 === true && t.severeLoss === true)
+    .sort((a, b) => lossPct.get(a.id)! - lossPct.get(b.id)! || b.openAt - a.openAt) // most negative = biggest loss
+    .flatMap((t) => consistentChart(t) ?? []);
+  const replays = [...panel, ...t1.filter((c) => !panel.some((p) => p.tradeId === c.tradeId))];
+  return { note, trades, replays, panel: panel.map((c) => c.tradeId), examples: { T1: t1.map((c) => c.tradeId) } };
 }

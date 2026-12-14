@@ -132,3 +132,37 @@ export function buildReplay(trade: ReplayTrade, prices: readonly PricePoint[], s
     empty: pts.length < 2 ? REPLAY_NO_DATA : null,
   };
 }
+
+/** The stop level in force at time t (null = none). Steps hold until the next one. */
+export function stopAt(chart: Pick<ReplayChart, "stopSteps">, t: number): number | null {
+  let level: number | null = null;
+  for (const s of chart.stopSteps) {
+    if (s.t > t) break;
+    level = s.price;
+  }
+  return level;
+}
+
+/**
+ * Where a chart contradicts itself, in words (empty = consistent). A long whose price sat below its
+ * active stop (or a short above it) should have been stopped out; an exit beyond the stop is only
+ * possible as a liquidation. Real trades can gap past a stop; the demo's MADE-UP trades are only
+ * shown when they pass, so a judge never sees a chart that can't be right.
+ */
+export function replayProblems(chart: ReplayChart): string[] {
+  const out: string[] = [];
+  const beyond = (p: number, stop: number) => (chart.side === "long" ? p < stop : p > stop);
+  const wrongSide = chart.side === "long" ? "below a long's stop" : "above a short's stop";
+  for (const p of chart.prices) {
+    if (p.t <= chart.openAt || p.t >= chart.closeAt) continue;
+    const s = stopAt(chart, p.t);
+    if (s !== null && beyond(p.p, s)) {
+      out.push(`price ${wrongSide} before the exit`);
+      break;
+    }
+  }
+  const exit = chart.events.find((e) => e.kind === "exit");
+  const s = exit ? stopAt(chart, exit.t - 1) : null;
+  if (exit && exit.price !== null && s !== null && beyond(exit.price, s)) out.push(`exit ${wrongSide} (not a liquidation)`);
+  return out;
+}

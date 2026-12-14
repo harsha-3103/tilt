@@ -339,7 +339,7 @@ function RecordPanel({ findings }: { findings: Findings }) {
           </li>
         ))}
       </ul>
-      <Replays charts={HISTORY.replays as Chart[]} />
+      <Replays charts={(HISTORY.replays as Chart[]).filter((c) => HISTORY.panel.includes(c.tradeId))} />
     </section>
   );
 }
@@ -365,7 +365,7 @@ function Replays({ charts }: { charts: Chart[] }) {
             </div>
             {open === c.tradeId && (
               <div className="mt-2 text-zinc-200">
-                <ReplayChart chart={c} muted="text-zinc-400" />
+                <ReplayChart chart={c} tone="dark" />
               </div>
             )}
           </li>
