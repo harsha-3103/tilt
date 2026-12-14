@@ -1,6 +1,6 @@
-// The demo page's rules (DEMO DATA). Separate from DEMO_RULES (the jup.ag Demo mode), so the
+// The demo page's rules (DEMO DATA; also the demo coach's rules). Separate from DEMO_RULES (the jup.ag Demo mode), so the
 // live demo behaviour doesn't change. Each goes through the real schema: a typo fails loudly.
-import { RuleSchema, type Rule } from "@tilt/core";
+import { RuleSchema, type Rule } from "../src/rules/schema";
 
 const T = "2026-12-13T00:00:00.000Z";
 

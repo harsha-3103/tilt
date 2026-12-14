@@ -17,6 +17,7 @@
     "./freshness": "./src/freshness.ts",
     "./demo/*": "./demo/*",
     "./coach-types": "./src/coach-types.ts",
-    "./readback": "./src/rules/readback.ts"
+    "./readback": "./src/rules/readback.ts",
+    "./demo-rules": "./demo/rules.ts"
   }
 }

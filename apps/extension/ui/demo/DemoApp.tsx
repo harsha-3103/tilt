@@ -9,7 +9,7 @@ import { findingBadge, OBSERVATION_ONLY_NOTE, readback, type Findings, type Rule
 import { pauseRuleIds, releases, type Decision } from "../../lib/decide";
 import { firedViews } from "../../lib/fired";
 import { PassBook } from "../../lib/pass";
-import { DEMO_PAGE_RULES } from "../../lib/demo-page/rules";
+import { DEMO_PAGE_RULES } from "@tilt/core/demo-rules";
 import { DEMO_ACCOUNT_USD, SCENARIOS, runScenario, runTicket, type DemoMarket, type Scenario, type Ticket } from "../../lib/demo-page/scenarios";
 import FINDINGS from "@tilt/core/demo/findings.json";
 import SNAPSHOT from "@tilt/core/demo/snapshot.json";
