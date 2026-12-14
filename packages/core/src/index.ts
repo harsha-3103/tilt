@@ -20,4 +20,5 @@ export { DEMO_RULES } from "./rules/demo";
 export { compareRules, implies, type RuleChange } from "./rules/compare";
 export * as engine from "./engine/index";
 export { ENGINE_VERSION, DESCRIPTIVE_ONLY, OBSERVATION_ONLY_NOTE, MAX_HISTORY_TXS, buildFindings, bhAdjusted, findingBadge, type FindingBadge, type Findings, type TestFinding, type HistoryInfo } from "./engine/findings";
+export { RECEIPT_TESTS, receiptLine, receiptsByFact } from "./engine/receipts";
 export { parseTx, positionPdas, type RawTx, type PositionPda } from "./adapters/jupiter/parse-tx";
