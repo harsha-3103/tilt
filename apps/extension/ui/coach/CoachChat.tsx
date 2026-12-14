@@ -63,7 +63,12 @@ export function CoachChat({ api, chips = [], tone = "popup", heightClass = "h-80
       .catch(() => setMessages([{ role: "coach", text: COACH_RESTING, cards: [], at: Date.now() }]))
       .finally(() => setLoaded(true));
   }, [api]);
-  useEffect(() => end.current?.scrollIntoView({ block: "end" }), [messages, busy]);
+  // Braces on purpose: an effect may only return a cleanup function. Newer Chrome (159+) makes
+  // scrollIntoView return a Promise, and React then tried to call that Promise on the next render
+  // ("l is not a function" in the popup).
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "end" });
+  }, [messages, busy]);
 
   async function run(userText: string, call: () => Promise<CoachTurn>) {
     const mine: CoachMessage = { role: "user", text: userText, cards: [], at: Date.now() };
