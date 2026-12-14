@@ -332,3 +332,27 @@ Try it: add `"us_market_open"` to `BACKTEST_FACTS` (with a value in `pastTradeOf
 
 Read first: `packages/core/src/engine/trade-replay.ts`, then `apps/server/src/services/priceHours.ts`.
 Try it: change `REPLAY_PAD_MS` in `trade-replay.ts` from 24 h to 12 h. The window test in `packages/core/test/backtest.test.ts` fails, and the charts get tighter.
+
+### The replay, animated
+
+The chart plays itself once when it first comes on screen: the price line draws left to right, Entry fades in, the stop appears as a dashed step and glides to its new level when it's moved, Exit appears, and the rest of the line continues in grey. Controls: play/pause, a scrubber, 1x/2x/4x, restart.
+
+- **One number drives everything:** `progress` (0 to 1). The playhead's chart time, which markers are visible and how far a stop has glided are all worked out from it, so playing, pausing and scrubbing always agree. One `requestAnimationFrame` loop moves it; nothing else animates.
+- **Short trades are zoomed:** a 30-minute trade inside a 2-day window would be 3 pixels wide. When the trade is short, its period gets 40% of the width (smooth edges), and the band says "In the trade · 30 min (zoomed)". Long trades stay linear. Inside the trade, the line passes through the real fill prices.
+- **Labels only at events,** placed so they never overlap (entry and exit first, then the last stop label of a burst). One that doesn't fit is left out; "Events" below the chart lists every event.
+- **Light, dark, demo:** `tone="auto"` follows the system; the demo page uses `tone="dark"`. With "reduce motion" switched on in the OS, the chart shows its final state and the Play button is off.
+- **Speed:** measured in headless Chrome on the demo page: a full 1x playback ran at 60 fps with every frame within 16.8 ms and about 3 ms of main-thread work per frame.
+
+Read first: `apps/extension/ui/record/ReplayChart.tsx` (the top comment explains the parts).
+Try it: change `PLAY_MS` from 6000 to 3000. Every replay plays twice as fast at 1x.
+
+### The coach can show a trade: show_replay
+
+The coach has a third tool, `show_replay {episodeId}`. It can attach ONE past trade's chart to its reply, for example the clearest example of a pattern it's explaining. The AI only names the trade. The server checks that the trade is on the allowed list (your own trades, or on the demo the demo trader's charts) and builds the chart itself from stored data. The chat shows it under the reply, and the history brings it back (`coach_messages.replay_id`, migration 0005).
+
+- **What the coach can pick from:** `CONTEXT.replayableTrades`, each record test's example trades, worst first.
+- **Demo:** asked about the cooldown pattern, the demo coach is offered the cooldown trades that ended in a severe loss, biggest loss first. The first is SOL long, 22 Jun 2026 12:52 (lost 89.7% of its collateral).
+- **Demo charts must make sense:** the demo trades are made up, and some synthetic exits land below a long's stop. `replayProblems()` (core) finds a price beyond the active stop before the exit, or an exit beyond it that isn't a liquidation. Those trades are never shown or offered. The history and every count stay as they were: 7 of the 13 cooldown trades pass.
+
+Read first: the `show_replay` branch in `apps/server/src/coach/coach.ts`, then `replayProblems` in `packages/core/src/engine/trade-replay.ts`.
+Try it: in `apps/extension/lib/demo-page/history.ts`, sort the T1 examples newest first instead of by biggest loss, then regenerate the demo data. The test "the coach's T1 examples are the consistent rest" fails and shows the new order.
