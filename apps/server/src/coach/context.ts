@@ -24,6 +24,27 @@ export interface ContextInput {
   declarations: Record<string, string>;
   /** Recent behaviour from stored rows. Absent (demo): left out with a note. */
   activity?: ActivityInput;
+  /** Past trades the coach may show with show_replay, per record test, clearest first. */
+  replayable?: ReplayableGroup[];
+}
+
+export interface ReplayableGroup {
+  test: string;
+  trades: { episodeId: string; market: string; side: "long" | "short"; opened: number; severeLoss: boolean | null }[];
+}
+
+/** The replayable trades in the shape the coach reads. Empty = no chart can be shown. */
+export function replayableBlock(groups: readonly ReplayableGroup[] | undefined) {
+  const byTest = (groups ?? []).filter((g) => g.trades.length);
+  return {
+    note: byTest.length
+      ? "Trades you may show with show_replay (one per reply), per record test, clearest example first."
+      : "No trade can be shown on a chart yet.",
+    byTest: byTest.map((g) => ({
+      test: g.test,
+      trades: g.trades.map((t) => ({ episodeId: t.episodeId, market: t.market, side: t.side, opened: isoMin(t.opened), severeLoss: t.severeLoss })),
+    })),
+  };
 }
 
 
@@ -193,6 +214,7 @@ export function buildContext(i: ContextInput) {
       : null,
     starterAnswers: i.declarations,
     recentActivity: i.activity ? activityBlock(i.activity, i.rules) : { note: "demo trader: no recorded pauses, overrides or rule changes" },
+    replayableTrades: replayableBlock(i.replayable),
   };
 }
 

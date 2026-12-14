@@ -6,11 +6,12 @@
 // Fail open: no record / no prices = a plain line ("No price data for this period"), never an error page.
 import { and, desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { backtestRule, buildReplay, readback, replayWindow, type RecordTrade } from "@tilt/core";
+import { backtestRule, readback, type RecordTrade } from "@tilt/core";
 import type { AuthVars } from "../auth";
 import type { Db } from "../db/client";
 import { recordFindings, rules } from "../db/schema";
 import type { PriceHours } from "../services/priceHours";
+import { chartFor } from "../services/replay";
 import { RECORD_TRADES_LISTED } from "../config";
 
 /** Shown when the record has no stored trades yet (still being built, or from before trades were stored). */
@@ -55,17 +56,7 @@ export function recordRoutes(db: Db, priceHours: PriceHours | undefined, log: (m
     const trades = await latestTrades(c.get("userId"));
     const trade = trades?.find((t) => t.id === c.req.param("id"));
     if (!trade) return c.json({ error: "no such trade in your record" }, 404);
-    let prices: Awaited<ReturnType<PriceHours["series"]>> = [];
-    try {
-      if (priceHours) {
-        const w = replayWindow(trade);
-        prices = await priceHours.series(trade.asset, w.from, w.to);
-      }
-    } catch (e) {
-      // Fail open: the chart says "No price data for this period".
-      log(`replay prices failed: ${String(e).slice(0, 200)}`);
-    }
-    return c.json(buildReplay(trade, prices, "coingecko"));
+    return c.json(await chartFor(trade, priceHours, log));
   });
 
   return app;

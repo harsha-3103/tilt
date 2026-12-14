@@ -72,7 +72,7 @@ export function createApp(db: Db, cfg: AuthConfig, live?: LiveServices, opts: Ap
   // Public and read-only (the demo page's market weather). Mounted before the session check below.
   app.route("/v1/weather", weatherRoutes(live?.weather, cfg.now));
   // Public: the demo coach on the made-up trader (rate-limited per IP and per day, nothing stored).
-  const coachDeps: CoachDeps = { model: opts.coach?.model, weather: live?.weather };
+  const coachDeps: CoachDeps = { model: opts.coach?.model, weather: live?.weather, priceHours: live?.priceHours };
   app.route(DEMO_COACH_PATH, demoCoachRoutes(coachDeps, cfg.now));
 
   const v1 = new Hono<AuthVars>();

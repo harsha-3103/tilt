@@ -2,6 +2,7 @@
 // runs on the server (apps/server/src/coach), so the AI key and SDK never reach a client bundle.
 import type { Outcome, Rule } from "./rules/schema";
 import type { Backtest } from "./rules/backtest";
+import type { ReplayChart } from "./engine/trade-replay";
 import { STARTER_LIMITS } from "./limits";
 
 export type { Outcome };
@@ -44,6 +45,8 @@ export interface CoachCard {
 export interface CoachTurn {
   reply: string;
   cards: CoachCard[];
+  /** One past trade the coach chose to show (show_replay). The chart is built by code from stored data. */
+  replay?: ReplayChart;
   /** Coach messages left today (absent in the demo). */
   left?: number;
   /** True when the coach couldn't answer (no key, API down, out of credit, refusal, limit). */
@@ -54,6 +57,7 @@ export interface CoachMessage {
   role: "user" | "coach";
   text: string;
   cards: CoachCard[];
+  replay?: ReplayChart;
   at: number;
 }
 

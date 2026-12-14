@@ -240,6 +240,8 @@ export const coachMessages = pgTable(
     cardIds: jsonb("card_ids").$type<string[]>().notNull().default([]),
     /** The coach couldn't answer (no key, API down, limit): not counted, not sent back to the AI. */
     resting: integer("resting").notNull().default(0),
+    /** The past trade the coach showed with this reply (show_replay), if any (migration 0005). */
+    replayId: text("replay_id"),
     createdAt: createdAt(),
   },
   (t) => [index("coach_messages_user_idx").on(t.userId, t.createdAt)],
