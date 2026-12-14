@@ -9,6 +9,7 @@ import type { Db } from "./db/client";
 import { accountRoutes, contextRoutes, type LiveServices } from "./routes/context";
 import { coachRoutes, type CoachDeps } from "./routes/coach";
 import { DEMO_COACH_PATH, demoCoachRoutes } from "./routes/demo-coach";
+import { recordRoutes } from "./routes/record";
 import { ruleRoutes } from "./routes/rules";
 import { verdictRoutes } from "./routes/verdicts";
 import { weatherRoutes } from "./routes/weather";
@@ -82,6 +83,7 @@ export function createApp(db: Db, cfg: AuthConfig, live?: LiveServices, opts: Ap
   v1.route("/rules", ruleRoutes(db, cfg.now));
   v1.route("/verdicts", verdictRoutes(db));
   v1.route("/coach", coachRoutes(db, coachDeps, cfg.now));
+  v1.route("/record", recordRoutes(db, live?.priceHours));
   if (live) {
     v1.route("/context", contextRoutes(db, live, cfg.now));
     v1.route("/account", accountRoutes(live));

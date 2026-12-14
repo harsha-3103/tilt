@@ -18,6 +18,7 @@ import type { WeatherJob } from "../jobs/marketWeather";
 import { weatherInput } from "../jobs/marketWeather";
 import { startOfDay } from "../services/today";
 import { runTurn, type TurnResult } from "../coach/coach";
+import { withBacktests } from "../coach/backtest";
 import { ACTIVITY_DAYS, ACTIVITY_MAX, buildContext, type ActivityInput, type WeatherSummary } from "../coach/context";
 import type { CoachModel } from "../coach/model";
 import { changeRule, createRule } from "./rules";
@@ -125,7 +126,7 @@ export function coachRoutes(db: Db, deps: CoachDeps, now: () => number) {
       history(userId),
       db.select().from(rules).where(and(eq(rules.userId, userId), eq(rules.status, "active"))),
       db
-        .select({ json: recordFindings.json, inputs: recordFindings.inputs, computedAt: recordFindings.computedAt })
+        .select({ json: recordFindings.json, inputs: recordFindings.inputs, computedAt: recordFindings.computedAt, trades: recordFindings.trades })
         .from(recordFindings)
         .where(eq(recordFindings.userId, userId))
         .orderBy(desc(recordFindings.computedAt))
@@ -175,12 +176,14 @@ export function coachRoutes(db: Db, deps: CoachDeps, now: () => number) {
       await db.insert(coachMessages).values({ userId, role: "coach", text: COACH_RESTING, resting: 1, createdAt: new Date(at + 1) });
       return { reply: COACH_RESTING, cards: [], left: dailyLimit - used, resting: true };
     }
-    if (result.cards.length)
-      await db.insert(coachProposals).values(result.cards.map((card) => ({ id: card.id, userId, card, expiresAt: new Date(at + PROPOSAL_TTL_MS) })));
-    await db.insert(coachMessages).values({ userId, role: "coach", text: result.reply, cardIds: result.cards.map((c) => c.id), createdAt: new Date(at + 1) });
+    // The backtest line is code's, added after the AI is done and stored with the card.
+    const cards = withBacktests(result.cards, rec?.trades);
+    if (cards.length)
+      await db.insert(coachProposals).values(cards.map((card) => ({ id: card.id, userId, card, expiresAt: new Date(at + PROPOSAL_TTL_MS) })));
+    await db.insert(coachMessages).values({ userId, role: "coach", text: result.reply, cardIds: cards.map((c) => c.id), createdAt: new Date(at + 1) });
     if (result.cantTrack.length) await db.insert(missingFactRequests).values(result.cantTrack.map((m) => ({ userId, wish: m.wish, closestFact: m.closestFact })));
     if (result.guard.removed.length) await db.insert(coachGuardLog).values(result.guard.removed.map((r) => ({ userId, numbers: r.numbers, removed: r.sentence })));
-    return { reply: result.reply, cards: result.cards, left: dailyLimit - used - 1 };
+    return { reply: result.reply, cards, left: dailyLimit - used - 1 };
   }
 
   app.get("/history", async (c) => c.json({ messages: await history(c.get("userId")), starter: STARTER_QUESTIONS }));

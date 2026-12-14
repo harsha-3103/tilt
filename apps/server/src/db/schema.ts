@@ -1,7 +1,7 @@
 // The database tables. Drizzle turns this file into SQL migrations (pnpm db:generate).
 // Rules are stored as validated JSON (the same Rule type the checker reads), never as code.
 import { bigint, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import type { Action, CoachCard, FiredRule, Findings, MarketSnapshot, Rule, VerdictKind, engine } from "@tilt/core";
+import type { Action, CoachCard, FiredRule, Findings, MarketSnapshot, RecordTrade, Rule, VerdictKind, engine } from "@tilt/core";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
@@ -164,6 +164,11 @@ export const recordFindings = pgTable(
     json: jsonb("json").$type<Findings>().notNull(),
     /** Click-time inputs taken from the same episodes (last losing close, previous opening sizes). */
     inputs: jsonb("inputs").$type<RecordInputs>().notNull(),
+    /**
+     * Each CLOSED trade's facts at its open + its events (migration 0004; null on older rows).
+     * Read by the rule backtest and the trade replay: computed once here, never by the AI.
+     */
+    trades: jsonb("trades").$type<RecordTrade[]>(),
     createdAt: createdAt(),
   },
   (t) => [index("record_findings_user_idx").on(t.userId, t.computedAt)],
@@ -205,6 +210,20 @@ export const pricePoints = pgTable(
     offMs: integer("off_ms"),
   },
   (t) => [primaryKey({ columns: [t.asset, t.at] })],
+);
+
+/**
+ * CoinGecko hourly prices for trade replays, one row per asset and whole hour. A past hour never
+ * changes, so each is fetched at most once. price null = CoinGecko had no point near that hour.
+ */
+export const priceHours = pgTable(
+  "price_hours",
+  {
+    asset: text("asset").notNull(),
+    hourAt: bigint("hour_at", { mode: "number" }).notNull(),
+    price: doublePrecision("price"),
+  },
+  (t) => [primaryKey({ columns: [t.asset, t.hourAt] })],
 );
 
 // ---- The AI coach (apps/server/src/coach). Additive: nothing above changes. ----

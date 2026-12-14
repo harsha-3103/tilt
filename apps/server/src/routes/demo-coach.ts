@@ -7,11 +7,13 @@
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { z } from "zod";
-import { COACH_RESTING, type CoachTurn, type Findings } from "@tilt/core";
+import { COACH_RESTING, type CoachTurn, type Findings, type PastTrade } from "@tilt/core";
 import DEMO_FINDINGS from "@tilt/core/demo/findings.json";
 import DEMO_SNAPSHOT from "@tilt/core/demo/snapshot.json";
+import DEMO_PAST from "@tilt/core/demo/history.json";
 import { DEMO_PAGE_RULES } from "@tilt/core/demo-rules";
 import { runTurn } from "../coach/coach";
+import { withBacktests } from "../coach/backtest";
 import { buildContext, type WeatherSummary } from "../coach/context";
 import { weatherSummary, type CoachDeps } from "./coach";
 import { DEMO_BODY_MAX_MESSAGES, DEMO_BODY_MESSAGE_CHARS, DEMO_HISTORY, DEMO_PER_IP_PER_DAY, MAX_MESSAGE_CHARS, coachLimits } from "../config";
@@ -84,7 +86,9 @@ export function demoCoachRoutes(deps: CoachDeps, now: () => number) {
     // Demo: logs only, no database. Never the visitor's text.
     if (r.guard.removed.length) console.log(JSON.stringify({ coach_guard: { route: "demo", removed: r.guard.removed.length } }));
     if (r.cantTrack.length) console.log(JSON.stringify({ coach_cant_track: { route: "demo", count: r.cantTrack.length } }));
-    return c.json({ reply: r.reply, cards: r.cards } satisfies CoachTurn);
+    // The backtest line, by code, on the demo trader's own (synthetic) past trades.
+    const cards = withBacktests(r.cards, DEMO_PAST.trades as PastTrade[], { marketSource: "synthetic" });
+    return c.json({ reply: r.reply, cards } satisfies CoachTurn);
   });
   return app;
 }

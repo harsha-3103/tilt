@@ -3,7 +3,7 @@
 // fail-open behaviour. In-memory Postgres; CoinGecko and Helius are fakes. Nothing touches the network.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { buildFindings, engine } from "@tilt/core";
+import { buildFindings, engine, recordTrades } from "@tilt/core";
 import { marketSnapshots, marketWeather, recordFindings, sessions } from "../src/db/schema";
 import type { Db } from "../src/db/client";
 import { createWeatherJob, HISTORY_DAYS, mergeWindow, weatherInput, WEATHER_MAX_AGE_MS } from "../src/jobs/marketWeather";
@@ -189,6 +189,8 @@ describe("record job (Layer 3)", () => {
     expect(row!.computedAt.getTime()).toBe(clock.t);
     expect(row!.json).toEqual(JSON.parse(JSON.stringify(direct)));
     expect(row!.inputs).toEqual(recordInputs(eps));
+    // Per closed trade, for the rule backtest and the replay: the same episodes and facts as the findings.
+    expect(row!.trades).toEqual(JSON.parse(JSON.stringify(recordTrades(eps, facts))));
   });
 
   it("due: no record → run; then not within the gap; after it only on a new sign-in or a newer close", async () => {

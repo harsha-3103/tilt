@@ -12,6 +12,7 @@ import { createWeatherJob } from "./jobs/marketWeather";
 import { createRecordJob } from "./jobs/record";
 import { createDayStart } from "./services/dayStart";
 import { createPricePoints } from "./services/pricePoints";
+import { createPriceHours } from "./services/priceHours";
 import { createWalletHistory } from "./services/walletHistory";
 import { createAccount } from "./services/account";
 import { coinGeckoFromEnv } from "./services/coingecko";
@@ -55,6 +56,7 @@ const live = {
   weather,
   record,
   dayStart: createDayStart(db),
+  priceHours: createPriceHours(db, cg),
 };
 const DEMO_DIR = fileURLToPath(new URL("../../web/dist-demo", import.meta.url));
 const app = createApp(db, { domain: new URL(publicUrl).host, uri: publicUrl, now: Date.now }, live, {

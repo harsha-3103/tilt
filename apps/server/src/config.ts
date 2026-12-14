@@ -138,6 +138,17 @@ export const RECORD_MIN_GAP_MS = 1 * H;
 /** A minute-price moment this recent may still gain candles: resolve it, but don't store the answer. */
 export const PRICE_SETTLE_MS = 15 * MIN;
 
+// ---------- trade replay (price_hours) ----------
+
+/** Hours newer than this aren't asked for or stored: CoinGecko's latest hourly point can still move. */
+export const PRICE_HOURS_SETTLE_MS = 2 * H;
+/** CoinGecko gives 5-minute steps for ranges under 2 days: every replay fetch asks for at least this. */
+export const PRICE_HOURS_MIN_RANGE_MS = 2 * DAY + 2 * H;
+/** At most this many CoinGecko calls for one replay (each up to WINDOW_DAYS): a very long trade shows what it got. */
+export const PRICE_HOURS_MAX_FETCHES = 3;
+/** Trades listed in the popup's Record tab, newest first. */
+export const RECORD_TRADES_LISTED = 30;
+
 // ---------- wallet data (Helius) ----------
 
 export const WALLET_BALANCES_TTL_MS = 60 * SEC;
