@@ -3,6 +3,7 @@
 import { readback, type Rule } from "@tilt/core";
 import type { ActionResult } from "./decide";
 import type { FiredView } from "../ui/cards";
+import type { DoorwayContext } from "./messages";
 
 export function firedViews(results: ActionResult[], outcome: "remind" | "pause" | "block", rulesList: Rule[]): FiredView[] {
   const rules = new Map<string, Rule>(rulesList.map((r) => [r.id, r]));
@@ -18,4 +19,21 @@ export function firedViews(results: ActionResult[], outcome: "remind" | "pause" 
       const rule = rules.get(f.ruleId);
       return { ruleId: f.ruleId, rule: rule ? readback(rule) : f.ruleId, traderWords: f.traderWords, reason: f.reason };
     });
+}
+
+/**
+ * The card's ONE receipt line: from the first rule on the card (in card order) whose fact has a
+ * record finding worth showing. A lookup in receipts the background already built, so it costs
+ * nothing at click time. No receipts (none cached, older server, no matching finding) = no line.
+ */
+export function cardReceipt(items: FiredView[], rulesList: Rule[], receipts: DoorwayContext["receipts"]): string | undefined {
+  if (!receipts) return undefined;
+  const rules = new Map<string, Rule>(rulesList.map((r) => [r.id, r]));
+  for (const item of items) {
+    for (const c of rules.get(item.ruleId)?.if ?? []) {
+      const line = receipts[c.fact];
+      if (line) return line;
+    }
+  }
+  return undefined;
 }

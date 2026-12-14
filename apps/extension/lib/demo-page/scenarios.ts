@@ -5,12 +5,13 @@
 //
 // Shorts have no real transaction fixture yet: the custom ticket builds those as an already-decoded
 // transaction (decideDecoded) and says so ("simulated").
-import { JUPITER_USD_SCALE, positionPdas, type DecodedTx, type EngineInputs, type FactPosition, type RawInstruction } from "@tilt/core";
+import { JUPITER_USD_SCALE, positionPdas, receiptsByFact, type DecodedTx, type Findings, type EngineInputs, type FactPosition, type RawInstruction } from "@tilt/core";
 import { decide, decideDecoded, type Decision } from "../decide";
 import type { DoorwayContext } from "../messages";
 import type { PassBook } from "../pass";
 import { DEMO_PAGE_RULES } from "@tilt/core/demo-rules";
 import TXS from "@tilt/core/demo/txs.json";
+import FINDINGS from "@tilt/core/demo/findings.json";
 
 /** Market weather per asset, as GET /v1/weather sends it (or the bundled snapshot). */
 export interface DemoAsset {
@@ -30,6 +31,8 @@ export interface DemoMarket {
 }
 
 export const DEMO_ACCOUNT_USD = 5_000;
+/** The synthetic trader's receipts (its record has one planted pattern: T1 cooldown). Built once, as the background does per sync. */
+export const DEMO_RECEIPTS = receiptsByFact(FINDINGS.findings as unknown as Findings);
 const MIN = 60_000;
 
 // ---------- byte patching (fixed-size fields only: the message layout never changes) ----------
@@ -99,6 +102,7 @@ export function demoPageContext(s: DemoSetup): DoorwayContext {
     positions: s.positions,
     engine,
     rules: DEMO_PAGE_RULES,
+    receipts: DEMO_RECEIPTS,
     sentAt: s.now,
   };
 }

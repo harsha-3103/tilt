@@ -10,7 +10,7 @@
 // the session token stays in the background. The page could fake positions or a verdict report,
 // but that only fools its own checks / adds a row to its own trader's log.
 import { APP_NAME } from "@tilt/core/name";
-import type { AssetFreshness, EngineInputs, FactPosition, MarketSnapshot, Outcome, Rule, TodaySummary } from "@tilt/core";
+import type { AssetFreshness, EngineInputs, FactId, FactPosition, MarketSnapshot, Outcome, Rule, TodaySummary } from "@tilt/core";
 import type { StarterAnswers } from "@tilt/core/coach-types";
 import type { VerdictReport } from "./verdict-report";
 
@@ -35,6 +35,11 @@ export interface DoorwayContext {
   /** Server-precomputed inputs for the v3-minimal facts. Absent (older server) = those facts unknown. */
   engine?: EngineInputs;
   rules: Rule[];
+  /**
+   * One line from the trader's record per fact (cooldown_min → T1, ...), worked out by the background
+   * once per sync from the server's findings, so the card only looks it up. Display only. Absent = none.
+   */
+  receipts?: Partial<Record<FactId, string>>;
   /** When the background built this, ms since epoch. */
   sentAt: number;
 }
