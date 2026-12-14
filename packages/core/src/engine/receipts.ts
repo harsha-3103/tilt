@@ -2,7 +2,7 @@
 // Display only. Nothing here changes a verdict. The text is built by code from the findings JSON
 // (counts + the record panel's badge + "not proof"), never by the AI.
 import type { FactId } from "../facts/catalog";
-import { FINDING_TAIL, OBSERVATION_ONLY_NOTE, TESTS, type TestId } from "./record/engine";
+import { FINDING_TAIL, TESTS, type TestId } from "./record/engine";
 import { findingBadge, type Findings, type TestFinding } from "./findings";
 
 /**
@@ -21,8 +21,11 @@ export const RECEIPT_TESTS: Partial<Record<FactId, TestId>> = {
   mood: "T8",
 };
 
+/** The card's short caption for "observation only". The record panel keeps the long OBSERVATION_ONLY_NOTE. */
+export const RECEIPT_OBSERVATION_ONLY = "Observation only: can't be fairly tested on history.";
+
 /** The badges that earn a receipt. Each one means the group did WORSE (findingBadge says "no link" otherwise). */
-const SHOWN = { pattern: "Pattern.", "early sign": "Early sign.", "observation only": `Observation only. ${OBSERVATION_ONLY_NOTE}` } as const;
+const SHOWN = { pattern: "Pattern.", "early sign": "Early sign.", "observation only": RECEIPT_OBSERVATION_ONLY } as const;
 
 const pct = (x: number, n: number) => `${Math.round((x / n) * 100)}%`;
 

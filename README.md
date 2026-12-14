@@ -50,6 +50,7 @@ _[section to be written]_
 - Closing a position, reducing it, or tightening a stop is never paused or blocked.
 - A transaction Tilt can't read is let through, with a note that it couldn't read it.
 - A green check releases your request straight away. A pause or block rejects it immediately and shows why; it is never held waiting for you to decide.
+- Privacy: a card can show counts from your record (for example "13 of 17 had a severe loss"), so the jup.ag page can see those counts, but never your wallet address. All of it comes from public on-chain data.
 
 ## Honest limits
 

@@ -60,7 +60,7 @@ describe("receipts from the server's findings (toDoorwayContext)", () => {
     const items = firedViews(decision.results, "remind", ctx.rules);
     const line = cardReceipt(items, ctx.rules, r);
     expect(line).toContain("trades opened without a stop");
-    expect(line).toMatch(/Observation only\./);
+    expect(line).toMatch(/Observation only: can't be fairly tested on history\. An observation from your history, not proof\.$/);
     expect(line).not.toMatch(/Pattern|Early sign/);
   });
 

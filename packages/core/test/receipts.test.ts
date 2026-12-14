@@ -5,7 +5,7 @@ import DEMO from "../demo/findings.json";
 import { FACTS } from "../src/facts/catalog";
 import { FINDING_TAIL, OBSERVATION_ONLY_NOTE } from "../src/engine/record/engine";
 import type { Findings, TestFinding } from "../src/engine/findings";
-import { RECEIPT_TESTS, receiptLine, receiptsByFact } from "../src/engine/receipts";
+import { RECEIPT_OBSERVATION_ONLY, RECEIPT_TESTS, receiptLine, receiptsByFact } from "../src/engine/receipts";
 
 const findings = DEMO.findings as unknown as Findings;
 const t1 = findings.tests.find((t) => t.id === "T1")!;
@@ -45,7 +45,9 @@ describe("receiptLine", () => {
   it("observation-only tests (T4, T5) are labelled so, never Pattern", () => {
     const line = receiptLine(edit({ id: "T5", label: "pattern", severe_loss_in: 6, n_in: 10 }));
     expect(line).toContain("trades opened after 2 or more losing closes the same day");
-    expect(line).toContain(`Observation only. ${OBSERVATION_ONLY_NOTE}`);
+    expect(line).toContain("Observation only: can't be fairly tested on history. " + FINDING_TAIL);
+    expect(RECEIPT_OBSERVATION_ONLY).toBe("Observation only: can't be fairly tested on history.");
+    expect(line).not.toContain(OBSERVATION_ONLY_NOTE); // the long caption stays in the record panel
     expect(line).not.toMatch(/Pattern|Early sign/);
     expect(line).toMatch(/not proof\.$/);
   });
@@ -58,7 +60,7 @@ describe("receiptsByFact", () => {
     expect(Object.keys(r).sort()).toEqual(["chase_z", "cooldown_min", "losses_today", "no_stop_at_open", "trend", "volatility"]);
     expect(r.cooldown_min).toBe(receiptLine(t1));
     expect(r.cooldown_min).toMatch(/Pattern\./);
-    expect(r.no_stop_at_open).toMatch(/Observation only\./);
+    expect(r.no_stop_at_open).toMatch(/Observation only: can't be fairly tested on history\./);
     expect(r.chase_z).toMatch(/Early sign\./);
     expect(r.size_ratio).toBeUndefined();
     expect(r.mood).toBeUndefined();
