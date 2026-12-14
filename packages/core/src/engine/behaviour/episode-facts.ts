@@ -5,6 +5,7 @@
 import type { HourRow } from "../weather/replay";
 import type { Episode } from "../record/episodes";
 import { chaseZ, cooldownMin, localDayStart, sizeRatio } from "./live";
+import { FG_EXTREME_FEAR_MAX, FG_EXTREME_GREED_MIN, PRICE_AGO_MS, PRICE_AGO_TOLERANCE_MS, T1_WINDOW_MIN, T2_MULTIPLE, T3_CHASE, T5_LOSSES, minutesText } from "../constants";
 
 export interface PriceAt {
   price: number;
@@ -56,10 +57,8 @@ export interface EpisodeFacts {
 }
 
 const H = 3_600_000;
-export const T1_WINDOW_MIN = 15;
-export const T2_MULTIPLE = 2;
-export const T3_CHASE = 2;
-export const T5_LOSSES = 2;
+/** The T1/T2/T3/T5 thresholds live in ../constants (SPEC Layer 3 test table); re-exported here for existing importers. */
+export { T1_WINDOW_MIN, T2_MULTIPLE, T3_CHASE, T5_LOSSES };
 
 /** Market row at time t: the last completed hourly close at or before t. */
 export const rowAt = (rows: Map<number, HourRow> | undefined, t: number) => rows?.get(Math.floor(t / H) * H);
@@ -91,17 +90,17 @@ export function episodeFacts(ep: Episode, all: Episode[], ctx: FactsContext): Ep
   const row = rowAt(rows, t);
   const sigma = row && !row.warmup ? row.sigma : null;
   const pNow = ctx.priceAt(ep.asset, t);
-  const p60 = ctx.priceAt(ep.asset, t - 60 * 60_000);
+  const p60 = ctx.priceAt(ep.asset, t - PRICE_AGO_MS);
   const z = chaseZ(ep.side, pNow?.price ?? null, p60?.price ?? null, sigma);
   const chaseWhy =
     z !== null
       ? "computed"
       : ep.asset !== "SOL"
         ? "no historical source for ETH/BTC (spec: null)"
-        : ctx.priceFrom?.SOL !== undefined && t - 60 * 60_000 < ctx.priceFrom.SOL
+        : ctx.priceFrom?.SOL !== undefined && t - PRICE_AGO_MS < ctx.priceFrom.SOL
           ? "before the 1-min SOL history starts (~May 2026)"
           : !pNow || !p60
-            ? "no 1-min candle within ±3 min"
+            ? `no 1-min candle within ±${minutesText(PRICE_AGO_TOLERANCE_MS)}`
             : "volatility unknown at that hour";
   const t3: Tri = z === null ? null : z > T3_CHASE;
 
@@ -129,7 +128,7 @@ export function episodeFacts(ep: Episode, all: Episode[], ctx: FactsContext): Ep
   const t6: Tri = vol === null ? null : vol === "high";
   const t7: Tri = trend === null ? null : (ep.side === "long" && trend === "down") || (ep.side === "short" && trend === "up");
   const fg = row?.fg ?? null;
-  const t8: Tri = fg === null ? null : fg <= 30 || fg >= 71;
+  const t8: Tri = fg === null ? null : fg <= FG_EXTREME_FEAR_MAX || fg >= FG_EXTREME_GREED_MIN;
 
   // In-position: stop widened while underwater (mark from the same 1-min source; SOL only).
   const detail = ep.stopWidenings.map((w) => {

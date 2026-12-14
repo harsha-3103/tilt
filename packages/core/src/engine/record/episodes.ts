@@ -4,6 +4,8 @@
 // Layer 2 item 4 (stop discipline: no_stop_at_open, stop_widened_underwater, added_to_loser),
 // addendum v2.4.1 items 4 (2-minute attach rule) and 11 (stop-history completeness).
 // Pure: no I/O. Input is the decoded transaction list (oldest first); output is episodes.
+import { ATTACH_WINDOW_MS } from "../constants";
+import { JUPITER_USD_SCALE } from "../../adapters/jupiter/units";
 
 /** Structural copy of data/jupiter TxRecord: core never imports the data layer. */
 export interface InTx {
@@ -120,7 +122,7 @@ export interface Episode {
 
 // ---------- helpers ----------
 
-const usd = (v: unknown) => Number(v ?? 0) / 1e6;
+const usd = (v: unknown) => Number(v ?? 0) / JUPITER_USD_SCALE;
 const sideOf = (v: unknown): "long" | "short" | undefined =>
   v === "Long" || v === 1 || (typeof v === "object" && v !== null && "Long" in v) ? "long" : v === "Short" || v === 2 || (typeof v === "object" && v !== null && "Short" in v) ? "short" : undefined;
 const isTrigger = (v: unknown) => v === "Trigger" || v === 1 || (typeof v === "object" && v !== null && "Trigger" in v);
@@ -128,7 +130,8 @@ const params = (ix: InTx["instructions"][number]) => (ix.args.params ?? {}) as R
 /** Long: a trigger BELOW price is the stop. Short: ABOVE is the stop. */
 const kindOf = (side: "long" | "short", above: boolean): "stop" | "target" => ((side === "long") === !above ? "stop" : "target");
 
-export const ATTACH_WINDOW_MS = 2 * 60_000;
+/** Spec Layer 2 item 4: defined once in ../constants (also used by the no-stop reminder text). */
+export { ATTACH_WINDOW_MS };
 const INCREASE = new Set(["InstantIncreasePositionEvent", "IncreasePositionEvent"]);
 const DECREASE = new Set(["InstantDecreasePositionEvent", "DecreasePositionEvent"]);
 const LIQ = "LiquidateFullPositionEvent";

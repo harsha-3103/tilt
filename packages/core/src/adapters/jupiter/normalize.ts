@@ -1,6 +1,7 @@
 // Decoded Jupiter Perps instructions (+ optional position context) -> standard Actions.
 // This is where Jupiter's vocabulary becomes the trader's: "instantDecreasePosition2 with
 // entirePosition" becomes "close". Anything we can't map with certainty becomes "unknown".
+import { JUPITER_USD_SCALE } from "./units";
 import type { Action, RawInstruction, Side } from "../../action";
 import type { DecodedTx } from "./decode";
 import { triggerKind } from "./accounts";
@@ -27,7 +28,7 @@ export interface NormalizeOptions {
 }
 
 // Jupiter Perps stores USD amounts and prices as integers with 6 decimals: 58_000_000 = $58.
-const USD_DECIMALS = 1e6;
+const USD_DECIMALS = JUPITER_USD_SCALE;
 const usd = (v: unknown) => Number(v) / USD_DECIMALS;
 const tokens = (v: unknown, decimals: number) => Number(v) / 10 ** decimals;
 

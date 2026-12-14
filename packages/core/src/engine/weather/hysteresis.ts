@@ -2,6 +2,7 @@
 // Asymmetric-hysteresis state machine with minimum dwell and the null → unknown → restart rule.
 // Spec: "Hysteresis and stability" (rule, table, example) and Axis 1 Step 3.
 // Pure: no I/O. One machine, configured per axis.
+import { TREND_DWELL_H, VOL_DWELL_H } from "../constants";
 
 export const UNKNOWN = "unknown" as const;
 
@@ -84,12 +85,12 @@ export function volatilityConfig(enterHigh = 70, exitHigh = 60, enterLow = 30, e
   return {
     plain: (p) => (p >= enterHigh ? "high" : p <= enterLow ? "low" : "normal"),
     canLeave: (s, p) => (s === "high" ? p < exitHigh : s === "low" ? p > exitLow : true),
-    dwellMs: 6 * H,
+    dwellMs: VOL_DWELL_H * H,
   };
 }
 
-/** v3-minimal Layer 1: trend dwell 6 h. */
-export const TREND_DWELL_H = 6;
+/** v3-minimal Layer 1: trend dwell 6 h (defined in ../constants with the volatility dwell). */
+export { TREND_DWELL_H, VOL_DWELL_H };
 
 export type TrendBucket = "down" | "ranging" | "up";
 /** Trend: UP z > +1, leave z < +0.8; DOWN z < −1, leave z > −0.8; dwell 6 h (v3-minimal; v2.4 had 3 h). */

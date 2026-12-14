@@ -8,6 +8,7 @@
 //
 // Net result after ALL fees = USD paid back to the trader - USD collateral the trader put in.
 // (Opening fees come out of the deposit; close and borrow fees out of the payout, so both are counted.)
+import { JUPITER_USD_SCALE } from "./units";
 import type { Side } from "../../action";
 import type { TodaySummary } from "../../facts/compute";
 import { anchorTag, decodeStruct } from "./decode";
@@ -26,7 +27,7 @@ const UNPRICED = ["DepositCollateralEvent", "WithdrawCollateralEvent"];
 const TRACKED = [...INCREASE, ...DECREASE, ...LIQUIDATE, ...UNPRICED];
 const BY_TAG = new Map(TRACKED.map((n) => [anchorTag("event", n), n]));
 
-const usd = (v: unknown) => Number(v) / 1e6;
+const usd = (v: unknown) => Number(v) / JUPITER_USD_SCALE;
 
 /** The parts of getTransaction's JSON (encoding "json", maxSupportedTransactionVersion 0) we read. */
 export interface ConfirmedTx {

@@ -1,6 +1,8 @@
 // Ported verbatim from math-lab/src/core/facts/live.ts (v3-minimal); only import paths differ. Parity: packages/core/test/engine-parity.test.ts
 // Layer 2: the five live behaviour checks, as pure functions of numbers known at the click.
 // Spec: v3-minimal Layer 2 items 1-5. Null in → null out; null never triggers a rule.
+import { CLOSE_FEE, OPEN_FEE, SIZE_RATIO_MIN, SIZE_RATIO_WINDOW } from "../constants";
+
 
 /** Item 1: minutes since the last episode that closed with net PnL < 0. Null when none is known. */
 export function cooldownMin(t: number, lastLosingCloseAt: number | null): number | null {
@@ -8,9 +10,8 @@ export function cooldownMin(t: number, lastLosingCloseAt: number | null): number
   return (t - lastLosingCloseAt) / 60_000;
 }
 
-/** v2.4 planned-risk fee estimate (addendum Q5): 0.06% open + 0.06% close + price impact both ways. */
-export const OPEN_FEE = 0.0006;
-export const CLOSE_FEE = 0.0006;
+/** v2.4 planned-risk fee estimate (addendum Q5): 0.06% open + 0.06% close + price impact both ways. Rates live in ../constants. */
+export { CLOSE_FEE, OPEN_FEE };
 export const roundTripFees = (notional: number, impactUsd = 0) => notional * (OPEN_FEE + CLOSE_FEE) + 2 * impactUsd;
 
 /**
@@ -28,12 +29,6 @@ export function collateralExposurePct(collateral: number, accountValue: number |
   return collateral / accountValue;
 }
 
-/** Item 2 defaults: remind above 2%, pause above 5%, on whichever of the two exists. */
-export function sizeVerdict(pct: number | null): "ok" | "remind" | "pause" | null {
-  if (pct === null) return null;
-  return pct > 0.05 ? "pause" : pct > 0.02 ? "remind" : "ok";
-}
-
 export const median = (xs: number[]): number | null => {
   if (!xs.length) return null;
   const s = [...xs].sort((a, b) => a - b);
@@ -43,8 +38,8 @@ export const median = (xs: number[]): number | null => {
 
 /** Item 2: size_ratio = notional ÷ median of the previous ≤ 19 opening notionals; needs ≥ 5. */
 export function sizeRatio(notional: number, previousOpeningNotionals: number[]): { ratio: number | null; n: number; median: number | null } {
-  const ref = previousOpeningNotionals.slice(-19);
-  if (ref.length < 5) return { ratio: null, n: ref.length, median: null };
+  const ref = previousOpeningNotionals.slice(-SIZE_RATIO_WINDOW);
+  if (ref.length < SIZE_RATIO_MIN) return { ratio: null, n: ref.length, median: null };
   const m = median(ref)!;
   return { ratio: m > 0 ? notional / m : null, n: ref.length, median: m };
 }

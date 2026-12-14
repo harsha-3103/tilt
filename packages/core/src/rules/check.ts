@@ -8,6 +8,7 @@
 //                             Strictest outcome wins: block > pause > remind > pass.
 import { FACTS, formatValue, type FactId, type FactValues, type Facts } from "../facts/catalog";
 import { OUTCOMES, type Condition, type Outcome, type Rule } from "./schema";
+import { ATTACH_WINDOW_MS } from "../engine/constants";
 
 export type VerdictKind = "pass" | Outcome | "unreadable";
 
@@ -69,7 +70,7 @@ function holds(c: Condition, actual: number | boolean | string): boolean {
 }
 
 /** What the trader sees when an open has no stop (a reminder in the default rules). */
-export const NO_STOP_AT_OPEN_TEXT = "No stop yet. Add one within 2 minutes and it counts.";
+export const NO_STOP_AT_OPEN_TEXT = `No stop yet. Add one within ${ATTACH_WINDOW_MS / 60_000} minutes and it counts.`;
 
 /** One fact as a short phrase with its real number: "leverage after this trade is 7x, ...". */
 function describe(id: FactId, value: number | boolean | string, note: string | undefined): string {
