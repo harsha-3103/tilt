@@ -15,8 +15,9 @@ import {
   type TriggerOrder,
 } from "@tilt/core";
 import type { Rpc } from "./helius";
+import { POSITIONS_TTL_MS } from "../config";
+export { POSITIONS_TTL_MS };
 
-export const POSITIONS_TTL_MS = 15_000;
 
 /** Both account types start with an 8-byte tag, then the owner's 32-byte address. */
 const filters = (tagHex: string, owner: string) => [

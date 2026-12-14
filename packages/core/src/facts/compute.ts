@@ -4,6 +4,7 @@
 import type { Action, Side } from "../action";
 import type { PositionContext } from "../adapters/jupiter/normalize";
 import type { FactValues, Facts } from "./catalog";
+import { FEE_RATE_ROUND_TRIP } from "../engine/constants";
 import { chaseZ, collateralExposurePct, cooldownMin, dayLossPct, riskPct, sizeRatio } from "../engine/behaviour/live";
 import type { TrendBucket, VolBucket } from "../engine/weather/hysteresis";
 import type { Zone } from "../engine/weather/sentiment";
@@ -99,9 +100,16 @@ export function stopsInRequest(actions: Action[]): RequestStop[] {
 
 /**
  * Jupiter Perps charges about 0.06% to open and 0.06% to close. Risk counts both,
- * because a stopped-out trade pays the close fee too.
+ * because a stopped-out trade pays the close fee too. Defined once in engine/constants (OPEN_FEE + CLOSE_FEE).
  */
-export const FEE_RATE_ROUND_TRIP = 0.0012;
+export { FEE_RATE_ROUND_TRIP };
+
+/**
+ * US stock market regular session, New York time, in minutes after midnight (9:30 and 16:00).
+ * Not from SPEC: it is the NYSE/Nasdaq regular session, used only by the us_market_open fact.
+ */
+export const US_MARKET_OPEN_MIN = 9 * 60 + 30;
+export const US_MARKET_CLOSE_MIN = 16 * 60;
 
 const money = (v: number) => `$${Number(v.toFixed(2))}`;
 
@@ -173,7 +181,7 @@ export function usMarketOpen(now: number): boolean {
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
   if (get("weekday") === "Sat" || get("weekday") === "Sun") return false;
   const minutes = Number(get("hour")) * 60 + Number(get("minute"));
-  return minutes >= 9 * 60 + 30 && minutes < 16 * 60;
+  return minutes >= US_MARKET_OPEN_MIN && minutes < US_MARKET_CLOSE_MIN;
 }
 
 export function computeFacts(a: Action, ctx: FactContext): Facts {

@@ -13,21 +13,19 @@ import DEMO_SNAPSHOT from "@tilt/core/demo/snapshot.json";
 import { DEMO_PAGE_RULES } from "@tilt/core/demo-rules";
 import { runTurn } from "../coach/coach";
 import { buildContext, type WeatherSummary } from "../coach/context";
-import { MAX_MESSAGE_CHARS, weatherSummary, type CoachDeps } from "./coach";
+import { weatherSummary, type CoachDeps } from "./coach";
+import { DEMO_BODY_MAX_MESSAGES, DEMO_BODY_MESSAGE_CHARS, DEMO_HISTORY, DEMO_PER_IP_PER_DAY, MAX_MESSAGE_CHARS, coachLimits } from "../config";
 import { ipOf, rateLimiter } from "./weather";
 
 export const DEMO_COACH_PATH = "/demo-api/coach";
-export const DEMO_PER_IP_PER_DAY = 15;
-export const DEMO_GLOBAL_PER_DAY = 300;
-/** The client sends back the chat so far; only the last few turns are used. */
-export const DEMO_HISTORY = 10;
+export { DEMO_PER_IP_PER_DAY };
 const DAY_MS = 86_400_000;
 
 const Body = z.object({
   text: z.string().trim().min(1).max(MAX_MESSAGE_CHARS),
   history: z
-    .array(z.object({ role: z.enum(["user", "coach"]), text: z.string().max(4_000) }))
-    .max(50)
+    .array(z.object({ role: z.enum(["user", "coach"]), text: z.string().max(DEMO_BODY_MESSAGE_CHARS) }))
+    .max(DEMO_BODY_MAX_MESSAGES)
     .default([]),
 });
 
@@ -58,8 +56,10 @@ export function dailyCounter(max: number) {
 
 export function demoCoachRoutes(deps: CoachDeps, now: () => number) {
   const app = new Hono();
-  const perIp = rateLimiter(DEMO_PER_IP_PER_DAY, DAY_MS);
-  const global = dailyCounter(DEMO_GLOBAL_PER_DAY);
+  // Read here, not at import: index.ts loads .env after the imports run.
+  const limits = coachLimits();
+  const perIp = rateLimiter(limits.demoPerIpPerDay, DAY_MS);
+  const global = dailyCounter(limits.demoGlobalPerDay);
   const resting = (): CoachTurn => ({ reply: COACH_RESTING, cards: [], resting: true });
 
   app.post("/", async (c) => {

@@ -14,7 +14,7 @@
 import { and, asc, between, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import type { AssetFreshness, AssetMarket, EngineInputs, FactContext, MarketSnapshot, Rule, engine as Engine } from "@tilt/core";
+import { engine, type AssetFreshness, type AssetMarket, type EngineInputs, type FactContext, type MarketSnapshot, type Rule } from "@tilt/core";
 import type { AuthVars } from "../auth";
 import type { Db } from "../db/client";
 import { marketSnapshots, rules, type SnapshotPart } from "../db/schema";
@@ -26,6 +26,8 @@ import type { Account } from "../services/account";
 import { COIN_IDS, withAttribution } from "../services/coingecko";
 import { toFactPosition, type Positions, type WalletPositions } from "../services/positions";
 import { startOfDay, type Today, type TodayAnswer } from "../services/today";
+import { WAKE_WAIT_MS } from "../config";
+export { WAKE_WAIT_MS };
 
 export interface LiveServices {
   job: SnapshotJob;
@@ -38,9 +40,12 @@ export interface LiveServices {
   dayStart?: DayStart;
 }
 
-/** "Price 60 min ago" (owner's decision): the 1-min snapshot within ±3 min, else the 5-min chart within ±3 min. */
-export const PRICE_AGO_MS = 60 * 60_000;
-export const PRICE_AGO_TOLERANCE_MS = 3 * 60_000;
+/**
+ * "Price 60 min ago" (owner's decision): the 1-min snapshot within ±3 min, else the 5-min chart within ±3 min.
+ * Both numbers are core's (engine/constants.ts), so the live chase_z and the record's T3 measure the same thing.
+ */
+export const PRICE_AGO_MS = engine.PRICE_AGO_MS;
+export const PRICE_AGO_TOLERANCE_MS = engine.PRICE_AGO_TOLERANCE_MS;
 
 /** Pure: the best 1-minute snapshot price per symbol for `target`, from stored rows. */
 export function snapshotPriceNear(rows: { prices: Record<string, number>; fetchedAt: Partial<Record<SnapshotPart, number>> }[], target: number, tolerance = PRICE_AGO_TOLERANCE_MS) {
@@ -64,7 +69,7 @@ const limit = (ms: number) => (ms < 3_600_000 ? `${ms / MIN} min` : `${ms / 3_60
  * applies (MAX_AGE_MS.prices for the 1-minute price, WEATHER_MAX_AGE_MS for the hourly weather;
  * the weather row's mood already applies the engine's 36 h Fear & Greed rule). No new thresholds.
  */
-export function assetFreshness(row: Row | undefined, weather: Record<string, Engine.HourRow> | undefined, now: number, symbols: string[]): Record<string, AssetFreshness> {
+export function assetFreshness(row: Row | undefined, weather: Record<string, engine.HourRow> | undefined, now: number, symbols: string[]): Record<string, AssetFreshness> {
   const out: Record<string, AssetFreshness> = {};
   for (const sym of symbols) {
     const priceAt = row && row.prices[sym] !== undefined ? row.fetchedAt.prices : undefined;
@@ -93,7 +98,7 @@ async function engineBlock(db: Db, live: LiveServices, userId: string, wallet: s
   const eng: EngineInputs = {};
   const why: string[] = [];
 
-  let weatherRows: Record<string, Engine.HourRow> | undefined;
+  let weatherRows: Record<string, engine.HourRow> | undefined;
   if (live.weather) {
     const latest = await live.weather.latest();
     weatherRows = latest;
@@ -150,12 +155,10 @@ const MIN = 60_000;
 export const MAX_AGE_MS: Record<SnapshotPart, number> = {
   prices: 3 * MIN,
   charts: 15 * MIN,
-  derivatives: 15 * MIN,
+  derivatives: engine.DERIV_STALE_MS,
   trending: 45 * MIN,
   fearGreed: 3 * 60 * MIN,
 };
-/** How long a /v1/context call waits for the wake-up refresh before answering with what it has. */
-export const WAKE_WAIT_MS = 8_000;
 
 type Row = { prices: Record<string, number>; market: MarketSnapshot; fetchedAt: Partial<Record<SnapshotPart, number>> };
 
@@ -246,7 +249,7 @@ export function contextRoutes(db: Db, live: LiveServices, now: () => number) {
 
     // Fail open: anything wrong in the engine block leaves it out with a reason, never a 500.
     let findings: Awaited<ReturnType<typeof engineBlock>>["findings"] = null;
-    let weatherRows: Record<string, Engine.HourRow> | undefined;
+    let weatherRows: Record<string, engine.HourRow> | undefined;
     try {
       const e = await engineBlock(db, live, userId, wallet, tz, now(), context, today.lastCloseAt ?? null);
       if (Object.keys(e.eng).length) context.engine = e.eng;

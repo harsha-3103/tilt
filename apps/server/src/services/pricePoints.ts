@@ -9,6 +9,7 @@ import { engine } from "@tilt/core";
 import type { Db } from "../db/client";
 import { pricePoints } from "../db/schema";
 import type { CoinGecko } from "./coingecko";
+import { PRICE_SETTLE_MS } from "../config";
 
 const MIN = 60_000;
 const H = 3_600_000;
@@ -16,8 +17,8 @@ const H = 3_600_000;
 export const SOL_POOL = "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE";
 /** The pool's 1-minute history starts about here (lab probe: data 180 d back, none at 270 d). */
 export const SOL_CANDLES_FROM = Date.UTC(2026, 4, 1);
-/** A moment this recent may still gain candles: resolve it, but don't store the answer. */
-const SETTLE_MS = 15 * MIN;
+/** A moment this recent may still gain candles: resolve it, but don't store the answer (config.ts). */
+const SETTLE_MS = PRICE_SETTLE_MS;
 
 export type PriceLookup = (asset: string, t: number) => engine.PriceAt | null;
 

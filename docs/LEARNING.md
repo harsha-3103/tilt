@@ -37,7 +37,7 @@ Three parts, because Chrome splits them:
 Proceed on the Slow down card gives a one-time pass (`lib/pass.ts`): same asset + side + action type, same size or smaller, 60 s, used up by the next matching request.
 TEMPORARY: `lib/positions.ts` updates positions from trades the wallet actually signed (open, stop, target, close), so "stop 58, then 55" gets blocked in a live test. The server replaces this.
 Read first: `entrypoints/doorway.content.ts` (about 100 lines, the whole story), then `lib/decide.ts`.
-Try it: in `lib/demo.ts`, change the leverage rule's `value: 5` to `2`, run `pnpm --filter @tilt/extension build`, reload the extension, and open a 3x trade: the Slow down card appears. Or change `MIN_REASON` in `ui/cards.tsx` to 20.
+Try it: in `lib/demo.ts`, change the leverage rule's `value: 5` to `2`, run `pnpm --filter @tilt/extension build`, reload the extension, and open a 3x trade: the Slow down card appears. Or change `PROCEED_REASON_CHARS` in `ui/cards.tsx` to 20.
 
 ### Fix (9 Dec): the one-time pass now allows 2%
 Found live: after Proceed, the next click often got paused again. Jupiter rebuilds the trade at the fresh price on every click, so the retry came back a few cents bigger and failed "size <= original". Now size and collateral may be up to `PASS_TOLERANCE` (2%, in `lib/pass.ts`) above the paused trade. When a pass doesn't fit, the console says exactly why, e.g. `pass refused: size $60.62 > $59.20 + 2%`. The Slow down and Blocked cards also say that Jupiter's "User rejected the request" came from us, not from an error.
@@ -60,7 +60,7 @@ Flow:
 - `POST /v1/verdicts` stores the doorway's verdict and what you chose (released / cancelled / proceeded + reason).
 Two database URLs: the app uses `DATABASE_URL_POOLED` (Neon's pooler, many short connections), and migrations use `DATABASE_URL` (direct). Tests never touch Neon: they run the real migrations on PGlite, a Postgres that lives in memory.
 Read first: `apps/server/src/app.ts` (every route on one screen), then `src/auth.ts`, then `test/rules.test.ts`.
-Try it: change `MIN_REASON` in `src/routes/rules.ts` to 30 and run `pnpm test`. The "loosen with a reason" test still passes, because its reason is long enough. Then shorten that reason and watch it fail.
+Try it: change `LOOSEN_REASON_CHARS` in `src/routes/rules.ts` to 30 and run `pnpm test`. The "loosen with a reason" test still passes, because its reason is long enough. Then shorten that reason and watch it fail.
 
 ## Module 5: live data (CoinGecko snapshot, positions, today's losses, account value, /v1/context)
 One call, `GET /v1/context?tz=Asia/Kolkata`, gives the extension everything a check needs: core's `FactContext` (your open positions with stop/target, account value, prices, today's losses, the market snapshot), your active rules, and `notes` saying why anything is missing. Missing data is left out, never filled in, so rules that need it are skipped.
@@ -271,3 +271,25 @@ Three things aren't stored, and the context says so in `notAvailable` so the coa
 
 Read first: `apps/server/src/coach/coach.ts` (one turn), then `proposals.ts` and `guard.ts`.
 Try it: add a fact to `MARKET_FACTS` in `coach/policy.ts` (say `"trending"` is there; try moving `"size_ratio"` in). The "strength policy" tests in `apps/server/test/coach.test.ts` show what changes. Live check (costs a few cents, needs the key): `pnpm --filter @tilt/server coach:live`.
+
+## Cleanup: where every number lives
+
+No behaviour changed here: every value is the same as before. Each number now has one home, so it can't quietly disagree with a copy somewhere else.
+
+- **Engine maths** (`packages/core/src/engine/constants.ts`): fees, the size_ratio window (19, needs 5), "price 60 min ago" and its ±3 min tolerance, the T1–T8 thresholds, the Fear & Greed zones, the dwell times and derivatives staleness. Each has a comment naming its `math-lab/SPEC.md` section. The server imports the same constants (for example `engine.PRICE_AGO_MS`), so the live check and your record always measure the same thing.
+- **Text built from those numbers**: the TESTS descriptions, the "add a stop within 2 minutes" reminder and the catalog's "Above 2 = chasing" are now built from the constants, so they can't go out of date. `packages/core/test/constants.test.ts` pins each value and each sentence: if one changes, that test fails on purpose.
+- **Limits both sides must agree on** (`packages/core/src/limits.ts`): the verdict body caps and the starter-plan answer ranges.
+- **Server knobs** (`apps/server/src/config.ts`): rate limits, timeouts, cache times, page sizes. Five can be set from env without a code change. Leave one blank to keep its default:
+
+| Env variable | Default |
+|---|---|
+| COACH_DAILY_LIMIT | 30 messages/day |
+| COACH_HISTORY | 50 messages |
+| DEMO_COACH_PER_IP_PER_DAY | 15 |
+| DEMO_COACH_GLOBAL_PER_DAY | 300 |
+| COACH_TIMEOUT_MS | 30000 |
+
+- **Extension knobs** (`apps/extension/lib/config.ts`): polls, timers, the offline verdict queue and the demo ticket limits. An extension can't read env at runtime, so change these there and rebuild.
+
+Read first: `packages/core/src/engine/constants.ts`.
+Try it: set `COACH_DAILY_LIMIT=3` in your `.env`, restart the server and send the coach 4 messages. The 4th gets "That's today's 3 coach messages."

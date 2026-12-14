@@ -4,11 +4,9 @@
 // The real one: Anthropic's Messages API. The key comes from ANTHROPIC_API_KEY (server env only) and
 // is never logged; usage (tokens in/out/cached) is logged per call so the cost is visible.
 import Anthropic from "@anthropic-ai/sdk";
+import { COACH_EFFORT, COACH_MAX_TOKENS, COACH_TIMEOUT_MS, coachLimits } from "../config";
 
 export const DEFAULT_COACH_MODEL = "claude-opus-5-5";
-/** Opus can be slow on a long context: one try, 30 s, then "Coach is resting". */
-export const COACH_TIMEOUT_MS = 30_000;
-export const COACH_MAX_TOKENS = 4_000;
 
 export interface CoachRequest {
   /** "user" or "demo": only used to label the usage log line. */
@@ -46,9 +44,9 @@ export function logUsage(model: string, route: string, u: Anthropic.Usage | unde
 }
 
 /** `fetch` is only for tests (a stub network): the real server never passes it. */
-export function anthropicModel(apiKey: string, model = DEFAULT_COACH_MODEL, opts: { fetch?: typeof fetch } = {}): CoachModel {
-  // maxRetries 0: a retry would double the wait past 30 s. A failure shows the "resting" line instead.
-  const client = new Anthropic({ apiKey, timeout: COACH_TIMEOUT_MS, maxRetries: 0, ...(opts.fetch ? { fetch: opts.fetch } : {}) });
+export function anthropicModel(apiKey: string, model = DEFAULT_COACH_MODEL, opts: { fetch?: typeof fetch; timeoutMs?: number } = {}): CoachModel {
+  // maxRetries 0: a retry would double the wait past the timeout. A failure shows the "resting" line instead.
+  const client = new Anthropic({ apiKey, timeout: opts.timeoutMs ?? COACH_TIMEOUT_MS, maxRetries: 0, ...(opts.fetch ? { fetch: opts.fetch } : {}) });
   return {
     name: model,
     async send(req) {
@@ -56,7 +54,7 @@ export function anthropicModel(apiKey: string, model = DEFAULT_COACH_MODEL, opts
         model,
         max_tokens: COACH_MAX_TOKENS,
         // Opus 5.5 defaults to medium; set it so a default change can't silently move cost.
-        output_config: { effort: "medium" },
+        output_config: { effort: COACH_EFFORT },
         system: req.system,
         tools: req.tools,
         messages: req.messages,
@@ -71,5 +69,5 @@ export function anthropicModel(apiKey: string, model = DEFAULT_COACH_MODEL, opts
 export function coachModelFromEnv(env: Record<string, string | undefined> = process.env): CoachModel | undefined {
   const key = env.ANTHROPIC_API_KEY?.trim();
   if (!key) return undefined;
-  return anthropicModel(key, env.COACH_MODEL?.trim() || DEFAULT_COACH_MODEL);
+  return anthropicModel(key, env.COACH_MODEL?.trim() || DEFAULT_COACH_MODEL, { timeoutMs: coachLimits(env).timeoutMs });
 }

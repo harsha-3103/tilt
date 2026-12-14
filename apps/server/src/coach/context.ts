@@ -6,6 +6,8 @@
 //   buildContext()  this trader, this turn (findings, active rules, weather, counts, starter answers)
 import { FACTS, findingBadge, readback, type Action, type FactId, type Findings, type FiredRule, type Rule } from "@tilt/core";
 import { factCeiling, OFFERED_FACTS } from "./policy";
+import { ACTIVITY_DAYS, ACTIVITY_MAX } from "../config";
+export { ACTIVITY_DAYS, ACTIVITY_MAX };
 
 export interface WeatherSummary {
   price: number;
@@ -24,10 +26,6 @@ export interface ContextInput {
   activity?: ActivityInput;
 }
 
-/** How far back the coach looks at verdicts and rule changes. */
-export const ACTIVITY_DAYS = 30;
-/** At most this many of each, newest first: keeps the context (and the bill) small. */
-export const ACTIVITY_MAX = 30;
 
 /** Stored rows the coach reads about recent behaviour (all from the database, nothing live). */
 export interface ActivityInput {

@@ -13,6 +13,8 @@ export * from "./rules/check";
 export * from "./rules/tx-safety";
 export * from "./freshness";
 export * from "./coach-types";
+export * from "./limits";
+export { JUPITER_USD_SCALE } from "./adapters/jupiter/units";
 export { readback } from "./rules/readback";
 export { DEMO_RULES } from "./rules/demo";
 export { compareRules, implies, type RuleChange } from "./rules/compare";

@@ -8,9 +8,8 @@ import { systemBlocks, TOOLS } from "./prompt";
 import { buildCard, cardNumbers } from "./proposals";
 import { Allowed, collectNumbers, numbersIn, strip, unbacked } from "./guard";
 import type { CoachModel } from "./model";
+import { CANT_TRACK_WISH_CHARS, COACH_MAX_ROUNDS as MAX_ROUNDS } from "../config";
 
-/** Model rounds per attempt: the first answer, plus up to 2 rounds after tool results. */
-export const MAX_ROUNDS = 3;
 
 export interface TurnInput {
   model: CoachModel | undefined;
@@ -68,7 +67,7 @@ async function attempt(i: TurnInput, model: CoachModel, correction?: string): Pr
         });
       } else if (b.name === "cant_track") {
         const input = (b.input ?? {}) as { wish?: unknown; closestFact?: unknown };
-        const wish = typeof input.wish === "string" ? input.wish.slice(0, 500) : "";
+        const wish = typeof input.wish === "string" ? input.wish.slice(0, CANT_TRACK_WISH_CHARS) : "";
         if (wish) out.cantTrack.push({ wish, closestFact: typeof input.closestFact === "string" ? input.closestFact : null });
         results.push({ type: "tool_result", tool_use_id: b.id, content: "Logged for the team." });
       } else {

@@ -8,10 +8,9 @@ import { Hono } from "hono";
 import type { AssetFreshness } from "@tilt/core";
 import { WEATHER_MAX_AGE_MS, weatherInput, type WeatherJob } from "../jobs/marketWeather";
 import { ATTRIBUTION, COIN_IDS } from "../services/coingecko";
+import { RATE_LIMITER_MAX_KEYS, WEATHER_CACHE_MS, WEATHER_RATE_MAX, WEATHER_RATE_WINDOW_MS } from "../config";
+export { WEATHER_CACHE_MS, WEATHER_RATE_MAX, WEATHER_RATE_WINDOW_MS };
 
-export const WEATHER_CACHE_MS = 60_000;
-export const WEATHER_RATE_WINDOW_MS = 60_000;
-export const WEATHER_RATE_MAX = 30;
 
 export interface PublicWeather {
   /** The newest hour across assets, ms (0 = nothing stored yet). */
@@ -45,7 +44,7 @@ export function publicWeather(rows: Awaited<ReturnType<WeatherJob["latest"]>>, n
 export function rateLimiter(max: number, windowMs: number) {
   const hits = new Map<string, { start: number; n: number }>();
   return (ip: string, now: number): boolean => {
-    if (hits.size > 10_000) for (const [k, v] of hits) if (now - v.start >= windowMs) hits.delete(k); // keep memory bounded
+    if (hits.size > RATE_LIMITER_MAX_KEYS) for (const [k, v] of hits) if (now - v.start >= windowMs) hits.delete(k); // keep memory bounded
     const h = hits.get(ip);
     if (!h || now - h.start >= windowMs) {
       hits.set(ip, { start: now, n: 1 });

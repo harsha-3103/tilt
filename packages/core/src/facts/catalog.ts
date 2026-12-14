@@ -2,6 +2,7 @@
 // A rule may only name a fact from here, the schema checks values against `range`/`values`,
 // and readback.ts turns `subject` into English. Add a fact here first, then compute it in compute.ts.
 import type { ActionType } from "../action";
+import { SIZE_RATIO_MIN, SIZE_RATIO_WINDOW, T3_CHASE } from "../engine/constants";
 
 export const FACT_IDS = [
   "action_type",
@@ -251,7 +252,7 @@ const defs: FactDef[] = [
     range: { min: 0, max: 1000 },
     onlyFor: ["open"],
     subject: "my opening size compared to my usual",
-    description: "Opening size divided by the median of my previous (up to 19) opening sizes. Needs 5 earlier openings.",
+    description: `Opening size divided by the median of my previous (up to ${SIZE_RATIO_WINDOW}) opening sizes. Needs ${SIZE_RATIO_MIN} earlier openings.`,
   },
   {
     id: "chase_z", category: "Momentum", verified: true, label: "chase score",
@@ -260,7 +261,7 @@ const defs: FactDef[] = [
     range: { min: -100, max: 100 },
     onlyFor: ["open", "add"],
     subject: "how hard I'm chasing the last hour's move",
-    description: "The last hour's move in my direction, in units of normal hourly volatility. Above 2 = chasing. CoinGecko.",
+    description: `The last hour's move in my direction, in units of normal hourly volatility. Above ${T3_CHASE} = chasing. CoinGecko.`,
   },
   {
     id: "no_stop_at_open", category: "Discipline", verified: true, label: "no stop at open",

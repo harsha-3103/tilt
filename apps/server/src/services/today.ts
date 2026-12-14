@@ -15,11 +15,10 @@ import {
   type TodaySummary,
 } from "@tilt/core";
 import type { Rpc } from "./helius";
+import { MAX_TXS_PER_POSITION, TODAY_PAGE, TODAY_TTL_MS } from "../config";
+export { MAX_TXS_PER_POSITION, TODAY_TTL_MS };
 
-export const TODAY_TTL_MS = 60_000;
-const PAGE = 100;
-/** Most transactions we read per position account before giving up on a long-running trade. */
-export const MAX_TXS_PER_POSITION = 500;
+const PAGE = TODAY_PAGE;
 
 /** `lastCloseAt`: the newest close today (any result), so the record job can tell a new trade closed. */
 export type TodayAnswer = { summary: TodaySummary; lastCloseAt?: number; reason?: undefined } | { summary?: undefined; lastCloseAt?: undefined; reason: string };

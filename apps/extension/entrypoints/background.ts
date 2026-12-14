@@ -13,13 +13,9 @@ import { JUP_MATCHES, type CoachAnswer, type CoachCall, type DoorwayContext, typ
 import { coachCall, fetchContext, fetchMe, postVerdict, ServerError, SignedOutError, signOutOnServer } from "../lib/server";
 import { timeZone, toDoorwayContext, withLocalPositions, type LocalPositions } from "../lib/sync";
 import type { VerdictReport } from "../lib/verdict-report";
+import { CONTEXT_ALARM_MINUTES, MAX_CONTEXT_AGE_MS, MAX_QUEUED_VERDICTS, MIN_REFRESH_GAP_MS } from "../lib/config";
 
 const ALARM = "sync-context";
-/** A jup.ag tab loading triggers a refresh, but not more often than this (several tabs, reloads). */
-const MIN_REFRESH_GAP_MS = 5_000;
-/** A cached context older than this has its prices and market dropped: better "missing" than stale. */
-const MAX_CONTEXT_AGE_MS = 5 * 60_000;
-const MAX_QUEUED_VERDICTS = 200;
 
 // ---- storage ----
 // local   = survives browser restarts: the session, the Demo switch, verdicts not sent yet.
@@ -229,7 +225,7 @@ async function acceptSession(token: string): Promise<{ ok: true; wallet: string 
 }
 
 export default defineBackground(() => {
-  browser.alarms.create(ALARM, { periodInMinutes: 1 });
+  browser.alarms.create(ALARM, { periodInMinutes: CONTEXT_ALARM_MINUTES });
   browser.alarms.onAlarm.addListener((a) => {
     if (a.name === ALARM) void refresh();
   });

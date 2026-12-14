@@ -7,11 +7,12 @@
 import { z } from "zod";
 import { compareRules, FACTS, readback, RuleSchema, type CoachCard, type Outcome, type Rule, type RuleDraft } from "@tilt/core";
 import { isStronger, outcomesUpTo, ruleCeiling } from "./policy";
+import { CARD_WHY_CHARS } from "../config";
 
 const Draft = RuleSchema.omit({ id: true, createdAt: true, updatedAt: true });
 export const ProposalInput = Draft.extend({
   replacesRuleId: z.string().min(1).optional(),
-  why: z.string().max(300).default(""),
+  why: z.string().max(CARD_WHY_CHARS).default(""),
 });
 
 export type CardResult = { ok: true; card: CoachCard } | { ok: false; error: string };

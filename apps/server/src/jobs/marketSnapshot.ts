@@ -21,27 +21,18 @@ import { desc } from "drizzle-orm";
 import type { AssetMarket, MarketSnapshot } from "@tilt/core";
 import type { Db } from "../db/client";
 import { marketSnapshots, type SnapshotPart } from "../db/schema";
-import { COIN_IDS, UNDERLYINGS_PER_PAGE, type CoinGecko, type Underlying } from "../services/coingecko";
+import { COIN_IDS, type CoinGecko, type Underlying } from "../services/coingecko";
+import { CHART_PRICE_TOLERANCE_MS, IDLE_AFTER_MS, MAX_UNDERLYING_PAGES, REFRESH_MS, TICK_MS, UNDERLYINGS_PER_PAGE } from "../config";
+export { IDLE_AFTER_MS, REFRESH_MS, TICK_MS };
 
 const MIN = 60_000;
-export const REFRESH_MS: Record<SnapshotPart, number> = {
-  prices: 1 * MIN,
-  charts: 5 * MIN,
-  derivatives: 5 * MIN,
-  trending: 15 * MIN,
-  fearGreed: 60 * MIN,
-};
-export const TICK_MS = MIN;
-export const IDLE_AFTER_MS = 10 * MIN;
-/** Safety cap on derivatives pages (about 250 coins each). */
-const MAX_UNDERLYING_PAGES = 10;
 
 type Point = [ms: number, price: number];
 
 // ---------- pure calculations (unit-tested) ----------
 
 /** The chart price at time t: the last point at or before t, if it's within `toleranceMs` of t. */
-export function priceAt(chart: Point[], t: number, toleranceMs = 10 * MIN): number | undefined {
+export function priceAt(chart: Point[], t: number, toleranceMs = CHART_PRICE_TOLERANCE_MS): number | undefined {
   let best: Point | undefined;
   for (const p of chart) if (p[0] <= t && (!best || p[0] > best[0])) best = p;
   return best && t - best[0] <= toleranceMs ? best[1] : undefined;

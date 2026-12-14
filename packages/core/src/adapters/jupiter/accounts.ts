@@ -2,11 +2,12 @@
 //   Position        = one open (or empty, size 0) position. The account is reused for the next trade.
 //   PositionRequest = a pending order. Stops and targets are "Trigger" requests.
 // No network here: the server fetches the bytes (Helius) and core turns them into plain numbers.
+import { JUPITER_USD_SCALE } from "./units";
 import type { Side } from "../../action";
 import { anchorTag, decodeStruct } from "./decode";
 import { custodyByAddress } from "./markets";
 
-const USD = 1e6; // Jupiter stores USD amounts and prices with 6 decimals
+const USD = JUPITER_USD_SCALE; // Jupiter stores USD amounts and prices with 6 decimals
 const usd = (v: unknown) => Number(v) / USD;
 
 export const POSITION_TAG = anchorTag("account", "Position");

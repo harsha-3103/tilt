@@ -13,10 +13,10 @@ import { MAX_HISTORY_TXS, parseTx, positionPdas, type engine, type HistoryInfo, 
 import type { Db } from "../db/client";
 import { perpsTxs } from "../db/schema";
 import type { Rpc } from "./helius";
+import { HISTORY_PAGE, HISTORY_PARALLEL } from "../config";
 
-const PAGE = 1000;
-/** Parallel getTransaction calls. Helius's plan allows more; this keeps bursts polite. */
-const PARALLEL = 8;
+const PAGE = HISTORY_PAGE;
+const PARALLEL = HISTORY_PARALLEL;
 
 interface SigInfo {
   signature: string;

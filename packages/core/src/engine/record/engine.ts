@@ -3,6 +3,7 @@
 // week-stratified permutation → BH over all 8 → stability → label → coach JSON + sentence.
 import type { Episode } from "./episodes";
 import type { EpisodeFacts } from "../behaviour/episode-facts";
+import { FG_EXTREME_FEAR_MAX, FG_EXTREME_GREED_MIN, T1_WINDOW_MIN, T2_MULTIPLE, T3_CHASE, T5_LOSSES } from "../constants";
 import { baseRate, benjaminiHochberg, comparisonScore, M, permutationTest, rng, shrunk, tStat, weekStart, type Obs, type PermResult } from "./stats";
 
 /**
@@ -17,14 +18,14 @@ export const DESCRIPTIVE_ONLY: readonly TestId[] = ["T4", "T5"];
 export const OBSERVATION_ONLY_NOTE = "Shown for your information; this one can't be fairly tested on history.";
 
 export const TESTS = [
-  { id: "T1", key: "t1", name: "cooldown", cond: "opened within 15 min of a losing close" },
-  { id: "T2", key: "t2", name: "size jump", cond: "opened at 2× or more your usual size" },
-  { id: "T3", key: "t3", name: "chase", cond: "opened chasing a strong 1-hour move (chase_z > 2)" },
+  { id: "T1", key: "t1", name: "cooldown", cond: `opened within ${T1_WINDOW_MIN} min of a losing close` },
+  { id: "T2", key: "t2", name: "size jump", cond: `opened at ${T2_MULTIPLE}× or more your usual size` },
+  { id: "T3", key: "t3", name: "chase", cond: `opened chasing a strong 1-hour move (chase_z > ${T3_CHASE})` },
   { id: "T4", key: "t4", name: "no stop at open", cond: "opened without a stop" },
-  { id: "T5", key: "t5", name: "loss streak today", cond: "opened after 2 or more losing closes the same day" },
+  { id: "T5", key: "t5", name: "loss streak today", cond: `opened after ${T5_LOSSES} or more losing closes the same day` },
   { id: "T6", key: "t6", name: "volatility high", cond: "opened in high volatility" },
   { id: "T7", key: "t7", name: "against the trend", cond: "opened against the trend" },
-  { id: "T8", key: "t8", name: "extreme mood", cond: "opened when Fear & Greed was extreme (≤ 30 or ≥ 71)" },
+  { id: "T8", key: "t8", name: "extreme mood", cond: `opened when Fear & Greed was extreme (≤ ${FG_EXTREME_FEAR_MAX} or ≥ ${FG_EXTREME_GREED_MIN})` },
 ] as const;
 export type TestId = (typeof TESTS)[number]["id"];
 

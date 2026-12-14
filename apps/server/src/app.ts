@@ -12,8 +12,8 @@ import { DEMO_COACH_PATH, demoCoachRoutes } from "./routes/demo-coach";
 import { ruleRoutes } from "./routes/rules";
 import { verdictRoutes } from "./routes/verdicts";
 import { weatherRoutes } from "./routes/weather";
+import { HEALTH_DB_TIMEOUT_MS } from "./config";
 
-export const HEALTH_DB_TIMEOUT_MS = 2_000;
 
 /** `select 1`, but give up after HEALTH_DB_TIMEOUT_MS so a hung connection can't stall /health. */
 async function dbAnswers(db: Db): Promise<boolean> {

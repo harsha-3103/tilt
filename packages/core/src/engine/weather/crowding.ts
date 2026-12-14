@@ -5,6 +5,8 @@
 // addendum Q2 (largest-OI ticker per venue; venue weight = its total OI for the asset).
 // Pure: no I/O.
 
+import { DERIV_STALE_MS, minutesText } from "../constants";
+
 /** Predicted-rate venues used for F (keyed by CoinGecko exchange_id), all 8-hour funding. */
 export const PREDICTED_VENUES: Record<string, string> = {
   binance_futures: "Binance",
@@ -24,7 +26,8 @@ export const WEIGHT_CAP = 0.4;
 /** v2.4 phase-1 levels, used only to word the reading ("high", "negative"). */
 export const HIGH_FUNDING = 0.03;
 export const NEGATIVE_FUNDING = -0.01;
-export const DERIV_STALE_MS = 15 * 60_000;
+/** Spec v2.4 "Failure modes" (derivatives 15 min): defined once in ../constants, shared with the server. */
+export { DERIV_STALE_MS };
 
 export interface TickerIn {
   exchangeId: string;
@@ -127,7 +130,7 @@ function venueRow(exchangeId: string, name: string, intervalH: number, tks: Tick
   const rep = [...tks].sort((a, b) => (b.openInterestUsd ?? 0) - (a.openInterestUsd ?? 0))[0]!;
   const row: VenueRow = { venue: name, exchangeId, symbol: rep.symbol, intervalH, rawRate: rep.fundingRate, rate8h: null, clipped: false, oiUsd: oi, rawShare: null, weight: null, included: false, why: "" };
   if (rep.fundingRate === null || !Number.isFinite(rep.fundingRate)) row.why = "no funding value";
-  else if (rep.lastTradedAt !== null && fetchedAt - rep.lastTradedAt > DERIV_STALE_MS) row.why = "stale: last trade > 15 min before the snapshot";
+  else if (rep.lastTradedAt !== null && fetchedAt - rep.lastTradedAt > DERIV_STALE_MS) row.why = `stale: last trade > ${minutesText(DERIV_STALE_MS)} before the snapshot`;
   else {
     const c = to8h(rep.fundingRate, intervalH);
     row.rate8h = c.v;
@@ -168,7 +171,7 @@ export function crowdingInfo(input: { tickers: TickerIn[]; t: number; fetchedAt:
 
   const label = `Info only · coverage ${coverage === null ? "unknown" : `${(coverage * 100).toFixed(0)}%`} of reported OI`;
   const base = { venues: rows, venuesUsed: inc.length, crossCheck, coverage, predictedOi, allOi, dOI24: input.dOI24, label };
-  if (Math.abs(input.t - input.fetchedAt) > DERIV_STALE_MS) return { ...base, reading: "unknown", F: null, why: "stale derivatives data (> 15 min)" };
+  if (Math.abs(input.t - input.fetchedAt) > DERIV_STALE_MS) return { ...base, reading: "unknown", F: null, why: `stale derivatives data (> ${minutesText(DERIV_STALE_MS)})` };
   if (inc.length < MIN_VENUES) return { ...base, reading: "unknown", F: null, why: `only ${inc.length} of the 4 predicted-rate venues usable (need ${MIN_VENUES})` };
 
   const w = capWeights(inc.map((r) => r.oiUsd));

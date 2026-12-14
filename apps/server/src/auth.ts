@@ -10,9 +10,9 @@ import { z } from "zod";
 import { APP_NAME } from "@tilt/core";
 import type { Db } from "./db/client";
 import { authNonces, sessions, users } from "./db/schema";
+import { NONCE_TTL_MS, SESSION_TTL_MS } from "./config";
+export { NONCE_TTL_MS, SESSION_TTL_MS };
 
-export const NONCE_TTL_MS = 5 * 60_000;
-export const SESSION_TTL_MS = 7 * 24 * 3_600_000;
 
 export interface AuthConfig {
   /** Shown in the message and checked by careful wallets: "<domain> wants you to sign in". */
