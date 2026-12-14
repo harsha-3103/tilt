@@ -6,7 +6,7 @@ import { defineContentScript } from "wxt/utils/define-content-script";
 import { APP_NAME, type Action, type FactPosition } from "@tilt/core";
 import { decide, pauseRuleIds, releases, type ActionResult, type Decision } from "../lib/decide";
 import { FROM_BRIDGE, FROM_DOORWAY, JUP_MATCHES, type BridgeMessage, type DoorwayContext, type DoorwayMessage } from "../lib/messages";
-import { firedViews } from "../lib/fired";
+import { cardReceipt, firedViews } from "../lib/fired";
 import { passReadyText } from "../lib/labels";
 import { PassBook } from "../lib/pass";
 import { applySigned } from "../lib/positions";
@@ -74,7 +74,10 @@ export default defineContentScript({
       }
       // "released" = handed to the wallet. The trader may still reject it in Phantom.
       report(d, now, "released");
-      if (d.kind === "remind") showCard({ kind: "remind", at: lastClick, items: fired(d.results, "remind") });
+      if (d.kind === "remind") {
+        const items = fired(d.results, "remind");
+        showCard({ kind: "remind", at: lastClick, items, receipt: receipt(items) });
+      }
       else if (d.kind === "unreadable") showCard({ kind: "toast", text: `${APP_NAME} couldn't read this trade.` });
 
       const result = await run(); // throws if the trader rejects in the wallet: then nothing changed
@@ -84,7 +87,8 @@ export default defineContentScript({
 
     function showVerdictCard(d: Decision) {
       if (d.kind === "block") {
-        showCard({ kind: "block", items: fired(d.results, "block") });
+        const items = fired(d.results, "block");
+        showCard({ kind: "block", items, receipt: receipt(items) });
         return;
       }
       // Pause: Proceed grants one pass per paused action, then the trader clicks Jupiter again.
@@ -95,6 +99,7 @@ export default defineContentScript({
       showCard({
         kind: "pause",
         items,
+        receipt: receipt(items),
         onProceed: (reason) => {
           passes.grant(
             paused.map((r) => ({ action: r.action, ruleIds: pauseRuleIds(r.verdict) })),
@@ -111,6 +116,11 @@ export default defineContentScript({
     /** The rules behind this card, with their sentence and the trader's own words. */
     function fired(results: ActionResult[], outcome: "remind" | "pause" | "block"): FiredView[] {
       return firedViews(results, outcome, ctx?.rules ?? []);
+    }
+
+    /** One line from the trader's record, from receipts the background already cached. Display only. */
+    function receipt(items: FiredView[]): string | undefined {
+      return cardReceipt(items, ctx?.rules ?? [], ctx?.receipts);
     }
 
     // Keep cached positions in step with a signed trade right away, so a quick follow-up (set a

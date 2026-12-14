@@ -22,10 +22,11 @@ export interface FiredView {
   reason: string;
 }
 
+/** `receipt`: one line from the trader's own record (lib/fired.ts cardReceipt). Display only. */
 export type CardSpec =
-  | { kind: "remind"; at: { x: number; y: number }; items: FiredView[] }
-  | { kind: "pause"; items: FiredView[]; onProceed: (reason: string) => void; onCancel: () => void }
-  | { kind: "block"; items: FiredView[] }
+  | { kind: "remind"; at: { x: number; y: number }; items: FiredView[]; receipt?: string }
+  | { kind: "pause"; items: FiredView[]; receipt?: string; onProceed: (reason: string) => void; onCancel: () => void }
+  | { kind: "block"; items: FiredView[]; receipt?: string }
   | { kind: "toast"; text: string };
 
 /** Characters the trader must write before Proceed unlocks. */
@@ -38,7 +39,7 @@ export function Card({ spec, onClose }: { spec: CardSpec; onClose: () => void })
     case "pause":
       return <SlowDown spec={spec} onClose={onClose} />;
     case "block":
-      return <Blocked items={spec.items} onClose={onClose} />;
+      return <Blocked items={spec.items} receipt={spec.receipt} onClose={onClose} />;
     case "toast":
       return <Toast text={spec.text} onClose={onClose} />;
   }
@@ -54,6 +55,16 @@ function Rules({ items }: { items: FiredView[] }) {
           <div className="mt-1 text-zinc-400">Now: {f.reason}</div>
         </div>
       ))}
+    </div>
+  );
+}
+
+/** The receipt: counts from the trader's record, the record panel's label, "not proof". Built by code, never AI. */
+function Receipt({ text }: { text?: string }) {
+  if (!text) return null;
+  return (
+    <div data-testid="receipt" className="mt-2 rounded-lg border border-zinc-700 px-3 py-2 text-xs text-zinc-300">
+      {text}
     </div>
   );
 }
@@ -90,6 +101,7 @@ function SlowDown({ spec, onClose }: { spec: Extract<CardSpec, { kind: "pause" }
   return (
     <Modal title="Slow down" tone="amber">
       <Rules items={spec.items} />
+      <Receipt text={spec.receipt} />
       <label className="mt-4 block text-zinc-300">Why are you taking this trade anyway?</label>
       <textarea
         autoFocus
@@ -126,10 +138,11 @@ function SlowDown({ spec, onClose }: { spec: Extract<CardSpec, { kind: "pause" }
   );
 }
 
-function Blocked({ items, onClose }: { items: FiredView[]; onClose: () => void }) {
+function Blocked({ items, receipt, onClose }: { items: FiredView[]; receipt?: string; onClose: () => void }) {
   return (
     <Modal title="Blocked" tone="red">
       <Rules items={items} />
+      <Receipt text={receipt} />
       <button onClick={onClose} className="mt-4 w-full rounded-lg bg-zinc-700 px-3 py-2 font-medium text-zinc-100 hover:bg-zinc-600">
         Close
       </button>
@@ -152,7 +165,8 @@ function Remind({ spec, onClose }: { spec: Extract<CardSpec, { kind: "remind" }>
   useCloseOnAnyClick(onClose);
   // Near the click, kept inside the window.
   const left = Math.max(8, Math.min(spec.at.x - 160, window.innerWidth - 340));
-  const top = spec.at.y + 16 + 200 > window.innerHeight ? Math.max(8, spec.at.y - 216) : spec.at.y + 16;
+  const h = spec.receipt ? 280 : 200; // rough card height; a receipt adds a few lines
+  const top = spec.at.y + 16 + h > window.innerHeight ? Math.max(8, spec.at.y - h - 16) : spec.at.y + 16;
   return (
     <div
       style={{ left, top }}
@@ -160,6 +174,7 @@ function Remind({ spec, onClose }: { spec: Extract<CardSpec, { kind: "remind" }>
     >
       <div className="mb-2 font-semibold text-sky-300">{APP_NAME} · Reminder</div>
       <Rules items={spec.items} />
+      <Receipt text={spec.receipt} />
       <Credit />
     </div>
   );

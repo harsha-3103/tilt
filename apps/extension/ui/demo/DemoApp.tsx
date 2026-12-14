@@ -7,13 +7,14 @@ import { APP_NAME } from "@tilt/core/name";
 import { FACTS } from "@tilt/core/catalog";
 import { findingBadge, OBSERVATION_ONLY_NOTE, readback, type Findings, type Rule } from "@tilt/core";
 import { pauseRuleIds, releases, type Decision } from "../../lib/decide";
-import { firedViews } from "../../lib/fired";
+import { cardReceipt, firedViews } from "../../lib/fired";
 import { PassBook } from "../../lib/pass";
 import { DEMO_PAGE_RULES } from "@tilt/core/demo-rules";
 import { DEMO_ACCOUNT_USD, SCENARIOS, runScenario, runTicket, type DemoMarket, type Scenario, type Ticket } from "../../lib/demo-page/scenarios";
 import FINDINGS from "@tilt/core/demo/findings.json";
 import SNAPSHOT from "@tilt/core/demo/snapshot.json";
-import { Card, CardPlace, COINGECKO_CREDIT, type CardSpec } from "../cards";
+import { Card, CardPlace, COINGECKO_CREDIT, type CardSpec, type FiredView } from "../cards";
+import type { DoorwayContext } from "../../lib/messages";
 import { DemoCoach } from "./DemoCoach";
 import { DEMO_TICKET_LEVERAGE, DEMO_TICKET_MAX_SIZE_USD, DEMO_WEATHER_TIMEOUT_MS } from "../../lib/config";
 
@@ -73,19 +74,26 @@ export function DemoApp({ weatherUrl, coachUrl }: { weatherUrl: string; coachUrl
     void loadMarket(weatherUrl).then(setMarket);
   }, [weatherUrl]);
 
-  function show(label: string, decide: () => { decision: Decision; ctx: { rules: Rule[] }; simulated?: boolean }, exit?: boolean) {
+  function show(label: string, decide: () => { decision: Decision; ctx: Pick<DoorwayContext, "rules" | "receipts">; simulated?: boolean }, exit?: boolean) {
     const go = () => {
       const { decision, ctx, simulated } = decide();
       const again = () => go();
       setRun({ label, decision, rules: ctx.rules, exit, simulated, again });
       setPassReady(false);
       const views = (o: "remind" | "pause" | "block") => firedViews(decision.results, o, ctx.rules);
-      if (decision.kind === "block") setCard({ kind: "block", items: views("block") });
+      // Same lookup as the doorway: the card's one receipt line from the (demo) trader's record.
+      const receipt = (items: FiredView[]) => cardReceipt(items, ctx.rules, ctx.receipts);
+      if (decision.kind === "block") {
+        const items = views("block");
+        setCard({ kind: "block", items, receipt: receipt(items) });
+      }
       else if (decision.kind === "pause") {
         const paused = decision.results.filter((r) => r.verdict.verdict === "pause" && !r.passed);
+        const items = views("pause");
         setCard({
           kind: "pause",
-          items: views("pause"),
+          items,
+          receipt: receipt(items),
           onProceed: () => {
             // Same as the doorway: one pass per paused action, then the trader tries again.
             passes.current.grant(paused.map((r) => ({ action: r.action, ruleIds: pauseRuleIds(r.verdict) })), Date.now());
@@ -94,7 +102,10 @@ export function DemoApp({ weatherUrl, coachUrl }: { weatherUrl: string; coachUrl
           },
           onCancel: () => undefined,
         });
-      } else if (decision.kind === "remind") setCard({ kind: "remind", at: lastClick.current, items: views("remind") });
+      } else if (decision.kind === "remind") {
+        const items = views("remind");
+        setCard({ kind: "remind", at: lastClick.current, items, receipt: receipt(items) });
+      }
       // Nothing fired: no rule card, so a short pop-up says what would happen.
       else setCard({ kind: "toast", text: `Checker: ${decision.kind}. ${exit && releases(decision.kind) ? `${EXIT_LINE}. ` : ""}${WALLET_LINE}.` });
       setFlash(Date.now());

@@ -293,3 +293,16 @@ No behaviour changed here: every value is the same as before. Each number now ha
 
 Read first: `packages/core/src/engine/constants.ts`.
 Try it: set `COACH_DAILY_LIMIT=3` in your `.env`, restart the server and send the coach 4 messages. The 4th gets "That's today's 3 coach messages."
+
+## Receipts: one line from your record on the card
+
+When a rule fires, the card can add ONE line from your own record about the same behaviour, for example on the cooldown card: "Your record: trades opened within 15 min of a losing close: 13 of 17 had a severe loss (76%), vs 25 of 217 otherwise (12%). Pattern. An observation from your history, not proof." It's display only: the verdict, the maths and the thresholds are untouched.
+
+- **Which rules get one:** only rules on a fact that has a record test: cooldown_min → T1, size_ratio → T2, chase_z → T3, no_stop_at_open → T4, losses_today → T5, volatility → T6, trend → T7, mood → T8 (`RECEIPT_TESTS`). A rule on risk_pct or leverage never gets one.
+- **When:** only when the record panel's badge is "pattern", "early sign" or "observation only" (on the card shortened to "Observation only: can't be fairly tested on history."; the long caption stays in the record panel). All three mean the group did worse: `findingBadge` already says "no link" when it didn't. "No link", "not enough data" and "nothing to compare" show nothing.
+- **Text:** built by code from the counts, the same badge as the record panel and the same "not proof" tail. Never by the AI.
+- **Speed:** the background turns the server's findings into one line per fact once per sync (`toDoorwayContext` → `context.receipts`). At click time the card only looks a line up. No findings cached (no record yet, older server, broken JSON) = no line. It fails open.
+- **Data flow:** `/v1/context` `findings.json` → `receiptsByFact()` (background) → `DoorwayContext.receipts` → `cardReceipt()` (doorway, demo page) → `<Receipt>` on the card.
+
+Read first: `packages/core/src/engine/receipts.ts`, then `cardReceipt` in `apps/extension/lib/fired.ts`.
+Try it: drop `"early sign"` from `SHOWN` in `receipts.ts`, so only patterns and observations get a receipt. The early-sign test in `packages/core/test/receipts.test.ts` fails and shows you what changed.
