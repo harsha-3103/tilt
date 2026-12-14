@@ -7,8 +7,8 @@ import { DEMO_PAGE_RULES } from "@tilt/core/demo-rules";
 import { Allowed, collectNumbers, numbersIn, strip, unbacked } from "../src/coach/guard";
 import { factCeiling, ruleCeiling } from "../src/coach/policy";
 import { buildCard } from "../src/coach/proposals";
-import { buildContext, dataSufficiency } from "../src/coach/context";
-import { runTurn, type TurnInput } from "../src/coach/coach";
+import { activeCooldowns, activityBlock, buildContext, dataSufficiency, NOT_AVAILABLE, type ActivityInput } from "../src/coach/context";
+import { relatedCards, runTurn, type TurnInput } from "../src/coach/coach";
 import { STABLE_SYSTEM, systemBlocks, TOOLS } from "../src/coach/prompt";
 import { coachModelFromEnv } from "../src/coach/model";
 import { FakeModel, leverageRule, type Step } from "./coach-fake";
@@ -135,6 +135,61 @@ describe("context", () => {
   });
 });
 
+describe("recent activity (stored rows only)", () => {
+  const NOW = Date.parse("2026-12-15T12:00:00Z");
+  const cooldown = DEMO_PAGE_RULES.find((r) => r.id === "demo-cooldown")!; // cooldown_min < 15
+  const fired = { ruleId: cooldown.id, then: "pause" as const, reason: "time since last losing close is 6 min", traderWords: cooldown.traderWords };
+  const a: ActivityInput = {
+    now: NOW,
+    verdicts: [
+      { decidedAt: NOW - 3_600_000, verdict: "pause", choice: "proceeded", reason: "I'm sure this one is different", fired: [fired], actions: [{ type: "open", asset: "SOL" }] },
+      { decidedAt: NOW - 2 * 86_400_000, verdict: "pause", choice: "cancelled", reason: null, fired: [fired], actions: [{ type: "open", asset: "SOL" }] },
+      { decidedAt: NOW - 3 * 86_400_000, verdict: "remind", choice: "released", reason: null, fired: [], actions: [{ type: "open", asset: "ETH" }] },
+    ],
+    ruleChanges: [{ at: NOW - 5 * 86_400_000, kind: "loosen", ruleId: cooldown.id, oldRule: { ...cooldown, if: [{ fact: "cooldown_min", op: "<", value: 30 }] }, newRule: cooldown, reason: "30 minutes felt too long" }],
+    lastLosingCloseAt: NOW - 6 * 60_000,
+    recordComputedAt: NOW - 10 * 60_000,
+  };
+
+  it("pauses with the typed reason and the trader's choice; counts", () => {
+    const b = activityBlock(a, DEMO_PAGE_RULES);
+    expect(b.pausesAndOverrides.counts).toEqual({ paused: 2, blocked: 0, reminded: 1, tradedAnyway: 1, cancelled: 1 });
+    expect(b.pausesAndOverrides.recent[0]).toMatchObject({ verdict: "pause", outcome: "traded anyway (typed a reason)", typedReason: "I'm sure this one is different", market: ["SOL"] });
+    expect(b.pausesAndOverrides.recent[0]!.rules[0]!.rule).toContain("time since my last losing trade closed is below 15 min");
+  });
+
+  it("rule activity: before -> after readbacks, the reason, and overrides since the change", () => {
+    const [c] = activityBlock(a, DEMO_PAGE_RULES).ruleActivity;
+    expect(c).toMatchObject({ change: "loosen", reason: "30 minutes felt too long", overridesSinceChange: 1 });
+    expect(c!.before).toContain("30 min");
+    expect(c!.after).toContain("15 min");
+  });
+
+  it("live state from stored data: minutes since the last losing close and the cooldown still running", () => {
+    const b = activityBlock(a, DEMO_PAGE_RULES);
+    expect(b.liveState).toMatchObject({ minutesSinceLastLosingClose: 6, activeCooldowns: [{ ruleId: "demo-cooldown", minutesLeft: 9 }] });
+    expect(b.liveState.lastLosingCloseSource).toContain("a loss after that isn't seen");
+    expect(activeCooldowns(DEMO_PAGE_RULES, NOW - 20 * 60_000, NOW)).toEqual([]); // over
+    expect(activeCooldowns(DEMO_PAGE_RULES, null, NOW)).toEqual([]); // no loss known
+  });
+
+  it("says exactly what isn't stored instead of guessing", () => {
+    expect(activityBlock(a, DEMO_PAGE_RULES).notAvailable).toEqual(NOT_AVAILABLE);
+    expect(NOT_AVAILABLE.join(" ")).toMatch(/today's trading damage.*open positions.*result of a trade/s);
+  });
+
+  it("the guard accepts the activity's numbers when quoted back", async () => {
+    const context = buildContext({ findings: FINDINGS, rules: DEMO_PAGE_RULES, weather: null, declarations: {}, activity: a });
+    const reply = "You traded anyway once in the last 30 days, 6 min after a losing close, with 9 min of cooldown left.";
+    const { run } = turn([{ text: reply }], { context });
+    expect((await run).reply).toBe(reply);
+  });
+
+  it("the demo has no activity, and says so", () => {
+    expect(ctx().recentActivity).toEqual({ note: "demo trader: no recorded pauses, overrides or rule changes" });
+  });
+});
+
 describe("one turn", () => {
   it("explain my record: numbers from the context pass untouched", async () => {
     const reply = "Trades opened within 15 min of a losing close: 13 of 17 (76%) had a severe loss, vs 25 of 217 (12%) otherwise. Label: pattern. An observation from your history, not proof.";
@@ -179,12 +234,32 @@ describe("one turn", () => {
     expect(results[0]!.is_error).toBe(true);
   });
 
-  it("I can't track that: logged, plus the closest rule", async () => {
-    const closest = { when: ["open"], if: [{ fact: "us_market_open", op: "=", value: true }], then: "pause", traderWords: "no Friday trading", why: "closest: US hours" };
-    const { run } = turn([{ text: "Tilt can't track weekdays yet.", tools: [{ name: "cant_track", input: { wish: "stop me trading on Fridays", closestFact: "us_market_open" } }, { name: "propose_rule", input: closest }] }, { text: "The closest I can do is US market hours." }], { userText: "Stop me trading on Fridays" });
+  it("I can't track that, nothing related (Fridays): logged, no card, even if the model tries one", async () => {
+    const marketHours = { when: ["open"], if: [{ fact: "us_market_open", op: "=", value: true }], then: "pause", traderWords: "no Friday trading", why: "" };
+    const { run } = turn([{ text: "Tilt can't track the day of the week yet. I've logged it.", tools: [{ name: "cant_track", input: { wish: "stop me trading on Fridays" } }, { name: "propose_rule", input: marketHours }] }, { text: "Logged for the team." }], { userText: "Stop me trading on Fridays" });
     const r = await run;
-    expect(r.cantTrack).toEqual([{ wish: "stop me trading on Fridays", closestFact: "us_market_open" }]);
-    expect(r.cards[0]).toMatchObject({ ceiling: "pause", options: ["remind", "pause"] });
+    expect(r.cantTrack).toEqual([{ wish: "stop me trading on Fridays", closestFact: null }]);
+    expect(r.cards).toEqual([]);
+  });
+
+  it("I can't track that, something genuinely related: the closest rule uses that fact", async () => {
+    const cooldown = { when: ["open", "add"], if: [{ fact: "cooldown_min", op: "<", value: 30 }], then: "pause", traderWords: "two losses and I chase", why: "closest: a wait after any losing close" };
+    const { run } = turn([{ text: "Tilt can't count losses in a row yet. The closest is a wait after a losing close.", tools: [{ name: "cant_track", input: { wish: "stop me after two losses in a row", closestFact: "cooldown_min" } }, { name: "propose_rule", input: cooldown }] }, { text: "Card ready." }], { userText: "Stop me after two losses in a row" });
+    const r = await run;
+    expect(r.cantTrack[0]!.closestFact).toBe("cooldown_min");
+    expect(r.cards).toHaveLength(1);
+    expect(r.cards[0]!.rule.if[0]!.fact).toBe("cooldown_min");
+  });
+
+  it("a card that doesn't use the named closest fact is dropped", () => {
+    const card = buildCard(leverageRule(), [], "c9");
+    if (!card.ok) throw new Error("fixture");
+    expect(relatedCards([card.card], [{ wish: "x", closestFact: "cooldown_min" }])).toEqual([]);
+    expect(relatedCards([card.card], [])).toHaveLength(1); // no cant_track: cards untouched
+  });
+
+  it("the prompt tells the model weekdays have no stand-in", () => {
+    expect(STABLE_SYSTEM.text).toContain("no fact measures that, so offer nothing");
   });
 
   it("no model, timeout, API error, refusal: resting, never a throw", async () => {

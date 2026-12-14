@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { COACH_RESTING, type CoachCard, type CoachTurn } from "@tilt/core";
-import { coachGuardLog, coachMessages, coachProposals, missingFactRequests, ruleChanges, rules, userDeclarations, users } from "../src/db/schema";
+import { coachGuardLog, coachMessages, coachProposals, missingFactRequests, recordFindings, ruleChanges, rules, userDeclarations, users, verdicts } from "../src/db/schema";
+import DEMO from "@tilt/core/demo/findings.json";
 import { COACH_DAILY_LIMIT } from "../src/routes/coach";
 import { DEMO_COACH_PATH, DEMO_PER_IP_PER_DAY, dailyCounter } from "../src/routes/demo-coach";
 import { anthropicModel, type CoachModel } from "../src/coach/model";
@@ -121,9 +122,11 @@ describe("coach: rule cards and Confirm", () => {
 
 describe("coach: logs, history, starter", () => {
   it("I can't track that: logged in missing_fact_requests", async () => {
-    const s = await setup(new FakeModel([{ text: "Tilt can't track weekdays yet.", tools: [{ name: "cant_track", input: { wish: "no trading on Fridays", closestFact: "us_market_open" } }] }, { text: "That's logged." }]));
-    await s.say("Stop me trading on Fridays");
-    expect(await s.db.select().from(missingFactRequests)).toMatchObject([{ wish: "no trading on Fridays", closestFact: "us_market_open" }]);
+    const s = await setup(new FakeModel([{ text: "Tilt can't track the day of the week yet.", tools: [{ name: "cant_track", input: { wish: "no trading on Fridays" } }] }, { text: "That's logged." }]));
+    const turn = await s.say("Stop me trading on Fridays");
+    expect(turn.cards).toEqual([]);
+    expect(await s.db.select().from(missingFactRequests)).toMatchObject([{ wish: "no trading on Fridays", closestFact: null }]);
+    expect(await s.db.select().from(coachProposals)).toHaveLength(0);
   });
 
   it("honesty guard: an invented number that survives the retry is removed and logged", async () => {
@@ -158,6 +161,32 @@ describe("coach: logs, history, starter", () => {
     expect(await s.db.select().from(rules)).toHaveLength(0);
   });
 
+  it("the coach sees the last 30 days of pauses, overrides, rule changes and the stored last loss (nothing older, no tx ids)", async () => {
+    const model = new FakeModel([{ text: "ok" }]);
+    const s = await setup(model);
+    const userId = await s.userId();
+    const created = (await (await post(s.app, "/v1/rules", { when: ["open", "add"], if: [{ fact: "cooldown_min", op: "<", value: 15 }], then: "pause", traderWords: "wait after a loss" }, s.token)).json()) as { rule: { id: string } };
+    const fired = [{ ruleId: created.rule.id, then: "pause" as const, reason: "time since last losing close is 6 min", traderWords: "wait after a loss" }];
+    const at = (msAgo: number) => new Date(s.clock.t - msAgo);
+    const rows: (typeof verdicts.$inferInsert)[] = [
+      { userId, verdict: "pause", actions: [{ type: "open", asset: "SOL" }], fired, choice: "proceeded", reason: "FOMO, but I have a plan", txSignature: "5SigNotForTheCoach", decidedAt: at(3_600_000) },
+      { userId, verdict: "pause", actions: [{ type: "open", asset: "SOL" }], fired, choice: "proceeded", reason: "an old reason", decidedAt: at(40 * 86_400_000) },
+      { userId, verdict: "pass", actions: [{ type: "open", asset: "SOL" }], fired: [], choice: "released", decidedAt: at(60_000) },
+    ];
+    await s.db.insert(verdicts).values(rows);
+    await s.db.insert(recordFindings).values({ userId, engineVersion: "v3-minimal", seed: 1, computedAt: at(5 * 60_000), json: DEMO.findings as never, inputs: { lastLosingCloseAt: s.clock.t - 6 * 60_000, previousOpenings: [], lastCloseAt: null } });
+    await s.say("How have I been doing?");
+    const sent = model.calls[0]!.system[1]!.text;
+    const ctx = JSON.parse(sent.slice(sent.indexOf("{"))) as { recentActivity: { pausesAndOverrides: { counts: Record<string, number>; recent: { typedReason: string }[] }; ruleActivity: { change: string }[]; liveState: { minutesSinceLastLosingClose: number; activeCooldowns: { minutesLeft: number }[] } } };
+    const act = ctx.recentActivity;
+    expect(act.pausesAndOverrides.counts).toMatchObject({ paused: 1, tradedAnyway: 1 });
+    expect(act.pausesAndOverrides.recent.map((r) => r.typedReason)).toEqual(["FOMO, but I have a plan"]);
+    expect(act.ruleActivity.map((r) => r.change)).toEqual(["create"]);
+    expect(act.liveState).toMatchObject({ minutesSinceLastLosingClose: 6, activeCooldowns: [{ minutesLeft: 9 }] });
+    expect(sent).not.toContain("5SigNotForTheCoach");
+    expect(sent).not.toContain("an old reason");
+  });
+
   it("starter answers are checked (out of range refused, nothing stored)", async () => {
     const s = await setup(new FakeModel([]));
     expect((await post(s.app, "/v1/coach/starter", { answers: { max_risk_pct: 500 } }, s.token)).status).toBe(400);
@@ -175,7 +204,7 @@ describe("demo coach", () => {
     app.request(DEMO_COACH_PATH, { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": ip }, body: JSON.stringify({ text }) });
 
   it("no sign-in, the made-up trader's record in context, and nothing written to the database", async () => {
-    const model = new FakeModel([{ text: "13 of 17 trades (76%) opened within 15 min of a losing close had a severe loss.", tools: [{ name: "cant_track", input: { wish: "fridays" } }, { name: "propose_rule", input: leverageRule() }] }, { text: "Card ready." }]);
+    const model = new FakeModel([{ text: "13 of 17 trades (76%) opened within 15 min of a losing close had a severe loss.", tools: [{ name: "cant_track", input: { wish: "lower my leverage when my account is small", closestFact: "leverage" } }, { name: "propose_rule", input: leverageRule() }] }, { text: "Card ready." }]);
     const s = await setup(model);
     const res = await demo(s.app, "Explain my record");
     expect(res.status).toBe(200);

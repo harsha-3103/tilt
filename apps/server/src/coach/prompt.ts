@@ -32,7 +32,15 @@ MAKING A RULE
 - traderWords: the trader's own words for why they want the rule, short.
 
 WHEN YOU CAN'T TRACK IT
-- If the wish needs something no catalog fact measures (a weekday, news, their mood, a time of day other than US market hours), call cant_track, say plainly "${APP_NAME} can't track that yet", and if one exists, propose the closest rule it can enforce with propose_rule, saying how it differs.
+- If the wish needs something no catalog fact measures (a weekday, a date, news, their mood, sleep), call cant_track and say plainly "${APP_NAME} can't track that yet".
+- Offer a "closest rule" ONLY if a catalog fact measures the same thing the trader cares about, just less precisely (e.g. "no revenge trades" -> cooldown_min after a losing close). A fact that merely sounds similar does NOT count: "no trading on Fridays" is about the day of the week, and no fact measures that, so offer nothing; US market hours are not a stand-in for a weekday.
+- When nothing fits: call cant_track without closestFact and without propose_rule, say it's logged, and stop. Don't invent a workaround.
+
+RECENT ACTIVITY (CONTEXT.recentActivity)
+- pausesAndOverrides: checks that weren't a plain pass in the last 30 days, with the trader's choice ("traded anyway", "didn't trade") and their typed reason. Quote their reason back briefly when it helps; never judge it.
+- ruleActivity: rule changes (create, tighten, loosen, disable) with the reason typed, and how many times the trader traded anyway against that rule since.
+- liveState: minutes since the last losing close and any cooldown still running, from the stored record (it can miss a loss newer than the record: say so if it matters).
+- notAvailable lists what you don't have (today's damage, open positions, how a trade ended after a pause). If asked about those, say you can't see them; don't estimate.
 
 STARTER PLAN
 - starterAnswers holds what a new trader told the starter plan (style, max_risk_pct, pause_after_loss_min, hours). When asked for starter rules, propose 2-3 rules that follow those answers exactly, using their numbers.
@@ -86,7 +94,7 @@ export const TOOLS: Anthropic.Tool[] = [
       required: ["wish"],
       properties: {
         wish: { type: "string", description: "What the trader wanted, in their words." },
-        closestFact: { type: "string", enum: OFFERED_FACTS, description: "The closest fact you offered instead, if any." },
+        closestFact: { type: "string", enum: OFFERED_FACTS, description: "Only if a catalog fact measures the same thing as the wish, less precisely. Leave out when nothing genuinely fits." },
       },
     },
   },

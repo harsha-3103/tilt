@@ -7,18 +7,18 @@
 // Limits: 30 messages per user per day ("today" in their time zone if sent, else UTC).
 // Coach trouble of any kind answers 200 with COACH_RESTING: never an error page, never a block.
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { COACH_RESTING, STARTER_QUESTIONS, type CoachCard, type CoachMessage, type CoachTurn, type Findings, type Rule } from "@tilt/core";
 import type { AuthVars } from "../auth";
 import type { Db } from "../db/client";
-import { coachGuardLog, coachMessages, coachProposals, missingFactRequests, recordFindings, rules, userDeclarations } from "../db/schema";
+import { coachGuardLog, coachMessages, coachProposals, missingFactRequests, recordFindings, ruleChanges, rules, userDeclarations, verdicts } from "../db/schema";
 import type { WeatherJob } from "../jobs/marketWeather";
 import { weatherInput } from "../jobs/marketWeather";
 import { startOfDay } from "../services/today";
 import { runTurn, type TurnResult } from "../coach/coach";
-import { buildContext, type WeatherSummary } from "../coach/context";
+import { ACTIVITY_DAYS, ACTIVITY_MAX, buildContext, type ActivityInput, type WeatherSummary } from "../coach/context";
 import type { CoachModel } from "../coach/model";
 import { changeRule, createRule } from "./rules";
 
@@ -120,19 +120,42 @@ export function coachRoutes(db: Db, deps: CoachDeps, now: () => number) {
     if (used >= COACH_DAILY_LIMIT)
       return { reply: `That's today's ${COACH_DAILY_LIMIT} coach messages. ${COACH_RESTING}`, cards: [], left: 0, resting: true };
 
-    const [past, active, latest, decl, weather] = await Promise.all([
+    const since = new Date(now() - ACTIVITY_DAYS * 86_400_000);
+    const [past, active, latest, decl, weather, flagged, changes] = await Promise.all([
       history(userId),
       db.select().from(rules).where(and(eq(rules.userId, userId), eq(rules.status, "active"))),
-      db.select({ json: recordFindings.json }).from(recordFindings).where(eq(recordFindings.userId, userId)).orderBy(desc(recordFindings.computedAt)).limit(1),
+      db
+        .select({ json: recordFindings.json, inputs: recordFindings.inputs, computedAt: recordFindings.computedAt })
+        .from(recordFindings)
+        .where(eq(recordFindings.userId, userId))
+        .orderBy(desc(recordFindings.computedAt))
+        .limit(1),
       db.select().from(userDeclarations).where(eq(userDeclarations.userId, userId)),
       weatherSummary(deps.weather),
+      // Every check that wasn't a plain pass (remind, pause, block), newest first.
+      db
+        .select()
+        .from(verdicts)
+        .where(and(eq(verdicts.userId, userId), gte(verdicts.decidedAt, since), ne(verdicts.verdict, "pass"), ne(verdicts.verdict, "unreadable")))
+        .orderBy(desc(verdicts.decidedAt))
+        .limit(ACTIVITY_MAX * 4),
+      db.select().from(ruleChanges).where(and(eq(ruleChanges.userId, userId), gte(ruleChanges.createdAt, since))).orderBy(desc(ruleChanges.createdAt)).limit(ACTIVITY_MAX),
     ]);
+    const rec = latest[0];
+    const activity: ActivityInput = {
+      now: now(),
+      verdicts: flagged.map((v) => ({ decidedAt: v.decidedAt.getTime(), verdict: v.verdict, choice: v.choice, reason: v.reason, fired: v.fired, actions: v.actions })),
+      ruleChanges: changes.map((c) => ({ at: c.createdAt.getTime(), kind: c.kind, ruleId: c.ruleId, oldRule: c.oldRule, newRule: c.newRule, reason: c.reason })),
+      lastLosingCloseAt: rec?.inputs.lastLosingCloseAt ?? null,
+      recordComputedAt: rec ? rec.computedAt.getTime() : null,
+    };
     const activeRules: Rule[] = active.map((r) => r.rule);
     const context = buildContext({
-      findings: (latest[0]?.json as Findings | undefined) ?? null,
+      findings: (rec?.json as Findings | undefined) ?? null,
       rules: activeRules,
       weather,
       declarations: Object.fromEntries(decl.map((d) => [d.key, d.value])),
+      activity,
     });
 
     const result: TurnResult = await runTurn({

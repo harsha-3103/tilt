@@ -124,4 +124,17 @@ export async function runTurn(i: TurnInput): Promise<TurnResult> {
   return { reply, ...pick(final), guard: { retried: true, removed }, resting: false };
 }
 
-const pick = (a: Attempt) => ({ cards: a.cards, cantTrack: a.cantTrack });
+/**
+ * Cards that survive an "I can't track that". The closest rule must be genuinely related:
+ *   - a wish logged with no closestFact = nothing fits, so no card at all;
+ *   - with a closestFact, only cards that use that fact.
+ * Code, not just the prompt, so an unrelated "workaround" card can never reach the trader.
+ */
+export function relatedCards(cards: CoachCard[], cantTrack: TurnResult["cantTrack"]): CoachCard[] {
+  if (!cantTrack.length) return cards;
+  const closest = new Set(cantTrack.map((m) => m.closestFact));
+  if (closest.has(null)) return [];
+  return cards.filter((c) => c.rule.if.some((cond) => closest.has(cond.fact)));
+}
+
+const pick = (a: Attempt) => ({ cards: relatedCards(a.cards, a.cantTrack), cantTrack: a.cantTrack });

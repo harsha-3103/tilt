@@ -258,6 +258,15 @@ popup Coach tab → background (adds your session token) → `POST /v1/coach/mes
 - **Failure** of any kind (no key, timeout, no credit, refusal, the 30-a-day limit) gives "Coach is resting. Your rules still protect you."
 - **Demo** (`POST /demo-api/coach`): the made-up trader. Limited to 15 calls per IP and 300 in total per day. Nothing is stored.
 
+**What else the coach sees (recentActivity):** all from stored rows, the last 30 days:
+- Every check that wasn't a plain pass: which rule fired, what you chose ("traded anyway" or "didn't trade"), and the reason you typed (from `verdicts`).
+- Rule changes, with the before → after sentence, your reason, and how often you traded anyway against that rule since (from `rule_changes`).
+- Minutes since your last losing close, and any cooldown still running, from the stored record. This can miss a loss newer than the record.
+
+Three things aren't stored, and the context says so in `notAvailable` so the coach never guesses: today's damage and open positions (read live from the chain at each check), and how a trade ended after a pause (verdicts aren't linked to trade results).
+
+**"Closest rule" only when it's related:** for a wish no fact covers, the coach offers a closest rule only if a fact measures the same thing less precisely ("two losses in a row" → wait after a losing close). "No trading on Fridays" gets no card. Code enforces it in `relatedCards()` (`coach/coach.ts`): a wish logged with no closest fact drops every card in that turn.
+
 **Cost:** each call logs one line, `{"coach_usage":{model,route,input,output,cacheRead,cacheWrite}}`. The instructions, tools and catalog form a cached prefix, so repeat calls should show `cacheRead > 0`.
 
 Read first: `apps/server/src/coach/coach.ts` (one turn), then `proposals.ts` and `guard.ts`.
