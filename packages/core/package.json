@@ -15,6 +15,8 @@
     "./config": "./src/config.ts",
     "./catalog": "./src/facts/catalog.ts",
     "./freshness": "./src/freshness.ts",
-    "./demo/*": "./demo/*"
+    "./demo/*": "./demo/*",
+    "./coach-types": "./src/coach-types.ts",
+    "./readback": "./src/rules/readback.ts"
   }
 }
