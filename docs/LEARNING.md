@@ -306,3 +306,29 @@ When a rule fires, the card can add ONE line from your own record about the same
 
 Read first: `packages/core/src/engine/receipts.ts`, then `cardReceipt` in `apps/extension/lib/fired.ts`.
 Try it: drop `"early sign"` from `SHOWN` in `receipts.ts`, so only patterns and observations get a receipt. The early-sign test in `packages/core/test/receipts.test.ts` fails and shows you what changed.
+
+## Rule backtest: "would have fired on" your past trades
+
+Every rule card from the coach, every rule on the demo page and every rule in the popup's new **Record** tab shows how the rule would have done on your own closed trades. For example, the demo cooldown rule: "Would have fired on 17 of your 230 past trades. Of those 17, 13 (76%) ended in a severe loss, vs 25 of 213 (12%) of the rest." It always carries the label "Backtest on your history: hindsight, not a guarantee." and never says "would have saved you $X".
+
+- **No guessing.** Each rule fact maps to a value stored per past trade, measured at the trade's open with only data from before it: cooldown_min (T1), size_ratio (T2), chase_z (T3), no_stop_at_open (T4), losses_today (T5), volatility/trend/mood (T6–T8), plus asset, side, opening size and opening leverage (`BACKTEST_FACTS`). Any other fact (risk_pct needs your account value back then; added_to_loser is checked on adds, not opens) gives "Can't backtest this rule on your history: …" with the reason. A trade whose value is unknown is left out and counted ("4 past trades left out: data missing").
+- **Same answer as the checker.** Each past trade's values go through the real `check()`, so "would have fired" means exactly what it means on jup.ag.
+- **Who writes it:** code. The server adds `card.backtest` AFTER the AI is done and stores it with the card. The AI never sees or writes it.
+- **CoinGecko:** "Data by Coingecko API" is added when a market fact (chase, volatility, trend, mood) is used. The demo trader's market data is made up, so the demo says "Market data: synthetic (demo)" instead.
+- **Data flow:** record job → `recordTrades(episodes, facts)` → `record_findings.trades` (new column) → `backtestRule(rule, trades)` (coach routes at proposal time; `GET /v1/record/rules`) → `<BacktestView>`.
+
+Read first: `packages/core/src/rules/backtest.ts`.
+Try it: add `"us_market_open"` to `BACKTEST_FACTS` (with a value in `pastTradeOf`, computed from `openAt`). The "every catalog fact is either mapped or has no equivalent" test in `packages/core/test/backtest.test.ts` shows you it's now backtestable.
+
+## Trade replay: one trade on a price chart
+
+"Replay" on a trade draws its hourly price from 24 h before the entry to 24 h after the exit: the price line, Entry and Exit (or Liquidated) markers with text, the stop as dashed steps (set, then each move), and the time after the exit shaded. Below it: "Data by Coingecko API" and the list of events (a text version of the chart).
+
+- **Prices:** `price_hours` table (asset, hour, price). The server reads what's stored, asks CoinGecko ONCE for any missing hours (the existing CoinGecko client: retries, 429 back-off), and stores them, including "no point near this hour" as null. A stored hour is never fetched again. Hours from the last 2 h aren't stored (CoinGecko's newest point can still move).
+- **Fails open:** CoinGecko down or no data = "No price data for this period", never an error.
+- **Where:** popup **Record** tab (your latest 30 closed trades) and the demo page's record panel (3 demo trades). The demo charts use the demo trader's OWN made-up price path, labelled "Synthetic prices (demo), not market data." A synthetic trade on real prices would be a lie.
+- **The chart:** plain SVG in `apps/extension/ui/record/ReplayChart.tsx`, no chart library, so the popup stays small.
+- **Data flow:** `GET /v1/record/trades/:id/replay` → stored trade events + `priceHours.series()` → `buildReplay()` (core) → `<ReplayChart>`.
+
+Read first: `packages/core/src/engine/trade-replay.ts`, then `apps/server/src/services/priceHours.ts`.
+Try it: change `REPLAY_PAD_MS` in `trade-replay.ts` from 24 h to 12 h. The window test in `packages/core/test/backtest.test.ts` fails, and the charts get tighter.
