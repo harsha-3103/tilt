@@ -11,14 +11,14 @@ import { engine } from "@tilt/core";
 import type { Db } from "../db/client";
 import { marketWeather } from "../db/schema";
 import { COIN_IDS, type CoinGecko } from "../services/coingecko";
+import { WEATHER_FETCH_CACHE_MS, WINDOW_DAYS } from "../config";
+export { WINDOW_DAYS };
 
 const MIN = 60_000;
 const H = 3_600_000;
 const DAY = 86_400_000;
 /** Spec (v2.4.1 addendum Q1): 720 days, so the last 360 days have a full 360-day baseline. */
 export const HISTORY_DAYS = 720;
-/** CoinGecko returns hourly steps for ranges up to 90 days. */
-export const WINDOW_DAYS = 90;
 /** /v1/context leaves the weather out if its hour is older than this (a stalled job, not a guess). */
 export const WEATHER_MAX_AGE_MS = 3 * H;
 
@@ -67,12 +67,12 @@ export function createWeatherJob(opts: WeatherJobOptions) {
       const all: Point[] = [];
       for (let k = 0; k < HISTORY_DAYS / WINDOW_DAYS; k++) {
         const to = hour - k * WINDOW_DAYS * DAY;
-        all.push(...(await cg.rangeHourly(id, (to - WINDOW_DAYS * DAY) / 1000, to / 1000, 50 * MIN)).prices);
+        all.push(...(await cg.rangeHourly(id, (to - WINDOW_DAYS * DAY) / 1000, to / 1000, WEATHER_FETCH_CACHE_MS)).prices);
       }
       points[s] = all.sort((a, b) => a[0] - b[0]);
     } else {
       const from = hour - WINDOW_DAYS * DAY;
-      const fresh = (await cg.rangeHourly(id, from / 1000, hour / 1000, 50 * MIN)).prices;
+      const fresh = (await cg.rangeHourly(id, from / 1000, hour / 1000, WEATHER_FETCH_CACHE_MS)).prices;
       // Keep 720 days: drop what slid out of the window.
       points[s] = mergeWindow(points[s], fresh, from).filter((p) => p[0] >= hour - HISTORY_DAYS * DAY);
     }
@@ -89,7 +89,7 @@ export function createWeatherJob(opts: WeatherJobOptions) {
     });
     let fg: engine.FgPoint[] = [];
     try {
-      fg = engine.fgPoints((await cg.fearGreedAll(50 * MIN)).fear_and_greed);
+      fg = engine.fgPoints((await cg.fearGreedAll(WEATHER_FETCH_CACHE_MS)).fear_and_greed);
     } catch (e) {
       log(`Fear & Greed failed: mood unknown this hour (${String(e).slice(0, 160)})`);
     }

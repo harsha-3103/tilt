@@ -11,8 +11,9 @@ import type { PositionWithOrders } from "@tilt/core";
 import type { Db } from "../db/client";
 import { users } from "../db/schema";
 import type { CoinGecko } from "./coingecko";
+import { WALLET_BALANCES_TTL_MS } from "../config";
+export { WALLET_BALANCES_TTL_MS };
 
-export const WALLET_BALANCES_TTL_MS = 60_000;
 export const APPROX_NOTE = "about: excludes borrow fees and closing fees on open positions";
 
 export type AccountValue =

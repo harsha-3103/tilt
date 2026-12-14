@@ -4,6 +4,8 @@
 // - The key travels only in a header and is scrubbed from every error message.
 // - Anything shown to clients carries ATTRIBUTION. Data is shown, never used to train models.
 import { required } from "../env";
+import { MAX_CACHE_ENTRIES, UNDERLYINGS_PER_PAGE } from "../config";
+export { MAX_CACHE_ENTRIES, UNDERLYINGS_PER_PAGE };
 
 export const ATTRIBUTION = "Data by Coingecko API";
 export const withAttribution = <T extends object>(data: T) => ({ ...data, attribution: ATTRIBUTION });
@@ -28,8 +30,6 @@ export class CoinGeckoError extends Error {
   }
 }
 
-/** Plenty for the live paths (a dozen) plus history windows; the oldest-written entry goes first. */
-export const MAX_CACHE_ENTRIES = 500;
 
 export function createCoinGecko(opts: CoinGeckoOptions) {
   const { apiKey } = opts;
@@ -133,7 +133,6 @@ export function createCoinGecko(opts: CoinGeckoOptions) {
   };
 }
 
-export const UNDERLYINGS_PER_PAGE = 250;
 
 export interface Underlying {
   id: string;

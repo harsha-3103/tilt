@@ -13,14 +13,14 @@ import { recordFindings, sessions, type RecordInputs } from "../db/schema";
 import { SOL_CANDLES_FROM, type PricePoints } from "../services/pricePoints";
 import type { WalletHistory } from "../services/walletHistory";
 import type { WeatherJob } from "./marketWeather";
+import { RECORD_MIN_GAP_MS } from "../config";
+export { RECORD_MIN_GAP_MS };
 
 const H = 3_600_000;
-/** "At most every N hours": N = 1. */
-export const RECORD_MIN_GAP_MS = 1 * H;
 /** Fixed, so the same history always gives the same record (the permutation test is seeded). */
 export const RECORD_SEED = 1;
-/** T2 compares against the previous 19 opening sizes; the live size_ratio does the same. */
-const OPENINGS_KEPT = 19;
+/** T2 and the live size_ratio both compare against the previous SIZE_RATIO_WINDOW opening sizes (core). */
+const OPENINGS_KEPT = engine.SIZE_RATIO_WINDOW;
 
 /** The click-time inputs that come from the record (core's EngineInputs). */
 export function recordInputs(eps: engine.Episode[]): RecordInputs {

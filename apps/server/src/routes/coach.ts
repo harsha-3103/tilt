@@ -10,7 +10,7 @@ import { randomUUID } from "node:crypto";
 import { and, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { COACH_RESTING, STARTER_QUESTIONS, type CoachCard, type CoachMessage, type CoachTurn, type Findings, type Rule } from "@tilt/core";
+import { COACH_RESTING, STARTER_LIMITS, STARTER_QUESTIONS, type CoachCard, type CoachMessage, type CoachTurn, type Findings, type Rule } from "@tilt/core";
 import type { AuthVars } from "../auth";
 import type { Db } from "../db/client";
 import { coachGuardLog, coachMessages, coachProposals, missingFactRequests, recordFindings, ruleChanges, rules, userDeclarations, verdicts } from "../db/schema";
@@ -22,10 +22,8 @@ import { ACTIVITY_DAYS, ACTIVITY_MAX, buildContext, type ActivityInput, type Wea
 import type { CoachModel } from "../coach/model";
 import { changeRule, createRule } from "./rules";
 
-export const COACH_DAILY_LIMIT = 30;
-export const COACH_HISTORY = 50;
-export const PROPOSAL_TTL_MS = 24 * 3_600_000;
-export const MAX_MESSAGE_CHARS = 1_000;
+import { COACH_DAILY_LIMIT, MAX_MESSAGE_CHARS, PROPOSAL_TTL_MS, coachLimits } from "../config";
+export { COACH_DAILY_LIMIT, MAX_MESSAGE_CHARS };
 
 export interface CoachDeps {
   model?: CoachModel;
@@ -41,9 +39,9 @@ const StarterBody = z.object({
   answers: z
     .object({
       style: z.enum(["scalp", "day", "swing"]).optional(),
-      max_risk_pct: z.number().min(0.1).max(100).optional(),
-      pause_after_loss_min: z.number().int().min(0).max(1440).optional(),
-      hours: z.string().trim().max(80).optional(),
+      max_risk_pct: z.number().min(STARTER_LIMITS.maxRiskPct.min).max(STARTER_LIMITS.maxRiskPct.max).optional(),
+      pause_after_loss_min: z.number().int().min(STARTER_LIMITS.pauseAfterLossMin.min).max(STARTER_LIMITS.pauseAfterLossMin.max).optional(),
+      hours: z.string().trim().max(STARTER_LIMITS.hoursChars).optional(),
     })
     .refine((a) => Object.values(a).some((v) => v !== undefined && v !== ""), "answer at least one question"),
 });
@@ -84,6 +82,8 @@ const forModel = (m: CoachMessage) =>
 export function coachRoutes(db: Db, deps: CoachDeps, now: () => number) {
   const app = new Hono<AuthVars>();
   const body = async (c: { req: { json(): Promise<unknown> } }) => c.req.json().catch(() => null);
+  // Read here, not at import: index.ts loads .env after the imports run.
+  const { dailyLimit, history: historySize } = coachLimits();
 
   async function usedToday(userId: string, tz: string) {
     const from = new Date(startOfDay(now(), tz));
@@ -94,9 +94,9 @@ export function coachRoutes(db: Db, deps: CoachDeps, now: () => number) {
     return r?.n ?? 0;
   }
 
-  /** The last 50 messages, oldest first, each with its cards (status filled in). */
+  /** The last `historySize` messages (default 50), oldest first, each with its cards (status filled in). */
   async function history(userId: string): Promise<CoachMessage[]> {
-    const rows = (await db.select().from(coachMessages).where(eq(coachMessages.userId, userId)).orderBy(desc(coachMessages.createdAt)).limit(COACH_HISTORY)).reverse();
+    const rows = (await db.select().from(coachMessages).where(eq(coachMessages.userId, userId)).orderBy(desc(coachMessages.createdAt)).limit(historySize)).reverse();
     const ids = rows.flatMap((r) => r.cardIds);
     const props = ids.length ? await db.select().from(coachProposals).where(and(eq(coachProposals.userId, userId), inArray(coachProposals.id, ids))) : [];
     const byId = new Map(props.map((p) => [p.id, p]));
@@ -117,8 +117,8 @@ export function coachRoutes(db: Db, deps: CoachDeps, now: () => number) {
   /** One turn for this user: limit, context, model, then save everything it produced. */
   async function turn(userId: string, text: string, tz: string): Promise<CoachTurn> {
     const used = await usedToday(userId, tz);
-    if (used >= COACH_DAILY_LIMIT)
-      return { reply: `That's today's ${COACH_DAILY_LIMIT} coach messages. ${COACH_RESTING}`, cards: [], left: 0, resting: true };
+    if (used >= dailyLimit)
+      return { reply: `That's today's ${dailyLimit} coach messages. ${COACH_RESTING}`, cards: [], left: 0, resting: true };
 
     const since = new Date(now() - ACTIVITY_DAYS * 86_400_000);
     const [past, active, latest, decl, weather, flagged, changes] = await Promise.all([
@@ -173,14 +173,14 @@ export function coachRoutes(db: Db, deps: CoachDeps, now: () => number) {
     await db.insert(coachMessages).values({ userId, role: "user", text, resting: result.resting ? 1 : 0, createdAt: new Date(at) });
     if (result.resting) {
       await db.insert(coachMessages).values({ userId, role: "coach", text: COACH_RESTING, resting: 1, createdAt: new Date(at + 1) });
-      return { reply: COACH_RESTING, cards: [], left: COACH_DAILY_LIMIT - used, resting: true };
+      return { reply: COACH_RESTING, cards: [], left: dailyLimit - used, resting: true };
     }
     if (result.cards.length)
       await db.insert(coachProposals).values(result.cards.map((card) => ({ id: card.id, userId, card, expiresAt: new Date(at + PROPOSAL_TTL_MS) })));
     await db.insert(coachMessages).values({ userId, role: "coach", text: result.reply, cardIds: result.cards.map((c) => c.id), createdAt: new Date(at + 1) });
     if (result.cantTrack.length) await db.insert(missingFactRequests).values(result.cantTrack.map((m) => ({ userId, wish: m.wish, closestFact: m.closestFact })));
     if (result.guard.removed.length) await db.insert(coachGuardLog).values(result.guard.removed.map((r) => ({ userId, numbers: r.numbers, removed: r.sentence })));
-    return { reply: result.reply, cards: result.cards, left: COACH_DAILY_LIMIT - used - 1 };
+    return { reply: result.reply, cards: result.cards, left: dailyLimit - used - 1 };
   }
 
   app.get("/history", async (c) => c.json({ messages: await history(c.get("userId")), starter: STARTER_QUESTIONS }));

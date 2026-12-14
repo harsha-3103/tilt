@@ -7,6 +7,8 @@
 //
 // coach.ts retries once with a correction; if that still fails, the offending sentences are removed.
 
+import { GUARD_SMALL_COUNT_MAX, GUARD_YEAR_RANGE } from "../config";
+
 /**
  * Numbers as written: 1,234.5 / -3 / 0.25 / 76% / 10x / 15min / 24h. A short unit right after the
  * digits is part of the number; digits glued to a word before them ("T1", "v3") are not numbers.
@@ -53,7 +55,7 @@ export class Allowed {
   has(w: Written): boolean {
     const v = Math.abs(w.value);
     // Whitelist: small counts and years.
-    if (w.decimals === 0 && ((v >= 0 && v <= 10) || (v >= 2000 && v <= 2100))) return true;
+    if (w.decimals === 0 && ((v >= 0 && v <= GUARD_SMALL_COUNT_MAX) || (v >= GUARD_YEAR_RANGE.min && v <= GUARD_YEAR_RANGE.max))) return true;
     const tol = 0.5 * 10 ** -w.decimals + 1e-9;
     return this.values.some((a) => Math.abs(Math.abs(a) - v) <= tol);
   }

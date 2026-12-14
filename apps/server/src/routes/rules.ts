@@ -14,7 +14,8 @@ import type { AuthVars } from "../auth";
 import type { Db } from "../db/client";
 import { ruleChanges, rules } from "../db/schema";
 
-export const MIN_REASON = 10;
+/** Characters of reason needed to loosen or disable a rule. */
+export const LOOSEN_REASON_CHARS = 10;
 
 /** What a client sends: a rule without the server-owned id and timestamps. */
 const RuleInput = RuleSchema.omit({ id: true, createdAt: true, updatedAt: true });
@@ -22,7 +23,7 @@ const ChangeBody = z.object({ rule: RuleInput });
 const ReasonText = z
   .string()
   .trim()
-  .min(MIN_REASON, `a reason of at least ${MIN_REASON} characters is required to loosen or disable a rule`);
+  .min(LOOSEN_REASON_CHARS, `a reason of at least ${LOOSEN_REASON_CHARS} characters is required to loosen or disable a rule`);
 const LoosenBody = z.object({ rule: RuleInput, reason: ReasonText });
 const DisableBody = z.object({ reason: ReasonText });
 
