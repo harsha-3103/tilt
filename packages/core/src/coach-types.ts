@@ -1,6 +1,7 @@
 // What the coach sends to a chat window (extension popup, demo page). Types only: the coach itself
 // runs on the server (apps/server/src/coach), so the AI key and SDK never reach a client bundle.
 import type { Outcome, Rule } from "./rules/schema";
+import { STARTER_LIMITS } from "./limits";
 
 export type { Outcome };
 
@@ -56,9 +57,9 @@ export const COACH_RESTING = "Coach is resting. Your rules still protect you.";
 /** The starter plan: 4 short questions for traders with little history. Stored as declarations. */
 export const STARTER_QUESTIONS = [
   { key: "style", question: "How do you usually trade?", kind: "choice", choices: ["scalp", "day", "swing"] },
-  { key: "max_risk_pct", question: "The most you want to risk on one trade, as % of your account?", kind: "number", min: 0.1, max: 100 },
-  { key: "pause_after_loss_min", question: "After a losing trade, how many minutes should you wait before the next one?", kind: "number", min: 0, max: 1440 },
-  { key: "hours", question: "When do you trade? (e.g. evenings after work)", kind: "text", maxLength: 80 },
+  { key: "max_risk_pct", question: "The most you want to risk on one trade, as % of your account?", kind: "number", ...STARTER_LIMITS.maxRiskPct },
+  { key: "pause_after_loss_min", question: "After a losing trade, how many minutes should you wait before the next one?", kind: "number", ...STARTER_LIMITS.pauseAfterLossMin },
+  { key: "hours", question: "When do you trade? (e.g. evenings after work)", kind: "text", maxLength: STARTER_LIMITS.hoursChars },
 ] as const;
 export type StarterKey = (typeof STARTER_QUESTIONS)[number]["key"];
 export type StarterAnswers = Partial<Record<StarterKey, string | number>>;

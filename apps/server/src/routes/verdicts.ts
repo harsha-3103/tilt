@@ -2,7 +2,7 @@
 // This is the raw record the coach and Loss Autopsy read later.
 import { Hono } from "hono";
 import { z } from "zod";
-import { OUTCOMES } from "@tilt/core";
+import { OUTCOMES, VERDICT_LIMITS } from "@tilt/core";
 import type { AuthVars } from "../auth";
 import type { Db } from "../db/client";
 import { verdicts } from "../db/schema";
@@ -11,14 +11,14 @@ const VerdictBody = z
   .object({
     verdict: z.enum(["pass", ...OUTCOMES, "unreadable"]),
     /** The Actions the doorway judged (raw instructions may be left out). */
-    actions: z.array(z.record(z.string(), z.unknown())).max(20),
+    actions: z.array(z.record(z.string(), z.unknown())).max(VERDICT_LIMITS.actions),
     fired: z
       .array(z.object({ ruleId: z.string(), then: z.enum(OUTCOMES), reason: z.string(), traderWords: z.string() }))
-      .max(50),
+      .max(VERDICT_LIMITS.fired),
     /** released = went to the wallet; cancelled = trader closed the card; proceeded = Proceed with a reason. */
     choice: z.enum(["released", "cancelled", "proceeded"]),
-    reason: z.string().trim().max(4000).optional(),
-    txSignature: z.string().max(100).optional(),
+    reason: z.string().trim().max(VERDICT_LIMITS.reasonChars).optional(),
+    txSignature: z.string().max(VERDICT_LIMITS.txSignatureChars).optional(),
     decidedAt: z.iso.datetime(),
   })
   .refine((v) => v.choice !== "proceeded" || (v.reason?.length ?? 0) > 0, {

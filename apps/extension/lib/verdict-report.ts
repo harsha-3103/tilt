@@ -3,6 +3,7 @@
 // (it holds the session token; the page never sees it).
 import type { Action, FiredRule, VerdictKind } from "@tilt/core";
 import type { Decision } from "./decide";
+import { VERDICT_LIMITS } from "@tilt/core/limits";
 
 export type Choice = "released" | "cancelled" | "proceeded";
 
@@ -17,8 +18,8 @@ export interface VerdictReport {
 }
 
 /** Same limits as the server's schema, so a huge multi-instruction request isn't refused whole. */
-const MAX_ACTIONS = 20;
-const MAX_FIRED = 50;
+const MAX_ACTIONS = VERDICT_LIMITS.actions;
+const MAX_FIRED = VERDICT_LIMITS.fired;
 
 /** A sign request with no Perps trade in it (a swap, a sign-in message) isn't worth a record. */
 export const worthReporting = (d: Decision) => d.results.length > 0 || d.kind === "unreadable";

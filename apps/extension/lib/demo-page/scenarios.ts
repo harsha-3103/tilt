@@ -5,7 +5,7 @@
 //
 // Shorts have no real transaction fixture yet: the custom ticket builds those as an already-decoded
 // transaction (decideDecoded) and says so ("simulated").
-import { positionPdas, type DecodedTx, type EngineInputs, type FactPosition, type RawInstruction } from "@tilt/core";
+import { JUPITER_USD_SCALE, positionPdas, type DecodedTx, type EngineInputs, type FactPosition, type RawInstruction } from "@tilt/core";
 import { decide, decideDecoded, type Decision } from "../decide";
 import type { DoorwayContext } from "../messages";
 import type { PassBook } from "../pass";
@@ -39,7 +39,7 @@ function writeU64(b: Uint8Array, at: number, v: number) {
   let x = BigInt(Math.round(v));
   for (let i = 0; i < 8; i++, x >>= 8n) b[at + i] = Number(x & 0xffn);
 }
-const USD = 1e6; // Jupiter's USD fields have 6 decimals
+const USD = JUPITER_USD_SCALE; // Jupiter's USD fields have 6 decimals
 const SOL = 1e9; // SOL has 9 decimals
 
 /** The real open (SOL long, SOL collateral) with a new size and collateral. */
