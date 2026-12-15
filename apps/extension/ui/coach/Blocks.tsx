@@ -112,7 +112,7 @@ function FindingsGrid({ b, t, tone }: BlockProps & { b: FindingsBlock }) {
 
 const VERDICT = { remind: "Reminded you", pause: "Paused you", block: "Blocked" } as const;
 const CHOICE = { proceeded: "you traded anyway", cancelled: "you didn't trade", released: "you went ahead" } as const;
-const CHANGE = { create: "Rule added", tighten: "Rule made stricter", loosen: "Rule loosened", disable: "Rule turned off" } as const;
+const CHANGE = { create: "Rule added", tighten: "Rule made stricter", loosen: "Rule loosened", disable: "Rule turned off", enable: "Rule turned back on", delete: "Rule deleted" } as const;
 
 function Activity({ b, t, now = Date.now() }: BlockProps & { b: RuleActivityBlock }) {
   return (

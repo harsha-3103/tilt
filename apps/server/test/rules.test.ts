@@ -100,6 +100,43 @@ describe("loosen and disable need a reason", () => {
   });
 });
 
+describe("turn back on, and delete", () => {
+  const del = (app: Awaited<ReturnType<typeof setup>>["app"], id: string, body: unknown, token: string) =>
+    app.request(`/v1/rules/${id}`, { method: "DELETE", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(body) });
+
+  it("a disabled rule can be turned back on (logged, no reason needed)", async () => {
+    const { app, db, token, rule } = await setup();
+    await post(app, `/v1/rules/${rule.id}/disable`, { reason: "Trying a week without it." }, token);
+    const res = await post(app, `/v1/rules/${rule.id}/enable`, {}, token);
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { rule: RuleView }).rule.status).toBe("active");
+    expect((await db.query.ruleChanges.findMany()).map((c) => c.kind)).toEqual(["create", "disable", "enable"]);
+    // Only a disabled rule can be turned on.
+    expect((await post(app, `/v1/rules/${rule.id}/enable`, {}, token)).status).toBe(404);
+  });
+
+  it("delete needs a reason; then the rule is gone but its history (old rule + reason) stays", async () => {
+    const { app, db, token, rule } = await setup();
+    expect((await del(app, rule.id, {}, token)).status).toBe(400);
+    expect((await del(app, rule.id, { reason: "short" }, token)).status).toBe(400);
+    const res = await del(app, rule.id, { reason: "Replacing it with a stricter 2x cap." }, token);
+    expect(res.status).toBe(200);
+    expect(await db.query.rules.findMany()).toHaveLength(0);
+    const log = await db.query.ruleChanges.findMany();
+    expect(log.map((c) => c.kind)).toEqual(["create", "delete"]);
+    const d = log.find((c) => c.kind === "delete")!;
+    expect(d).toMatchObject({ ruleId: rule.id, reason: "Replacing it with a stricter 2x cap." });
+    expect(d.oldRule?.if[0]).toMatchObject({ fact: "leverage" });
+  });
+
+  it("another trader's rule can't be deleted", async () => {
+    const { app, token, rule } = await setup();
+    const other = await signIn(app);
+    expect((await del(app, rule.id, { reason: "not mine to delete" }, other)).status).toBe(404);
+    expect((await del(app, rule.id, { reason: "my own rule, gone" }, token)).status).toBe(200);
+  });
+});
+
 describe("POST /v1/verdicts", () => {
   const verdict = {
     verdict: "pause",

@@ -58,7 +58,7 @@ export interface ActivityInput {
   /** pause/block/remind verdicts in the last ACTIVITY_DAYS, newest first. */
   verdicts: { decidedAt: number; verdict: string; choice: "released" | "cancelled" | "proceeded"; reason: string | null; fired: FiredRule[]; actions: Partial<Action>[] }[];
   /** rule_changes in the last ACTIVITY_DAYS, newest first. */
-  ruleChanges: { at: number; kind: "create" | "tighten" | "loosen" | "disable"; ruleId: string; oldRule: Rule | null; newRule: Rule | null; reason: string | null }[];
+  ruleChanges: { at: number; kind: "create" | "tighten" | "loosen" | "disable" | "enable" | "delete"; ruleId: string; oldRule: Rule | null; newRule: Rule | null; reason: string | null }[];
   /** From the latest stored record (record_findings.inputs): may miss a loss newer than the record. */
   lastLosingCloseAt: number | null;
   recordComputedAt: number | null;

@@ -57,12 +57,16 @@ export const ruleChanges = pgTable(
   "rule_changes",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    ruleId: text("rule_id").notNull().references(() => rules.id, { onDelete: "cascade" }),
+    /**
+     * No foreign key since migration 0008: a DELETED rule's history must stay (what it was, and the
+     * trader's reason), so the row outlives the rule it describes.
+     */
+    ruleId: text("rule_id").notNull(),
     userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-    kind: text("kind", { enum: ["create", "tighten", "loosen", "disable"] }).notNull(),
+    kind: text("kind", { enum: ["create", "tighten", "loosen", "disable", "enable", "delete"] }).notNull(),
     oldRule: jsonb("old_rule").$type<Rule>(),
     newRule: jsonb("new_rule").$type<Rule>(),
-    /** Required for loosen and disable (10+ characters). */
+    /** Required for loosen, disable and delete (10+ characters). */
     reason: text("reason"),
     createdAt: createdAt(),
   },

@@ -3,7 +3,9 @@
 //   POST /v1/rules               lock a new rule
 //   POST /v1/rules/:id/tighten   instant, but only if the change is PROVEN tighter (compareRules)
 //   POST /v1/rules/:id/loosen    instant, needs a reason (10+ chars), logged
-//   POST /v1/rules/:id/disable   instant, needs a reason (10+ chars), logged
+//   POST /v1/rules/:id/disable   instant, needs a reason (10+ chars), logged; reversible
+//   POST /v1/rules/:id/enable    turn a disabled rule back on (stricter, so no reason), logged
+//   DELETE /v1/rules/:id {reason} gone for good, needs a reason (10+ chars); the log keeps the old rule
 // Every rule goes through RuleSchema before it touches the database.
 import { randomUUID } from "node:crypto";
 import { and, asc, eq } from "drizzle-orm";
@@ -76,6 +78,18 @@ export async function changeRule(db: Db, now: () => number, userId: string, id: 
   return { status: 200 as const, rule: view(row!), direction };
 }
 
+/**
+ * Delete a rule for good (active or disabled). The change log keeps the old rule and the reason
+ * (rule_changes has no foreign key, so the history outlives the rule). Shared with the coach's Confirm.
+ */
+export async function deleteRule(db: Db, userId: string, id: string, reason: string) {
+  const [current] = await db.select().from(rules).where(and(eq(rules.id, id), eq(rules.userId, userId))).limit(1);
+  if (!current) return { status: 404 as const, error: "no rule with that id" };
+  await db.insert(ruleChanges).values({ ruleId: id, userId, kind: "delete", oldRule: current.rule, reason });
+  await db.delete(rules).where(and(eq(rules.id, id), eq(rules.userId, userId)));
+  return { status: 200 as const, deleted: view(current) };
+}
+
 export function ruleRoutes(db: Db, now: () => number) {
   const app = new Hono<AuthVars>();
   const body = async (c: { req: { json(): Promise<unknown> } }) => c.req.json().catch(() => null);
@@ -126,6 +140,23 @@ export function ruleRoutes(db: Db, now: () => number) {
       .insert(ruleChanges)
       .values({ ruleId: id, userId, kind: "disable", oldRule: current.rule, reason: parsed.data.reason });
     return c.json({ rule: view(row!) });
+  });
+
+  app.post("/:id/enable", async (c) => {
+    const userId = c.get("userId");
+    const id = c.req.param("id");
+    const [current] = await db.select().from(rules).where(and(eq(rules.id, id), eq(rules.userId, userId))).limit(1);
+    if (!current || current.status !== "disabled") return c.json({ error: "no disabled rule with that id" }, 404);
+    const [row] = await db.update(rules).set({ status: "active", updatedAt: new Date(now()) }).where(eq(rules.id, id)).returning();
+    await db.insert(ruleChanges).values({ ruleId: id, userId, kind: "enable", newRule: current.rule });
+    return c.json({ rule: view(row!) });
+  });
+
+  app.delete("/:id", async (c) => {
+    const parsed = DisableBody.safeParse(await body(c));
+    if (!parsed.success) return c.json({ error: firstIssue(parsed.error).replace("loosen or disable", "delete") }, 400);
+    const r = await deleteRule(db, c.get("userId"), c.req.param("id"), parsed.data.reason);
+    return "error" in r ? c.json({ error: r.error }, r.status) : c.json({ deleted: r.deleted });
   });
 
   return app;

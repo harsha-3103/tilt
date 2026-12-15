@@ -57,6 +57,13 @@
       "when": 1797361098055,
       "tag": "0007_verdict_skipped",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797361381679,
+      "tag": "0008_rule_changes_keep_history",
+      "breakpoints": true
     }
   ]
 }

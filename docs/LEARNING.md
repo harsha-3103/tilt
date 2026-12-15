@@ -555,3 +555,13 @@ Read first: `doRefresh` and `status` in `apps/extension/entrypoints/background.t
 **Read first.** `apps/server/test/intent.test.ts` (your own 15 Dec sentences are in it).
 
 **Change it yourself.** Add a phrase to the `INTENT` list in `policy.ts` and a line to the test.
+
+## Rules-critical 4: Disable and Delete in My rules
+
+**What it does.** Record → My rules lists every rule, including the ones you turned off ("Off", crossed out). Open a rule to see **Disable** (or **Turn back on**) and **Delete**. Disable and Delete open a small confirm step that needs a reason of at least 10 characters. Turning a rule off is the loosening the coach watches for, so it's logged in your own words. Delete is for good. The change log keeps the old rule and your reason, because `rule_changes` no longer has a foreign key to `rules` (migration `0008`). After any change the extension syncs at once, so jup.ag follows on your next trade.
+
+**How data flows.** Popup `RuleActions` (`entrypoints/popup/Record.tsx`) → background `record` call `rule-disable` / `rule-enable` / `rule-delete` → server `POST /v1/rules/:id/disable`, `POST /v1/rules/:id/enable`, `DELETE /v1/rules/:id` (`apps/server/src/routes/rules.ts`). `deleteRule()` is shared with the coach (module 5).
+
+**Read first.** The "turn back on, and delete" tests in `apps/server/test/rules.test.ts`.
+
+**Change it yourself.** The reason length is `LOOSEN_REASON_CHARS` on the server and `RULE_REASON_CHARS` in the popup; change both together.

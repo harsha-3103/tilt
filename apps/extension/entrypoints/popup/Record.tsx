@@ -32,6 +32,8 @@ async function ask<T>(call: RecordCall): Promise<T> {
 
 interface RuleRow {
   id: string;
+  /** Newer servers list disabled rules too. Absent (older server) = active. */
+  status?: "active" | "disabled";
   /** Newer servers send the rule itself (strength + short title). */
   rule?: Rule;
   readback: string;
@@ -85,7 +87,11 @@ export function Record({ onAskCoach, openTrade }: { onAskCoach?: () => void; ope
     <div role="tabpanel" aria-label="Record" className="flex flex-col gap-3">
       <Tabs items={SUBS} value={sub} onChange={setSub} label="Record" size="sm" />
       <div key={sub} className="tilt-enter">
-        {sub === "rules" ? <Rules data={rules} fired={fired} onAskCoach={onAskCoach} /> : <Trades data={trades} openTrade={openTrade} />}
+        {sub === "rules" ? (
+          <Rules data={rules} fired={fired} onAskCoach={onAskCoach} onChanged={() => ask<{ note: string | null; rules: RuleRow[] }>({ kind: "rules" }).then(setRules, () => setError(UNREACHABLE))} />
+        ) : (
+          <Trades data={trades} openTrade={openTrade} />
+        )}
       </div>
     </div>
   );
@@ -93,7 +99,10 @@ export function Record({ onAskCoach, openTrade }: { onAskCoach?: () => void; ope
 
 // ---- My rules ----
 
-function Rules({ data, fired, onAskCoach }: { data?: { note: string | null; rules: RuleRow[] }; fired?: Activity["fired"]; onAskCoach?: () => void }) {
+/** Characters of reason the server needs to turn a rule off or delete it (apps/server/src/routes/rules.ts). */
+export const RULE_REASON_CHARS = 10;
+
+function Rules({ data, fired, onAskCoach, onChanged }: { data?: { note: string | null; rules: RuleRow[] }; fired?: Activity["fired"]; onAskCoach?: () => void; onChanged?: () => void }) {
   const [open, setOpen] = useState<string>();
   if (!data)
     return (
@@ -119,14 +128,17 @@ function Rules({ data, fired, onAskCoach }: { data?: { note: string | null; rule
         {NO_RULES}
       </Empty>
     );
-  const counts = ORDER.map((o) => [o, data.rules.filter((r) => r.rule?.then === o).length] as const).filter(([, n]) => n > 0);
+  const active = data.rules.filter((r) => r.status !== "disabled");
+  const off = data.rules.length - active.length;
+  const counts = ORDER.map((o) => [o, active.filter((r) => r.rule?.then === o).length] as const).filter(([, n]) => n > 0);
   return (
     <>
       <p className="mb-2 text-xs text-muted">
         <span className="font-semibold text-ink">
-          {data.rules.length} {data.rules.length === 1 ? "rule" : "rules"}
+          {active.length} {active.length === 1 ? "rule" : "rules"}
         </span>
         {counts.map(([o, n]) => ` · ${n} ${o}`).join("")}
+        {off ? ` · ${off} off` : ""}
       </p>
       <ul className="-mx-1 flex flex-col">
         {data.rules.map((r) => {
@@ -138,12 +150,16 @@ function Rules({ data, fired, onAskCoach }: { data?: { note: string | null; rule
               onToggle={() => setOpen(open === r.id ? undefined : r.id)}
               head={
                 <span className="flex items-center gap-2.5">
-                  {r.rule ? (
+                  {r.status === "disabled" ? (
+                    <Pill tone="neutral" className="w-[58px] justify-center">
+                      Off
+                    </Pill>
+                  ) : r.rule ? (
                     <Pill tone={STRENGTH[r.rule.then].tone} className="w-[58px] justify-center">
                       {STRENGTH[r.rule.then].label}
                     </Pill>
                   ) : null}
-                  <span className="min-w-0 flex-1 truncate text-body font-semibold text-ink">{r.rule ? ruleTitle(r.rule) : r.readback}</span>
+                  <span className={`min-w-0 flex-1 truncate text-body font-semibold ${r.status === "disabled" ? "text-faint line-through" : "text-ink"}`}>{r.rule ? ruleTitle(r.rule) : r.readback}</span>
                   {fired !== undefined && (
                     <span className="shrink-0 text-[11px] tabular-nums text-faint" title="Times it fired in the last 30 days">
                       {n ? `${n}× · 30 d` : "quiet"}
@@ -155,6 +171,7 @@ function Rules({ data, fired, onAskCoach }: { data?: { note: string | null; rule
                 <>
                   <p className="text-body text-muted">{r.readback}</p>
                   {r.backtest ? <BacktestView backtest={r.backtest} /> : data.note && <p className="mt-1 text-xs text-faint">{data.note}</p>}
+                  <RuleActions row={r} onChanged={onChanged} />
                 </>
               }
             />
@@ -162,6 +179,81 @@ function Rules({ data, fired, onAskCoach }: { data?: { note: string | null; rule
         })}
       </ul>
     </>
+  );
+}
+
+/**
+ * Disable (reversible) / Turn back on / Delete (for good) for one rule. Disable and Delete open a
+ * small confirm step that needs a reason: turning a rule off is the loosening the coach watches for,
+ * so it's logged with the trader's own words.
+ */
+export function RuleActions({ row, onChanged }: { row: RuleRow; onChanged?: () => void }) {
+  const [mode, setMode] = useState<"disable" | "delete">();
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const disabled = row.status === "disabled";
+  const ready = reason.trim().length >= RULE_REASON_CHARS;
+
+  async function run(call: RecordCall) {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await ask(call);
+      setMode(undefined);
+      setReason("");
+      onChanged?.();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't reach the server. Nothing changed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!mode)
+    return (
+      <div className="mt-2.5 flex gap-1.5">
+        {disabled ? (
+          <Button size="sm" kind="secondary" busy={busy} onClick={() => void run({ kind: "rule-enable", id: row.id })}>
+            Turn back on
+          </Button>
+        ) : (
+          <Button size="sm" kind="secondary" onClick={() => setMode("disable")}>
+            Disable
+          </Button>
+        )}
+        <Button size="sm" kind="quiet" onClick={() => setMode("delete")}>
+          Delete
+        </Button>
+        {error && <p className="text-xs font-semibold text-muted">{error}</p>}
+      </div>
+    );
+
+  return (
+    <div role="alertdialog" aria-label={mode === "delete" ? "Delete this rule?" : "Disable this rule?"} className="mt-2.5 rounded-lg border border-line bg-sunken p-2.5">
+      <p className="text-xs font-semibold text-ink">
+        {mode === "delete" ? "Delete this rule for good? It stops checking your trades right away." : "Turn this rule off? You can turn it back on later."}
+      </p>
+      <label className="mt-2 block text-xs text-muted">
+        Why? (at least {RULE_REASON_CHARS} characters, kept in your rule history)
+        <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} className="mt-1 w-full rounded-md border border-line bg-surface p-1.5 text-xs text-ink" />
+      </label>
+      {error && <p className="mt-1 text-xs font-semibold text-muted">{error}</p>}
+      <div className="mt-2 flex justify-end gap-1.5">
+        <Button size="sm" kind="quiet" disabled={busy} onClick={() => (setMode(undefined), setReason(""), setError(undefined))}>
+          Cancel
+        </Button>
+        <Button
+          size="sm"
+          kind="primary"
+          busy={busy}
+          disabled={!ready}
+          onClick={() => void run(mode === "delete" ? { kind: "rule-delete", id: row.id, reason: reason.trim() } : { kind: "rule-disable", id: row.id, reason: reason.trim() })}
+        >
+          {mode === "delete" ? "Delete rule" : "Disable rule"}
+        </Button>
+      </div>
+    </div>
   );
 }
 

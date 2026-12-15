@@ -87,5 +87,11 @@ export function recordCall(token: string, c: RecordCall): Promise<unknown> {
       return call(token, `/v1/record/trades/${encodeURIComponent(c.id)}/replay`);
     case "activity":
       return call(token, `/v1/record/activity?tz=${encodeURIComponent(timeZone())}`);
+    case "rule-disable":
+      return post(token, `/v1/rules/${encodeURIComponent(c.id)}/disable`, { reason: c.reason });
+    case "rule-enable":
+      return post(token, `/v1/rules/${encodeURIComponent(c.id)}/enable`, {});
+    case "rule-delete":
+      return call(token, `/v1/rules/${encodeURIComponent(c.id)}`, { method: "DELETE", body: JSON.stringify({ reason: c.reason }) });
   }
 }

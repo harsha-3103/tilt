@@ -267,7 +267,10 @@ const coach = async (c: CoachCall) => {
 const record = async (c: RecordCall): Promise<CoachAnswer> => {
   // Demo mode: the Status tab's activity is made up (and says so), like the rest of Demo mode.
   if (c.kind === "activity" && (await getLocal()).demoMode) return { ok: true, data: DEMO_ACTIVITY(Date.now()) };
-  return authed("Connect your wallet to see your record.", (token) => recordCall(token, c));
+  const r = await authed("Connect your wallet to see your record.", (token) => recordCall(token, c));
+  // A rule was turned off, back on, or deleted: sync now, so jup.ag follows on the very next trade.
+  if (r.ok && c.kind.startsWith("rule-")) void refresh();
+  return r;
 };
 
 async function authed(signedOut: string, run: (token: string) => Promise<unknown>): Promise<CoachAnswer> {

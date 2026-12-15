@@ -6,7 +6,7 @@
 // Each listed trade may carry `spark` (a tiny line from price hours ALREADY stored; never fetches).
 // Pure computation on stored data: no AI. The replay may fetch missing CoinGecko hours once (priceHours).
 // Fail open: no record / no prices = a plain line ("No price data for this period"), never an error page.
-import { and, desc, eq, gte } from "drizzle-orm";
+import { and, asc, desc, eq, gte } from "drizzle-orm";
 import { Hono } from "hono";
 import { backtestRule, readback, type RecordTrade } from "@tilt/core";
 import type { AuthVars } from "../auth";
@@ -52,13 +52,14 @@ export function recordRoutes(
   app.get("/rules", async (c) => {
     const userId = c.get("userId");
     const [active, trades] = await Promise.all([
-      db.select().from(rules).where(and(eq(rules.userId, userId), eq(rules.status, "active"))),
+      // Active and disabled: My rules lists both (a disabled rule can be turned back on or deleted).
+      db.select().from(rules).where(eq(rules.userId, userId)).orderBy(asc(rules.createdAt)),
       latestTrades(userId),
     ]);
     return c.json({
       note: trades ? null : NO_TRADES_YET,
       // `rule` (the trader's own rule JSON) lets the Record tab show its strength and a short title.
-      rules: active.map((r) => ({ id: r.id, rule: r.rule, readback: readback(r.rule), backtest: trades ? backtestRule(r.rule, trades) : null })),
+      rules: active.map((r) => ({ id: r.id, status: r.status, rule: r.rule, readback: readback(r.rule), backtest: trades ? backtestRule(r.rule, trades) : null })),
     });
   });
 

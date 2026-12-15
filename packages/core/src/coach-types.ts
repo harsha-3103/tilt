@@ -142,7 +142,7 @@ export interface FindingsBlock {
 /** One thing a rule did in the activity window, or one change to a rule. `at` in ms: shown relatively. */
 export type ActivityItem =
   | { kind: "verdict"; at: number; verdict: "remind" | "pause" | "block"; rule: string; choice: "released" | "cancelled" | "proceeded" }
-  | { kind: "change"; at: number; change: "create" | "tighten" | "loosen" | "disable"; rule: string };
+  | { kind: "change"; at: number; change: "create" | "tighten" | "loosen" | "disable" | "enable" | "delete"; rule: string };
 
 export interface RuleActivityBlock {
   type: "rule_activity";

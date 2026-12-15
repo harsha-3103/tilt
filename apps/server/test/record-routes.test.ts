@@ -83,7 +83,7 @@ describe("GET /v1/record/rules: each active rule with its backtest", () => {
     await s.db.insert(rules).values({ id: cooldown.id, userId: s.userId, rule: cooldown });
     const { status, body } = await s.get<{ note: string; rules: { backtest: null }[] }>("/v1/record/rules");
     expect(status).toBe(200);
-    expect(body).toEqual({ note: NO_TRADES_YET, rules: [{ id: cooldown.id, rule: cooldown, readback: expect.any(String), backtest: null }] });
+    expect(body).toEqual({ note: NO_TRADES_YET, rules: [{ id: cooldown.id, status: "active", rule: cooldown, readback: expect.any(String), backtest: null }] });
   });
 });
 

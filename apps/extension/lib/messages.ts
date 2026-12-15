@@ -83,7 +83,15 @@ export type RuntimeMessage =
   | { type: "record"; call: RecordCall };
 
 /** Record calls the popup asks the background to make. */
-export type RecordCall = { kind: "rules" } | { kind: "trades" } | { kind: "replay"; id: string } | { kind: "activity" };
+export type RecordCall =
+  | { kind: "rules" }
+  | { kind: "trades" }
+  | { kind: "replay"; id: string }
+  | { kind: "activity" }
+  // My rules: change a rule (each needs the background to sync right after, so jup.ag follows at once).
+  | { kind: "rule-disable"; id: string; reason: string }
+  | { kind: "rule-enable"; id: string }
+  | { kind: "rule-delete"; id: string; reason: string };
 
 /** GET /v1/record/activity: what Tilt did (counts from stored verdicts). In Demo mode: made-up. */
 export interface Activity {
