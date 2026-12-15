@@ -13,7 +13,7 @@ export { DEMO_RULES };
  */
 export function demoContext(positions: FactPosition[], startedAt: number, now: number): DoorwayContext {
   return {
-    demo: true,
+    state: "ok",
     accountValueUsd: 1000,
     prices: { SOL: 60 },
     today: { lossesToday: 2, lastLossAt: startedAt - 30 * 60_000 },

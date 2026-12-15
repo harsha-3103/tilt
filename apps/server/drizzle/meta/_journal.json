@@ -50,6 +50,13 @@
       "when": 1797344273494,
       "tag": "0006_coach_blocks",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797361098055,
+      "tag": "0007_verdict_skipped",
+      "breakpoints": true
     }
   ]
 }

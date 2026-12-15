@@ -25,8 +25,12 @@ export const FROM_BRIDGE = `${TAG}:bridge`;
 
 /** Everything the doorway needs to judge a trade, pushed in by the background. */
 export interface DoorwayContext {
-  /** True while the background serves made-up demo numbers instead of server data. */
-  demo: boolean;
+  /**
+   * ok          rules loaded from the server
+   * signed-out  no session: no rules on this computer, nothing is checked (the doorway says so)
+   * syncing     signed in, but the first sync hasn't answered yet (the doorway says so)
+   */
+  state: "ok" | "signed-out" | "syncing";
   accountValueUsd?: number;
   prices?: Record<string, number>;
   /** USD price per token mint (CoinGecko onchain): values collateral paid in a token with no symbol price. */

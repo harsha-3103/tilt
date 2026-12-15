@@ -47,7 +47,8 @@ export interface FiredView {
 
 /** `receipt`: one line from the trader's own record (lib/fired.ts cardReceipt). Display only. */
 export type CardSpec =
-  | { kind: "remind"; at: { x: number; y: number }; items: FiredView[]; receipt?: string }
+  /** `note`: rules this trade couldn't be checked against (lib/unchecked.ts), shown under the reminder. */
+  | { kind: "remind"; at: { x: number; y: number }; items: FiredView[]; receipt?: string; note?: string }
   | { kind: "pause"; items: FiredView[]; receipt?: string; onProceed: (reason: string) => void; onCancel: () => void }
   | { kind: "block"; items: FiredView[]; receipt?: string }
   /** A short line in the corner. `tone: "ok"` for good news (exits, unlocked, allowed). */
@@ -221,6 +222,7 @@ function Remind({ spec, onClose }: { spec: Extract<CardSpec, { kind: "remind" }>
     <Panel kind="remind" style={{ left, top }}>
       <Rules items={spec.items} />
       <Receipt text={spec.receipt} />
+      {spec.note && <p className="mt-3 text-xs text-muted">{spec.note}</p>}
       <p className="mt-3 text-xs text-faint">A reminder only: the trade goes ahead.</p>
     </Panel>
   );

@@ -13,9 +13,9 @@ const body: ServerContext = {
 };
 
 describe("toDoorwayContext", () => {
-  it("copies the facts and rules across, marked as real (not demo)", () => {
+  it("copies the facts and rules across, marked as synced", () => {
     const c = toDoorwayContext(body, T + 500);
-    expect(c).toMatchObject({ demo: false, accountValueUsd: 1234, prices: { SOL: 61 }, positions: [serverPos], sentAt: T + 500 });
+    expect(c).toMatchObject({ state: "ok", accountValueUsd: 1234, prices: { SOL: 61 }, positions: [serverPos], sentAt: T + 500 });
     expect(c.rules).toBe(DEMO_RULES);
   });
 

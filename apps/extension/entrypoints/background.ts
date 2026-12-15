@@ -52,6 +52,8 @@ interface Stored {
   session?: Session;
   demoMode?: boolean;
   verdictQueue?: VerdictReport[];
+  /** Whose verdicts are queued: kept across a sign-out/reconnect of the SAME wallet, dropped for another. */
+  queueWallet?: string;
 }
 interface Cached {
   server?: ServerCache;
@@ -84,7 +86,10 @@ async function currentContext(): Promise<DoorwayContext> {
   }
   const { server, local } = await getCached();
   // Signed out, or the first sync hasn't answered yet: no rules, so nothing is held up.
-  if (!session || !server) return { demo: false, rules: [], sentAt: now };
+  // Signed out, or the first sync hasn't answered yet: no rules. The doorway lets trades through
+  // and SAYS it didn't check them (lib/unchecked.ts), never silently.
+  if (!session) return { state: "signed-out", rules: [], sentAt: now };
+  if (!server) return { state: "syncing", rules: [], sentAt: now };
 
   let ctx = withLocalPositions(server.context, server.fetchStartedAt, local).context;
   if (now - server.lastSyncAt > MAX_CONTEXT_AGE_MS) {
@@ -144,7 +149,9 @@ async function doRefresh() {
 }
 
 async function forgetSession() {
-  await browser.storage.local.remove(["session", "verdictQueue"]);
+  // The verdict queue stays (with queueWallet): reconnecting the same wallet sends it. 15 Dec: a
+  // reconnect wiped the queue, so the record of two trades was lost.
+  await browser.storage.local.remove(["session"]);
   await browser.storage.session.remove(["server", "local", "syncError"]);
 }
 
@@ -163,7 +170,7 @@ async function reportVerdict(report: VerdictReport) {
   }
   await withQueue(async () => {
     const { verdictQueue = [] } = await getLocal();
-    await browser.storage.local.set({ verdictQueue: [...verdictQueue, report].slice(-MAX_QUEUED_VERDICTS) });
+    await browser.storage.local.set({ verdictQueue: [...verdictQueue, report].slice(-MAX_QUEUED_VERDICTS), queueWallet: session.wallet });
   });
   await flushVerdicts();
 }
@@ -284,7 +291,9 @@ async function acceptSession(token: string): Promise<{ ok: true; wallet: string 
   try {
     // Ask the server whose token this is, rather than trusting what the page says.
     const { wallet } = await fetchMe(token);
-    await browser.storage.local.set({ session: { token, wallet } satisfies Session, verdictQueue: [] });
+    // Same wallet as the queued verdicts: keep them (sent on the next sync). Another wallet: drop them.
+    const { queueWallet } = await getLocal();
+    await browser.storage.local.set({ session: { token, wallet } satisfies Session, ...(queueWallet === wallet ? {} : { verdictQueue: [], queueWallet: wallet }) });
     await browser.storage.session.remove(["server", "local", "syncError"]); // the previous wallet's data
     void refresh();
     return { ok: true, wallet };

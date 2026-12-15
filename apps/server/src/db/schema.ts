@@ -1,7 +1,7 @@
 // The database tables. Drizzle turns this file into SQL migrations (pnpm db:generate).
 // Rules are stored as validated JSON (the same Rule type the checker reads), never as code.
 import { bigint, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import type { Action, CoachBlock, CoachCard, FiredRule, Findings, MarketSnapshot, RecordTrade, Rule, VerdictKind, engine } from "@tilt/core";
+import type { Action, CoachBlock, CoachCard, FiredRule, Findings, MarketSnapshot, RecordTrade, Rule, SkippedRule, VerdictKind, engine } from "@tilt/core";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
@@ -78,6 +78,8 @@ export const verdicts = pgTable(
     verdict: text("verdict").$type<VerdictKind>().notNull(),
     actions: jsonb("actions").$type<Partial<Action>[]>().notNull(),
     fired: jsonb("fired").$type<FiredRule[]>().notNull(),
+    /** Rules skipped for missing data on a trade that went through (migration 0007; null = none, or an older row). */
+    skipped: jsonb("skipped").$type<SkippedRule[]>(),
     choice: text("choice", { enum: ["released", "cancelled", "proceeded"] }).notNull(),
     /** The trader's Proceed reason. */
     reason: text("reason"),

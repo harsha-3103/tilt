@@ -111,7 +111,7 @@ export function demoPageContext(s: DemoSetup): DoorwayContext {
     ...(s.sol60mAgo ? { price60mAgo: { SOL: { price: s.sol60mAgo, at: s.now - 60 * MIN, source: "1m" as const } } } : {}),
   };
   return {
-    demo: true,
+    state: "ok",
     accountValueUsd: DEMO_ACCOUNT_USD,
     prices: Object.fromEntries(Object.entries(s.market.assets).map(([a, w]) => [a, w.price])),
     today: { lossesToday: s.today?.lossesToday ?? 1, lastLossAt: s.now - s.lastLossMinAgo * MIN, realisedUsd: s.today?.realisedUsd ?? -60 },

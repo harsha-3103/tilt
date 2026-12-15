@@ -533,3 +533,15 @@ Read first: `doRefresh` and `status` in `apps/extension/entrypoints/background.t
 **Read first.** `packages/core/test/preswap.test.ts` (your two real trades from 15 Dec), then the `instantIncreasePosition` case in `normalize.ts`.
 
 **Change it yourself.** `PRE_SWAP_MAX_SLIPPAGE` (0.2) is how far below the paid value the minimum output may sit before a token stops counting as a fit.
+
+## Rules-critical 2: never silent
+
+**What it does.** If Tilt lets a trade through without checking it against every rule that applies, jup.ag now says so in a small note, e.g. *"Tilt couldn't check this trade against 1 of your rules (leverage after this trade unknown), so it was let through."* Before, that happened silently. Four cases: not connected, rules not loaded yet, a transaction we couldn't decode, and a rule skipped because a fact was unknown. A pause or block already stops the trade, so it gets no extra note. With a reminder, the note sits under the reminder.
+
+**How data flows.** The background now tells the doorway its `state` (`ok`, `signed-out` or `syncing`) instead of the old demo flag. `uncheckedNote(decision, context)` in `apps/extension/lib/unchecked.ts` picks the line. The doorway shows it, logs it, and adds the skipped rules to the verdict it reports. The server stores them in the new `verdicts.skipped` column (migration `0007_verdict_skipped.sql`: run `pnpm migrate` before deploying the server).
+
+**Also fixed.** Reconnecting the same wallet used to empty the queue of verdicts not yet sent, which is probably why the 15 Dec trades left no record. Now the queue is kept (with `queueWallet`) and is only dropped when a different wallet connects.
+
+**Read first.** `apps/extension/test/rules-critical.test.ts`: your real 11.8x open against a 2x block rule, a 3x remind rule, and each "never silent" case.
+
+**Change it yourself.** The wording of each note is in `uncheckedNote`.

@@ -20,7 +20,7 @@ export interface ServerContext {
 export function toDoorwayContext(body: ServerContext, fetchedAt: number): DoorwayContext {
   const c = body.context;
   return {
-    demo: false,
+    state: "ok",
     accountValueUsd: c.accountValueUsd,
     prices: c.prices,
     ...(body.tokenPrices ? { tokenPrices: body.tokenPrices } : {}),
