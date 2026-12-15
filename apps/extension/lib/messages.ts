@@ -84,7 +84,10 @@ export type CoachCall =
   | { kind: "send"; text: string }
   | { kind: "starter"; answers: StarterAnswers }
   | { kind: "confirm"; id: string; outcome: Outcome }
-  | { kind: "dismiss"; id: string };
+  | { kind: "dismiss"; id: string }
+  // the new-trader starter pack: offered only while there are no active rules; "add" sends keys + strengths only
+  | { kind: "starter-pack" }
+  | { kind: "starter-pack-add"; items: { key: string; outcome: Outcome }[] };
 
 /** The background's answer to a coach call. */
 export type CoachAnswer = { ok: true; data: unknown } | { ok: false; error: string };

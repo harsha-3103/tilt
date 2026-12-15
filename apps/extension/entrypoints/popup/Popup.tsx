@@ -11,7 +11,10 @@ import { freshnessNow, type AssetFreshness } from "@tilt/core/freshness";
 import type { RuntimeMessage, Status } from "../../lib/messages";
 import { COINGECKO_CREDIT } from "../../ui/cards";
 import { Wordmark } from "../../ui/brand";
-import { Coach } from "./Coach";
+import { addStarterPack, Coach, loadStarterPack } from "./Coach";
+import { StarterPack } from "../../ui/coach/StarterPack";
+import { TONES } from "../../ui/coach/CoachChat";
+import type { CoachCard } from "@tilt/core/coach-types";
 import { NO_RULES, Record } from "./Record";
 import { Skeleton } from "../../ui/Skeleton";
 import { POPUP_POLL_MS } from "../../lib/config";
@@ -50,6 +53,8 @@ export const BTN = {
 export function Popup() {
   const [status, setStatus] = useState<Status>();
   const [tab, setTab] = useState<Tab>("status");
+  /** "Customise with the coach": open the Coach tab on the starter-plan questions. */
+  const [customise, setCustomise] = useState(false);
 
   useEffect(() => {
     void ask({ type: "status" }).then(setStatus);
@@ -89,7 +94,7 @@ export function Popup() {
     <Shell>
       <Tabs tab={tab} setTab={setTab} />
       {tab === "coach" ? (
-        <Coach />
+        <Coach openStarter={customise} />
       ) : tab === "record" ? (
         <Record onAskCoach={() => setTab("coach")} />
       ) : (
@@ -108,6 +113,15 @@ export function Popup() {
                   <p role="alert" title={status.error} className="mt-2 rounded-md bg-red-50 px-2 py-1.5 text-xs text-red-700 dark:bg-red-500/10 dark:text-red-300">
                     {SYNC_FAILED}
                   </p>
+                )}
+                {status.activeRules === 0 && (
+                  <StarterPanel
+                    onCustomise={() => {
+                      setCustomise(true);
+                      setTab("coach");
+                    }}
+                    onSaved={() => void ask({ type: "status" }).then(setStatus)}
+                  />
                 )}
                 {status.activeRules === 0 && (
                   <div className="mt-2 flex items-center justify-between gap-2 rounded-md bg-zinc-50 px-2 py-1.5 text-xs text-zinc-600 dark:bg-zinc-800/60 dark:text-zinc-300">
@@ -134,6 +148,31 @@ export function Popup() {
         </div>
       )}
     </Shell>
+  );
+}
+
+/** The starter pack on the Status tab (0 active rules). Loads once; failing to load just shows nothing. */
+function StarterPanel({ onCustomise, onSaved }: { onCustomise: () => void; onSaved: () => void }) {
+  const [cards, setCards] = useState<CoachCard[]>([]);
+  useEffect(() => {
+    loadStarterPack()
+      .then(setCards)
+      .catch(() => setCards([]));
+  }, []);
+  if (!cards.length) return null;
+  return (
+    <div className="mt-3">
+      <StarterPack
+        cards={cards}
+        t={TONES.popup}
+        onAdd={async (items) => {
+          const r = await addStarterPack(items);
+          if (r.ok) onSaved();
+          return r;
+        }}
+        onCustomise={onCustomise}
+      />
+    </div>
   );
 }
 

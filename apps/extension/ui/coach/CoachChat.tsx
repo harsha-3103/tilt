@@ -13,6 +13,7 @@ import { BacktestView } from "../record/BacktestView";
 import { ReplayChart } from "../record/ReplayChart";
 import { Markdown, revealFor } from "./markdown";
 import { BlockView } from "./Blocks";
+import { StarterPack, type StarterAdd } from "./StarterPack";
 
 export interface CoachApi {
   /** Earlier messages (popup). Absent: the chat starts empty (demo). */
@@ -23,12 +24,14 @@ export interface CoachApi {
   dismiss?: (card: CoachCard) => Promise<void>;
   /** The starter plan for traders with little history (popup only). */
   starter?: (answers: StarterAnswers) => Promise<CoachTurn>;
+  /** The "Start with 5 safe rules" pack: [] once the trader has any rule (popup only). */
+  starterPack?: { load: () => Promise<CoachCard[]>; add: StarterAdd };
 }
 
 const LABEL: Record<Outcome, string> = { remind: "Remind", pause: "Pause", block: "Block" };
 
 /** Light/dark for the popup; always dark on the demo page. */
-const TONES = {
+export const TONES = {
   popup: {
     bubbleUser: "bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100",
     coachText: "text-zinc-900 dark:text-zinc-100",
@@ -89,7 +92,20 @@ function useReducedMotion(): boolean {
   return reduced;
 }
 
-export function CoachChat({ api, chips = [], tone = "popup", heightClass = "h-80" }: { api: CoachApi; chips?: readonly string[]; tone?: keyof typeof TONES; heightClass?: string }) {
+export function CoachChat({
+  api,
+  chips = [],
+  tone = "popup",
+  heightClass = "h-80",
+  openStarter = false,
+}: {
+  api: CoachApi;
+  chips?: readonly string[];
+  tone?: keyof typeof TONES;
+  heightClass?: string;
+  /** Open the starter-plan questions straight away ("Customise with the coach" on the Status tab). */
+  openStarter?: boolean;
+}) {
   const t = TONES[tone];
   const reduced = useReducedMotion();
   const [messages, setMessages] = useState<CoachMessage[]>([]);
@@ -98,7 +114,8 @@ export function CoachChat({ api, chips = [], tone = "popup", heightClass = "h-80
   const [busy, setBusy] = useState(false);
   const [askedRule, setAskedRule] = useState(false);
   const [left, setLeft] = useState<number>();
-  const [showStarter, setShowStarter] = useState(false);
+  const [showStarter, setShowStarter] = useState(openStarter && !!api.starter);
+  const [pack, setPack] = useState<CoachCard[]>([]);
   /** The `at` of the reply that just arrived: only that one is revealed word by word. */
   const [freshAt, setFreshAt] = useState<number>();
   const scroller = useRef<HTMLDivElement>(null);
@@ -113,6 +130,15 @@ export function CoachChat({ api, chips = [], tone = "popup", heightClass = "h-80
       .then(setMessages)
       .catch(() => setMessages([{ role: "coach", text: COACH_RESTING, cards: [], at: Date.now() }]))
       .finally(() => setLoaded(true));
+  }, [api]);
+
+  // The starter pack, for a trader with no rules yet. A failure just leaves it out.
+  useEffect(() => {
+    if (!api.starterPack) return;
+    api.starterPack
+      .load()
+      .then((c) => setPack(Array.isArray(c) ? c : []))
+      .catch(() => setPack([]));
   }, [api]);
 
   const toBottom = useCallback(() => {
@@ -191,6 +217,11 @@ export function CoachChat({ api, chips = [], tone = "popup", heightClass = "h-80
             <div className="flex flex-col gap-3" aria-label="Loading">
               <div className={`h-10 w-3/4 animate-pulse rounded-xl ${t.skeleton}`} />
               <div className={`ml-auto h-8 w-1/2 animate-pulse rounded-full ${t.skeleton}`} />
+            </div>
+          )}
+          {empty && pack.length > 0 && api.starterPack && (
+            <div className="mb-3">
+              <StarterPack cards={pack} t={t} onAdd={api.starterPack.add} {...(api.starter ? { onCustomise: () => setShowStarter(true) } : {})} />
             </div>
           )}
           {empty && (

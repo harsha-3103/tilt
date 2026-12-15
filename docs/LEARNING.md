@@ -421,3 +421,15 @@ Read first: `doRefresh` and `status` in `apps/extension/entrypoints/background.t
 **Read first.** `apps/server/src/coach/blocks.ts` (one builder per block), then `apps/extension/ui/coach/Blocks.tsx` (how each block is drawn). Badge colours live in one place: `ui/record/badges.ts` (pattern = amber like a pause, early sign = sky like a reminder, the rest grey). Tests: `apps/server/test/coach-visual.test.ts` and `apps/extension/test/coach-blocks-render.test.ts`.
 
 **Change it yourself.** To add a suggestion for another fact, add it to `SUGGEST_FACTS` and give it a case in `template()` in `blocks.ts` (its rule and its title). To allow three sentences instead of two, change `COACH_MAX_SENTENCES`.
+
+## New-trader starter pack (coach-visual)
+
+**What it does.** A signed-in trader with no active rules sees "Start with 5 safe rules" on the popup's Status tab and above the coach's empty chat: stop me if I move my stop further away while losing (block), stop me if I add to a losing position (block), pause me if I open within 15 min of a losing close (pause), remind me if I open without a stop (remind), remind me if I risk more than 2% (remind). Each card shows its sentence, its strength and one line of why; you can remove a card or change its strength. "Add these N rules" saves them; "Customise with the coach" opens the starter-plan questions instead. Once you have any rule, the pack is gone. The demo page has the same pack under Ask the coach → "New trader" (it saves nothing there).
+
+**How data flows.** The list lives on the server (`apps/server/src/coach/starter-pack.ts`). Each entry goes through the same `buildCard()` as a coach proposal, so the sentence is `readback()` and the strength policy still applies (a market fact could never be offered above pause). `GET /v1/coach/starter-pack` returns the cards only while you have 0 active rules. "Add these rules" sends just `[{key, outcome}]`; the server rebuilds each card from its own list, stores it as a proposal and saves it with `confirmStored()`, the exact function behind every coach card's Confirm. Then the background syncs right away, so jup.ag checks the new rules on the next trade.
+
+**One difference from coach cards.** A coach card always opens on "remind". A starter card opens on the strength the pack suggests (block, block, pause, remind, remind), still capped by the policy. Nothing is saved until you tap Add.
+
+**Read first.** `apps/server/src/coach/starter-pack.ts`, then `apps/extension/ui/coach/StarterPack.tsx`. Tests: `apps/server/test/starter-pack.test.ts`, `apps/extension/test/starter-pack-render.test.ts`.
+
+**Change it yourself.** Edit an entry in `STARTER_PACK` (its rule, strength or why line), for example the 2% in `risk-2pct`. The tests check every entry still builds.

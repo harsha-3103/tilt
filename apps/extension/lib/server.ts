@@ -69,6 +69,10 @@ export function coachCall(token: string, c: CoachCall, tz: string): Promise<unkn
       return post(token, `/v1/coach/proposals/${encodeURIComponent(c.id)}/confirm`, { outcome: c.outcome });
     case "dismiss":
       return post(token, `/v1/coach/proposals/${encodeURIComponent(c.id)}/dismiss`, {});
+    case "starter-pack":
+      return call(token, "/v1/coach/starter-pack");
+    case "starter-pack-add":
+      return post(token, "/v1/coach/starter-pack", { items: c.items });
   }
 }
 

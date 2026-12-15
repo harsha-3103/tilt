@@ -147,6 +147,20 @@ function ActivityRow({ x, t, now }: { x: ActivityItem; t: Tone; now: number }) {
   );
 }
 
+// ---------- flashcards (suggestions, the starter pack) ----------
+
+/** Narrow: a row you swipe, snapping to each card. Wide: side by side. Needs an @container parent. */
+export function FlashRow({ count, children }: { count: number; children: ReactNode }) {
+  return (
+    <ul className={`-mx-1 flex snap-x snap-mandatory gap-2 overflow-x-auto px-1 pb-1 @lg:grid @lg:overflow-visible ${count > 1 ? "@lg:grid-cols-2" : ""} ${count > 2 ? "@3xl:grid-cols-3" : ""}`}>
+      {children}
+    </ul>
+  );
+}
+/** One card in a FlashRow: most of the width when there are several, so the next one peeks in. */
+export const flashItem = (count: number) => `${count > 1 ? "w-[85%]" : "w-full"} shrink-0 snap-start @lg:w-auto`;
+export const FLASHCARD = "flex h-full flex-col gap-1.5 rounded-xl border p-3";
+
 // ---------- suggestions ----------
 
 function Suggestions({ b, t, tone, renderCard, onDismiss }: BlockProps & { b: SuggestionsBlock }) {
@@ -158,10 +172,9 @@ function Suggestions({ b, t, tone, renderCard, onDismiss }: BlockProps & { b: Su
   if (!shown.length) return null;
   return (
     <section data-block="suggestions" aria-label="Suggestions" className="@container flex w-full flex-col gap-2">
-      {/* Narrow: a row you swipe (snap to each card). Wide: side by side. */}
-      <ul className={`-mx-1 flex snap-x snap-mandatory gap-2 overflow-x-auto px-1 pb-1 @lg:grid @lg:overflow-visible ${shown.length > 1 ? "@lg:grid-cols-2" : ""} ${shown.length > 2 ? "@3xl:grid-cols-3" : ""}`}>
+      <FlashRow count={shown.length}>
         {shown.map((s) => (
-          <li key={s.id} className={`${shown.length > 1 ? "w-[85%]" : "w-full"} shrink-0 snap-start @lg:w-auto`}>
+          <li key={s.id} className={flashItem(shown.length)}>
             <Flashcard
               s={s}
               t={t}
@@ -175,7 +188,7 @@ function Suggestions({ b, t, tone, renderCard, onDismiss }: BlockProps & { b: Su
             />
           </li>
         ))}
-      </ul>
+      </FlashRow>
       {opened && open?.what === "card" && opened.card && renderCard(opened.card)}
       {opened && open?.what === "example" && opened.example && (
         <div className={`w-full rounded-xl border p-3 ${t.card}`}>
@@ -190,7 +203,7 @@ function Suggestions({ b, t, tone, renderCard, onDismiss }: BlockProps & { b: Su
 function Flashcard({ s, t, open, onOpen, onHide }: { s: Suggestion; t: Tone; open: "card" | "example" | null; onOpen: (w: "card" | "example") => void; onHide: () => void }) {
   const status = s.card?.status;
   return (
-    <article data-suggestion={s.id} className={`flex h-full flex-col gap-1.5 rounded-xl border p-3 ${t.card}`}>
+    <article data-suggestion={s.id} className={`${FLASHCARD} ${t.card}`}>
       <p className={`${HEADING} ${t.muted}`}>{s.kind === "keep_rule" ? "Keep doing" : "Suggestion"}</p>
       <h3 className="text-[15px] font-semibold leading-snug">{s.title}</h3>
       <p className={`text-xs leading-snug ${t.muted}`}>{s.reason}</p>

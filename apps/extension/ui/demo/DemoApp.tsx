@@ -22,6 +22,7 @@ import { Wordmark } from "../brand";
 import { DEMO_UNLOCKED_TEXT } from "../../lib/labels";
 import type { DoorwayContext } from "../../lib/messages";
 import { DemoCoach } from "./DemoCoach";
+import { DemoNewTrader } from "./DemoNewTrader";
 import { DEMO_TICKET_LEVERAGE, DEMO_TICKET_MAX_SIZE_USD, DEMO_WEATHER_TIMEOUT_MS } from "../../lib/config";
 import { BADGE_PILL, FINDING_BADGE } from "../record/badges";
 
@@ -186,7 +187,7 @@ export function DemoApp({ weatherUrl, coachUrl }: { weatherUrl: string; coachUrl
           </Section>
 
           <Section id="coach" step={3} title="Ask the coach" sub="An AI coach that only uses this trader's numbers. It suggests rules as cards; nothing is saved.">
-            <DemoCoach coachUrl={coachUrl} />
+            <CoachViews coachUrl={coachUrl} />
           </Section>
 
           <footer className="border-t border-zinc-900 pt-6 text-xs text-zinc-400">
@@ -219,6 +220,33 @@ function Steps() {
         ))}
       </ol>
     </nav>
+  );
+}
+
+/** "This trader" (the made-up trader's coach) or "New trader" (the starter pack someone with no rules sees). */
+function CoachViews({ coachUrl }: { coachUrl: string }) {
+  const [view, setView] = useState<"trader" | "new">("trader");
+  const tabs = [
+    { id: "trader", label: "This trader" },
+    { id: "new", label: "New trader" },
+  ] as const;
+  return (
+    <>
+      <div role="tablist" aria-label="Coach view" className="flex w-fit gap-1 rounded-lg bg-zinc-900 p-1">
+        {tabs.map((x) => (
+          <button
+            key={x.id}
+            role="tab"
+            aria-selected={view === x.id}
+            onClick={() => setView(x.id)}
+            className={`rounded-md px-3 py-1.5 text-xs font-medium ${view === x.id ? "bg-zinc-700 text-zinc-50" : "text-zinc-400 hover:text-zinc-200"}`}
+          >
+            {x.label}
+          </button>
+        ))}
+      </div>
+      {view === "trader" ? <DemoCoach coachUrl={coachUrl} /> : <DemoNewTrader packUrl={`${coachUrl}/starter-pack`} />}
+    </>
   );
 }
 

@@ -15,6 +15,7 @@ import { DEMO_PAGE_RULES } from "@tilt/core/demo-rules";
 import { runTurn } from "../coach/coach";
 import { withBacktests } from "../coach/backtest";
 import { finishBlocks } from "../coach/blocks";
+import { starterCards } from "../coach/starter-pack";
 import { buildContext, type ReplayableGroup, type WeatherSummary } from "../coach/context";
 import { weatherSummary, type CoachDeps } from "./coach";
 import { DEMO_BODY_MAX_MESSAGES, DEMO_BODY_MESSAGE_CHARS, DEMO_HISTORY, DEMO_PER_IP_PER_DAY, MAX_MESSAGE_CHARS, coachLimits } from "../config";
@@ -78,6 +79,10 @@ export function demoCoachRoutes(deps: CoachDeps, now: () => number) {
   const perIp = rateLimiter(limits.demoPerIpPerDay, DAY_MS);
   const global = dailyCounter(limits.demoGlobalPerDay);
   const resting = (): CoachTurn => ({ reply: COACH_RESTING, cards: [], resting: true });
+
+  // The new-trader starter pack, on the demo page's "New trader" view. Pure: the same cards a
+  // signed-in trader with no rules gets; "Add these rules" on the demo page saves nothing.
+  app.get("/starter-pack", (c) => c.json({ cards: starterCards() }));
 
   app.post("/", async (c) => {
     const parsed = Body.safeParse(await c.req.json().catch(() => null));

@@ -6,6 +6,7 @@ import { browser } from "wxt/browser";
 import { COACH_CHIPS, COACH_RESTING, type CoachCard, type CoachMessage, type CoachTurn } from "@tilt/core/coach-types";
 import type { CoachAnswer, CoachCall, RuntimeMessage } from "../../lib/messages";
 import { CoachChat, type CoachApi } from "../../ui/coach/CoachChat";
+import type { StarterAdd } from "../../ui/coach/StarterPack";
 
 async function ask<T>(call: CoachCall): Promise<T> {
   const r = (await browser.runtime.sendMessage({ type: "coach", call } satisfies RuntimeMessage)) as CoachAnswer;
@@ -16,12 +17,30 @@ async function ask<T>(call: CoachCall): Promise<T> {
 /** A server or network problem while chatting shows the calm resting line, never an error. */
 const orResting = (p: Promise<CoachTurn>) => p.catch((): CoachTurn => ({ reply: COACH_RESTING, cards: [], resting: true }));
 
-export function Coach() {
+/** The starter pack, shared by the Status and Coach tabs. */
+/** A missing or odd answer (older server) = no pack: it only ever shows when the server says so. */
+export const loadStarterPack = async (): Promise<CoachCard[]> => {
+  const cards = (await ask<{ cards?: unknown } | undefined>({ kind: "starter-pack" }))?.cards;
+  return Array.isArray(cards) ? (cards as CoachCard[]) : [];
+};
+export const addStarterPack: StarterAdd = async (items) => {
+  try {
+    const r = await ask<{ saved: unknown[]; failed: unknown[] }>({ kind: "starter-pack-add", items });
+    const n = r.saved.length;
+    if (!n) return { ok: false, error: "Not saved. Try again in a moment." };
+    return { ok: true, note: `Saved ${n === 1 ? "1 rule" : `${n} rules`}. ${n === 1 ? "It protects" : "They protect"} your next trade.${r.failed.length ? ` ${r.failed.length} couldn't be saved.` : ""}` };
+  } catch {
+    return { ok: false, error: "Not saved. Try again in a moment." };
+  }
+};
+
+export function Coach({ openStarter = false }: { openStarter?: boolean }) {
   const api = useMemo<CoachApi>(
     () => ({
       loadHistory: async () => (await ask<{ messages: CoachMessage[] }>({ kind: "history" })).messages,
       send: (text) => orResting(ask<CoachTurn>({ kind: "send", text })),
       starter: (answers) => orResting(ask<CoachTurn>({ kind: "starter", answers })),
+      starterPack: { load: loadStarterPack, add: addStarterPack },
       confirm: async (card: CoachCard, outcome) => {
         try {
           await ask({ kind: "confirm", id: card.id, outcome });
@@ -36,5 +55,5 @@ export function Coach() {
     }),
     [],
   );
-  return <CoachChat api={api} chips={COACH_CHIPS.slice(0, 4)} heightClass="h-72" />;
+  return <CoachChat api={api} chips={COACH_CHIPS.slice(0, 4)} heightClass="h-72" openStarter={openStarter} />;
 }
