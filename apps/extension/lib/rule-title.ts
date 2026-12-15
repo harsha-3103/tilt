@@ -24,7 +24,7 @@ const TITLE: Partial<Record<Cond["fact"], (c: Cond) => string>> = {
   stop_widened_underwater: () => "Widening a losing stop",
   stop_moved_away_pct: () => "Moving a stop further away",
   volatility: (c) => `Trading in ${c.value} volatility`,
-  mood: (c) => `Trading in ${String(c.value).replace("_", " ")}`,
+  mood: (c) => `Trading in ${String(c.value).replace(/_/g, " ")}`,
   trend: (c) => `Trading in a ${c.value} trend`,
 };
 

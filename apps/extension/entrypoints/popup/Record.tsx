@@ -213,9 +213,9 @@ function TradeHead({ t }: { t: TradeRow }) {
           {left && <span className="text-[10px] leading-3 tabular-nums text-faint">{left}</span>}
         </span>
       )}
-      <span className="w-[68px] shrink-0 text-right">
-        <span className={`block text-body font-semibold tabular-nums ${loss ? TONE.block.text : TONE.pass.text}`}>{t.movePct != null ? pct(t.movePct) : pnl(t.netPnl)}</span>
-        {t.movePct != null && <span className="block text-[11px] tabular-nums text-faint">{pnl(t.netPnl)}</span>}
+      <span className={`shrink-0 whitespace-nowrap text-right text-body font-semibold tabular-nums ${loss ? TONE.block.text : TONE.pass.text}`}>
+        {/* "−0.2% · −$0.01": the result as % and as dollars, on one line */}
+        {[t.movePct != null ? pct(t.movePct) : "", pnl(t.netPnl)].filter(Boolean).join(" · ")}
       </span>
     </span>
   );

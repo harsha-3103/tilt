@@ -445,7 +445,7 @@ function MarketStrip({ market }: { market?: DemoMarket }) {
               <span className="text-faint"> · </span>
               <span title="trend">{w.trend ?? "no trend"}</span>
               <span className="text-faint"> · </span>
-              <span title="mood (Fear & Greed)">{w.mood?.replace("_", " ") ?? "?"}</span>
+              <span title="mood (Fear & Greed)">{w.mood?.replace(/_/g, " ") ?? "?"}</span>
             </li>
           ))}
         </ul>

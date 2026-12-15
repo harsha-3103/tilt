@@ -30,7 +30,7 @@ export function buildCard(raw: unknown, active: readonly Rule[], id: string): Ca
     return { ok: false, error: i ? `${i.path.join(".") || "input"}: ${i.message}` : "invalid rule" };
   }
   const { replacesRuleId, why, ...draft } = parsed.data;
-  const legacy = draft.if.find((c) => FACTS[c.fact].legacy);
+  const legacy = draft.if.find((c) => FACTS[c.fact].legacy || FACTS[c.fact].hidden);
   if (legacy) return { ok: false, error: `${legacy.fact} is an older fact the coach doesn't offer: use a fact from the catalog` };
 
   const ceiling = ruleCeiling(draft);

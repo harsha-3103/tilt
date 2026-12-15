@@ -256,15 +256,48 @@ export function afterExitMarks(a: AfterExit): { kind: "peak" | "trough"; move: E
 export const signedPct = (v: number) => `${v >= 0.05 ? "+" : v <= -0.05 ? "\u2212" : ""}${Math.abs(v).toFixed(1)}%`;
 const hrs = (h: number) => `${Math.round(h)}h`;
 
+/** What a move after the exit meant for the trader's POSITION (not the raw price direction). */
+export type ExitVerdict = "avoided" | "gained" | "flat";
+
+/** forYou < 0: the price went against the position, so leaving saved them. forYou > 0: they'd have gained. */
+export const exitVerdict = (forYou: number): ExitVerdict => (Math.abs(forYou) < 0.05 ? "flat" : forYou < 0 ? "avoided" : "gained");
+
+/** Green when leaving avoided a loss; amber (never red: not a mistake, only hindsight) when they'd have gained. */
+export const VERDICT_WORDS: Record<ExitVerdict, string> = { avoided: "your exit avoided it", gained: "you'd have gained", flat: "" };
+
+/** "Price −5.6% after you left · your exit avoided it" / "Price +8.4% after you left · you'd have gained". */
+export function sinceLeftText(move: Pick<ExitMove, "change" | "forYou">): string {
+  const words = VERDICT_WORDS[exitVerdict(move.forYou)];
+  return `Price ${signedPct(move.change)} after you left${words ? ` · ${words}` : ""}`;
+}
+
 /**
- * The one line under the chart. Plain price changes ("price went"), so a short's numbers are what the
- * price did; the sentence then says which way favours a short.
+ * A peak/trough label, longest first, so the chart can fall back to a shorter one when there's no room:
+ * "Low −8.2% · 42h after exit · avoided" -> "Low −8.2% · avoided" -> "Low −8.2%".
+ * High / Low is the PRICE's direction; avoided / missed is what it meant for the position.
  */
-export function afterExitSummary(side: ReplayChart["side"], a: AfterExit | null): string {
-  if (!a || !a.last) return "No price data after the exit yet.";
-  const parts: string[] = [];
-  if (a.at24h) parts.push(`${signedPct(a.at24h.change)} in 24h`);
-  if (a.at72h) parts.push(`${signedPct(a.at72h.change)} in 72h`);
-  else if (a.hours > 24 || !a.at24h) parts.push(`${signedPct(a.last.change)} in the ${hrs(a.last.hoursAfter)} since`);
-  return `After you exited: price went ${parts.join(", ")}.${side === "short" ? " For a short, a fall is in your favour." : ""}`;
+export function markLabels(move: ExitMove): string[] {
+  const head = `${move.change >= 0 ? "High" : "Low"} ${signedPct(move.change)}`;
+  const word = exitVerdict(move.forYou) === "avoided" ? "avoided" : "missed";
+  return [`${head} · ${hrs(move.hoursAfter)} after exit · ${word}`, `${head} · ${word}`, head];
+}
+
+/** Nothing after the exit to show yet. A trade closed today says the data is on its way. */
+export function noAfterExitText(ctx?: { closeAt: number; now: number }): string {
+  if (ctx && ctx.now - ctx.closeAt < REPLAY_AFTER_MS && new Date(ctx.closeAt).toDateString() === new Date(ctx.now).toDateString()) {
+    return "Closed today \u00b7 the after-exit view fills in over the next 72 h";
+  }
+  if (ctx && ctx.now - ctx.closeAt < REPLAY_AFTER_MS) return "Closed recently \u00b7 the after-exit view fills in over the next 72 h";
+  return "No price data after the exit yet.";
+}
+
+/**
+ * The one line under the chart: the same words as the "since you left" tag, for the latest point,
+ * then how much data it covers and (when there is one) the 24 h figure.
+ */
+export function afterExitSummary(_side: ReplayChart["side"], a: AfterExit | null, ctx?: { closeAt: number; now: number }): string {
+  if (!a || !a.last) return noAfterExitText(ctx);
+  const full = !!a.at72h;
+  const detail = [full ? "72h" : `${hrs(a.last.hoursAfter)} so far`, a.at24h && a.at24h !== a.last && a.last.hoursAfter > 24 ? `24h: ${signedPct(a.at24h.change)}` : ""].filter(Boolean).join(" · ");
+  return `${sinceLeftText(a.last)} (${detail}).`;
 }

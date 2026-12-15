@@ -35,4 +35,4 @@ export const outcomesUpTo = (ceiling: Outcome): Outcome[] => OUTCOMES.filter((o)
 export const isStronger = (a: Outcome, b: Outcome) => rank(a) > rank(b);
 
 /** Facts the coach may use: everything in the catalog except the older overlapping ("legacy") ones. */
-export const OFFERED_FACTS = (Object.keys(FACTS) as FactId[]).filter((id) => !FACTS[id].legacy);
+export const OFFERED_FACTS = (Object.keys(FACTS) as FactId[]).filter((id) => !FACTS[id].legacy && !FACTS[id].hidden);

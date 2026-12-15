@@ -27,7 +27,7 @@ export const DEMO_STATUS = "Demo mode: using made-up data, not synced";
 export const SYNC_FAILED = "Couldn't sync just now. Your saved rules still protect you; it tries again every minute.";
 
 const ASSETS = ["SOL", "ETH", "BTC"];
-const FACT_GROUPS = factsByCategory((f) => !f.legacy);
+const FACT_GROUPS = factsByCategory((f) => !f.legacy && !f.hidden);
 const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 const MARK = {
   usable: { text: "live", tone: "pass" },
@@ -166,31 +166,38 @@ function Today({ activity }: { activity?: Activity }) {
     { label: "Blocked", value: activity?.today.block, tone: "block" },
   ];
   const last = activity?.last;
+  const quiet = activity !== undefined && activity.today.checked === 0;
   return (
     <Card pad={false}>
       <p className="px-4 pt-3 text-xs font-semibold text-faint">Today</p>
-      <dl className="grid grid-cols-4 px-2 pb-3 pt-1">
-        {cells.map((c) => (
-          <div key={c.label} className="flex flex-col items-center gap-0.5 px-1">
-            <dd className={`text-xl font-semibold tabular-nums ${c.tone && c.value ? TONE[c.tone].text : "text-ink"}`}>{c.value === undefined ? <Skeleton className="my-1 h-5 w-6" /> : c.value}</dd>
-            <dt className="text-[11px] text-faint">{c.label}</dt>
-          </div>
-        ))}
-      </dl>
-      <p className="flex items-center gap-2 border-t border-line px-4 py-2.5 text-xs text-muted">
-        {activity === undefined ? (
-          <Skeleton className="h-4 w-48" />
-        ) : last ? (
-          <>
-            <span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${TONE[VERDICT[last.verdict].tone].dot}`} />
-            <span className="truncate">
-              <span className="font-semibold text-ink">{LAST_VERB[last.verdict]}</span> {last.what} · {relativeAgo(last.at, Date.now())}
-            </span>
-          </>
-        ) : (
-          <span>Nothing flagged in the last 30 days.</span>
-        )}
-      </p>
+      {quiet ? (
+        // Nothing checked today: one calm line instead of four zeros.
+        <p className="px-4 pb-3 pt-1 text-body text-muted">No trades today</p>
+      ) : (
+        <dl className="grid grid-cols-4 px-2 pb-3 pt-1">
+          {cells.map((c) => (
+            <div key={c.label} className="flex flex-col items-center gap-0.5 px-1">
+              <dd className={`text-xl font-semibold tabular-nums ${c.tone && c.value ? TONE[c.tone].text : "text-ink"}`}>{c.value === undefined ? <Skeleton className="my-1 h-5 w-6" /> : c.value}</dd>
+              <dt className="text-[11px] text-faint">{c.label}</dt>
+            </div>
+          ))}
+        </dl>
+      )}
+      {/* No "last action" row at all if Tilt has never acted: no empty strip. */}
+      {(activity === undefined || last) && (
+        <div className="flex items-center gap-2 border-t border-line px-4 py-2.5 text-xs text-muted">
+          {activity === undefined || !last ? (
+            <Skeleton className="h-4 w-48" />
+          ) : (
+            <>
+              <span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${TONE[VERDICT[last.verdict].tone].dot}`} />
+              <span className="truncate">
+                <span className="font-semibold text-ink">{LAST_VERB[last.verdict]}</span> {last.what} · {relativeAgo(last.at, Date.now())}
+              </span>
+            </>
+          )}
+        </div>
+      )}
     </Card>
   );
 }

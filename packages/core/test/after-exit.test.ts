@@ -1,7 +1,7 @@
 // What the price did after the trader exited: side-adjusted for longs and shorts, the 24 h / 72 h
 // moves, the peak and trough, and the one-line summary. Made-up prices (no wallet, no market data).
 import { describe, expect, it } from "vitest";
-import { afterExit, afterExitMarks, afterExitSummary, moveSinceExit, priceAt, signedPct, type ReplayChart } from "../src/engine/trade-replay";
+import { afterExit, afterExitMarks, afterExitSummary, markLabels, moveSinceExit, noAfterExitText, sinceLeftText, priceAt, signedPct, type ReplayChart } from "../src/engine/trade-replay";
 
 const H = 3_600_000;
 const OPEN = Date.parse("2026-11-01T10:00:00Z");
@@ -37,7 +37,7 @@ describe("afterExit", () => {
     expect(a.at72h!.forYou).toBeCloseTo(8, 6);
     expect(a.at24h!.forYou).toBeCloseTo(112 - (6 * 4) / 54 - 100, 6);
     expect(afterExitMarks(a).map((m) => m.kind)).toEqual(["peak"]);
-    expect(afterExitSummary("long", a)).toBe("After you exited: price went +11.6% in 24h, +8.0% in 72h.");
+    expect(afterExitSummary("long", a)).toBe("Price +8.0% after you left · you'd have gained (72h · 24h: +11.6%).");
   });
 
   it("short: the SAME price path is against a short (forYou negative), the trough is marked", () => {
@@ -47,7 +47,7 @@ describe("afterExit", () => {
     expect(a.trough).toMatchObject({ hoursAfter: 72, forYou: expect.closeTo(-12, 6), change: expect.closeTo(12, 6) });
     expect(a.at24h!.forYou).toBeCloseTo(-4, 6);
     expect(afterExitMarks(a).map((m) => m.kind)).toEqual(["trough"]);
-    expect(afterExitSummary("short", a)).toBe("After you exited: price went +4.0% in 24h, +12.0% in 72h. For a short, a fall is in your favour.");
+    expect(afterExitSummary("short", a)).toBe("Price +12.0% after you left · your exit avoided it (72h · 24h: +4.0%).");
   });
 
   it("short, price falls: in the short's favour (forYou positive)", () => {
@@ -55,7 +55,7 @@ describe("afterExit", () => {
     expect(a.at72h!.forYou).toBeCloseTo(6, 6);
     expect(a.at72h!.change).toBeCloseTo(-6, 6);
     expect(a.peak!.forYou).toBeCloseTo(6, 6);
-    expect(afterExitSummary("short", a)).toBe("After you exited: price went −2.0% in 24h, −6.0% in 72h. For a short, a fall is in your favour.");
+    expect(afterExitSummary("short", a)).toBe("Price −6.0% after you left · you'd have gained (72h · 24h: −2.0%).");
   });
 
   it("peak AND trough when the move against is bigger than the best move for you", () => {
@@ -69,11 +69,11 @@ describe("afterExit", () => {
     const a = afterExit(chart("long", 100, (h) => 100 + h / 10, 30))!;
     expect(a.hours).toBe(30);
     expect(a.at72h).toBeNull();
-    expect(afterExitSummary("long", a)).toBe("After you exited: price went +2.4% in 24h, +3.0% in the 30h since.");
+    expect(afterExitSummary("long", a)).toBe("Price +3.0% after you left · you'd have gained (30h so far · 24h: +2.4%).");
   });
 
   it("only 8 h after the exit, or none at all", () => {
-    expect(afterExitSummary("long", afterExit(chart("long", 100, (h) => 100 - h / 4, 8)))).toBe("After you exited: price went −2.0% in the 8h since.");
+    expect(afterExitSummary("long", afterExit(chart("long", 100, (h) => 100 - h / 4, 8)))).toBe("Price −2.0% after you left · your exit avoided it (8h so far).");
     expect(afterExitSummary("long", afterExit(chart("long", 100, () => 100, 0)))).toBe("No price data after the exit yet.");
   });
 
@@ -91,5 +91,39 @@ describe("helpers", () => {
   });
   it("signedPct uses a real minus sign and no sign for ~0", () => {
     expect([signedPct(8.44), signedPct(-3), signedPct(0.01)]).toEqual(["+8.4%", "−3.0%", "0.0%"]);
+  });
+});
+
+describe("what the move after the exit meant for the position (long/short x up/down)", () => {
+  const last = (side: "long" | "short", dir: 1 | -1) => afterExit(chart(side, 100, (h) => 100 + dir * (h / 12)))!.last!;
+
+  it("long + price rose: you'd have gained (amber wording)", () => {
+    expect(sinceLeftText(last("long", 1))).toBe("Price +6.0% after you left · you'd have gained");
+  });
+  it("long + price fell: your exit avoided it (green wording)", () => {
+    expect(sinceLeftText(last("long", -1))).toBe("Price −6.0% after you left · your exit avoided it");
+  });
+  it("short + price rose: your exit avoided it", () => {
+    expect(sinceLeftText(last("short", 1))).toBe("Price +6.0% after you left · your exit avoided it");
+  });
+  it("short + price fell: you'd have gained", () => {
+    expect(sinceLeftText(last("short", -1))).toBe("Price −6.0% after you left · you'd have gained");
+  });
+
+  it("peak / trough labels follow the same logic, longest first, shortening instead of overlapping", () => {
+    const low = afterExit(chart("long", 100, (h) => 100 - (8.2 * h) / 42, 42))!.trough!;
+    expect(markLabels(low)).toEqual(["Low −8.2% · 42h after exit · avoided", "Low −8.2% · avoided", "Low −8.2%"]);
+    const high = afterExit(chart("long", 100, (h) => 100 + h / 6, 42))!.peak!;
+    expect(markLabels(high)[0]).toBe("High +7.0% · 42h after exit · missed");
+    // a short: the price HIGH is the bad one
+    const shortHigh = afterExit(chart("short", 100, (h) => 100 + h / 6, 42))!.trough!;
+    expect(markLabels(shortHigh)[0]).toBe("High +7.0% · 42h after exit · avoided");
+  });
+
+  it("no data after the exit: a trade closed today says the view is on its way", () => {
+    const now = CLOSE + 3 * H;
+    expect(afterExitSummary("long", null, { closeAt: CLOSE, now })).toBe("Closed today · the after-exit view fills in over the next 72 h");
+    expect(afterExitSummary("long", null, { closeAt: CLOSE, now: CLOSE + 10 * 24 * H })).toBe("No price data after the exit yet.");
+    expect(noAfterExitText()).toBe("No price data after the exit yet.");
   });
 });

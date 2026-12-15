@@ -510,6 +510,16 @@ Read first: `doRefresh` and `status` in `apps/extension/entrypoints/background.t
 
 **What it does.** Labels, price tags and axis text stay 11-12 px whether the chart is in the 420 px popup, a wide side panel or the demo page. Only the plot itself stretches. The fill under the price line is lighter.
 
-**How it works.** The chart used to draw on a fixed 360 × 200 canvas that the browser scaled up, text included. Now it measures its own width (`ResizeObserver`) and uses that as the canvas size, so one SVG unit is one screen pixel. `layout(width)` in `ui/record/ReplayChart.tsx` returns the sizes (height is about 55% of the width, between 200 and 320 px). Label sizes are `FS` (11) and `FS_CHIP` (12).
+**How it works.** The chart used to draw on a fixed 360 × 200 canvas that the browser scaled up, text included. Now it measures its own width (`ResizeObserver`) and uses that as the canvas size, so one SVG unit is one screen pixel. `layout(width)` in `ui/record/ReplayChart.tsx` returns the sizes (height is about 60% of the width, between 220 and 340 px). Label sizes are `FS` (11) and `FS_CHIP` (12).
 
-**Change it yourself.** To make the chart taller, change the `0.55` in `layout()`. For an even lighter fill, lower `stopOpacity={0.1}`.
+**Change it yourself.** To make the chart taller, change the `0.6` in `layout()`. For an even lighter fill, lower `stopOpacity={0.1}`.
+
+## UI v2 small fixes (presentation only)
+
+**What changed.** (1) `us_market_open` has `hidden: true` in `packages/core/src/facts/catalog.ts`: still computed and still valid in a saved rule, but not listed under "What it checks" and not offered by the coach. (2) Stored words like `extreme_fear` show as "Extreme fear" (`formatValue` in the catalog, `sentence()` in `lib/conditions.ts`). (3) Status tab: no checks today shows "No trades today"; the "last action" row only exists if Tilt has ever acted. (4) Trade rows show "−0.2% · −$0.01".
+
+**Replay chart.** After the exit, the words follow what the move meant for your POSITION, not the price direction (`exitVerdict`, `sinceLeftText`, `markLabels` in `packages/core/src/engine/trade-replay.ts`): the price went against you = green "your exit avoided it"; it went your way = amber "you'd have gained" (never red). Entry and Exit tags that sit close merge into one ("Entry = Exit 55.28"); the stop always keeps its own tag, even after the exit; the current-price tag is the first to give way. Peak/trough labels are placed by `placeLabel` in `ui/record/ReplayChart.tsx`: on the side away from the line, 6 px clear of it and of each other, with a thin leader line, and a shorter wording when there's no room. A trade that closed today with no later prices says "Closed today · the after-exit view fills in over the next 72 h".
+
+**Read first.** `placeLabel` and `exitVerdict`.
+
+**Change it yourself.** The gap between labels and the line is `LABEL_GAP` (6) in `ReplayChart.tsx`; the room above and below the price range is the `0.2` in `padY`.

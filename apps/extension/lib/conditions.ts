@@ -13,7 +13,11 @@ export interface Conditions {
 }
 
 const MOOD: Record<string, string> = { extreme_fear: "Extreme fear", fear: "Fear", neutral: "Neutral mood", greed: "Greed", extreme_greed: "Extreme greed" };
-const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+/** "Extreme_fear" / "EXTREME FEAR" -> "Extreme fear": stored enum values never reach the screen. */
+export const sentence = (s: string) => {
+  const t = s.replace(/_/g, " ").trim().toLowerCase();
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
 
 /** The one-line summary. Mood first (fear & greed, else the most common asset mood), then the most notable volatility. */
 export function conditionsLine(c: Conditions | undefined, order: string[] = ["BTC", "SOL", "ETH"]): string {
@@ -21,7 +25,7 @@ export function conditionsLine(c: Conditions | undefined, order: string[] = ["BT
   const parts: string[] = [];
   const moods = Object.values(c.assets).flatMap((a) => (a.mood ? [a.mood] : []));
   const common = moods.sort((a, b) => moods.filter((m) => m === b).length - moods.filter((m) => m === a).length)[0];
-  const mood = c.fearGreed ? sentence(c.fearGreed) : common ? MOOD[common] : undefined;
+  const mood = c.fearGreed ? sentence(c.fearGreed) : common ? (MOOD[common] ?? sentence(common)) : undefined;
   if (mood) parts.push(mood);
   const high = order.find((a) => c.assets[a]?.volatility === "high");
   const low = order.every((a) => !c.assets[a] || c.assets[a]!.volatility === "low");
@@ -31,5 +35,5 @@ export function conditionsLine(c: Conditions | undefined, order: string[] = ["BT
 
 /** Words for one asset's row: "volatility high · trending up · fear". */
 export function assetLine(a: AssetConditions): string {
-  return [a.volatility && `volatility ${a.volatility}`, a.trend && (a.trend === "ranging" ? "ranging" : `trending ${a.trend}`), a.mood && MOOD[a.mood]?.toLowerCase()].filter(Boolean).join(" · ");
+  return [a.volatility && `volatility ${a.volatility}`, a.trend && (a.trend === "ranging" ? "ranging" : `trending ${a.trend}`), a.mood && (MOOD[a.mood] ?? sentence(a.mood)).toLowerCase()].filter(Boolean).join(" · ");
 }
