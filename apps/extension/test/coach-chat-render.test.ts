@@ -306,10 +306,11 @@ describe("CoachChat chips", () => {
 
 describe("markdown", () => {
   it("renders bold and lists as elements, and never as HTML", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ reply: "You **lose more** on Fridays:\n- one\n- two <b>x</b>\n\n1. first\n2. second", cards: [] }), { status: 200 })));
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ reply: "You **lose more** on *Fridays*:\n- one\n- two <b>x</b>\n\n1. first\n2. second", cards: [] }), { status: 200 })));
     await mountDemo();
     await sendChip(/cooldown/i);
     expect(host.querySelector("strong")?.textContent).toBe("lose more");
+    expect(host.querySelector("em")?.textContent).toBe("Fridays");
     expect(host.querySelectorAll("ul li")).toHaveLength(2);
     expect(host.querySelectorAll("ol li")).toHaveLength(2);
     expect(host.querySelector("li b")).toBeNull(); // the <b> stays literal text

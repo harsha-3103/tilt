@@ -39,10 +39,11 @@ function words(text: string, reveal: Reveal | undefined, c: Counter, key: string
 }
 
 function inline(text: string, reveal: Reveal | undefined, c: Counter): ReactNode[] {
-  // Split on **bold** and `code`; everything between is plain text.
-  return text.split(/(\*\*[^*]+\*\*|`[^`]+`)/).flatMap((seg, i) => {
+  // Split on **bold**, *italic* and `code`; everything between is plain text.
+  return text.split(/(\*\*[^*]+\*\*|\*[^*\s][^*]*\*|`[^`]+`)/).flatMap((seg, i) => {
     if (!seg) return [];
     if (seg.startsWith("**") && seg.endsWith("**") && seg.length > 4) return [<strong key={i}>{words(seg.slice(2, -2), reveal, c, `b${i}`)}</strong>];
+    if (seg.startsWith("*") && seg.endsWith("*") && seg.length > 2) return [<em key={i}>{words(seg.slice(1, -1), reveal, c, `i${i}`)}</em>];
     if (seg.startsWith("`") && seg.endsWith("`") && seg.length > 2)
       return [
         <code key={i} className="rounded bg-black/5 px-1 py-px font-mono text-[0.92em] dark:bg-white/10">
