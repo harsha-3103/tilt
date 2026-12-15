@@ -18,6 +18,7 @@
     "./demo/*": "./demo/*",
     "./coach-types": "./src/coach-types.ts",
     "./readback": "./src/rules/readback.ts",
+    "./redundant": "./src/rules/redundant.ts",
     "./limits": "./src/limits.ts",
     "./relative-time": "./src/relative-time.ts",
     "./demo-rules": "./demo/rules.ts",

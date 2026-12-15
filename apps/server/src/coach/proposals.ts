@@ -6,7 +6,7 @@
 //   4. a change to an existing rule must be PROVEN tighter (compareRules); the coach never loosens;
 //   5. the sentences on the card come from readback(), so they say exactly what the checker enforces.
 import { z } from "zod";
-import { compareRules, FACTS, readback, RuleSchema, type CoachCard, type Outcome, type Rule, type RuleDraft } from "@tilt/core";
+import { compareRules, coveringRule, FACTS, ladders, readback, redundantRules, RuleSchema, rulesMadeRedundant, type CoachCard, type Outcome, type Rule, type RuleDraft } from "@tilt/core";
 import { isStronger, outcomesUpTo, pickOption, ruleCeiling } from "./policy";
 import { CARD_WHY_CHARS } from "../config";
 
@@ -34,16 +34,26 @@ export function buildCard(raw: unknown, active: readonly Rule[], id: string, int
   const { replacesRuleId, why, ...draft } = parsed.data;
 
   // A new rule that overlaps active ones (same fact, same actions). Exactly one that it can provably
-  // tighten: it becomes a replace card (old -> new), so 2x doesn't sit next to 3x. Otherwise the card
-  // lists the overlaps and the coach offers to replace them.
+  // tighten (or exactly one it makes redundant): it becomes a replace card (old -> new), so a weaker
+  // rule doesn't sit under a stronger one. Otherwise the card lists the overlaps and the coach offers
+  // to replace them. A ladder (remind above 5x, block above 6x) is NOT an overlap: both rules matter.
   let overlaps: { ruleId: string; readback: string }[] | undefined;
   if (!replacesRuleId) {
     const same = overlapping(draft, active);
-    if (same.length === 1) {
-      const asReplace = buildCard({ ...(raw as object), replacesRuleId: same[0]!.id }, active, id, intent);
+    // Already covered at the strength asked for: no replace; the card says "covered by #N" instead.
+    const covered = coveringRule(draft, active);
+    const weaker = rulesMadeRedundant(draft, active);
+    const target = covered ? undefined : same.length === 1 ? same[0] : weaker.length === 1 ? weaker[0] : undefined;
+    if (target) {
+      const asReplace = buildCard({ ...(raw as object), replacesRuleId: target.id }, active, id, intent);
       if (asReplace.ok) return asReplace;
     }
-    if (same.length) overlaps = same.map((r) => ({ ruleId: r.id, readback: readback(r) }));
+    const ladder = (r: Rule) => {
+      const pair = [r, { ...draft, id: "\u0000draft" }];
+      return redundantRules(pair).length === 0 && ladders(pair).length === 1;
+    };
+    const real = same.filter((r) => !ladder(r));
+    if (real.length) overlaps = real.map((r) => ({ ruleId: r.id, readback: readback(r) }));
   }
   const legacy = draft.if.find((c) => FACTS[c.fact].legacy || FACTS[c.fact].hidden);
   if (legacy) return { ok: false, error: `${legacy.fact} is an older fact the coach doesn't offer: use a fact from the catalog` };
@@ -66,6 +76,13 @@ export function buildCard(raw: unknown, active: readonly Rule[], id: string, int
   const selected = pickOption(options, intent?.outcome);
   const readbacks: Partial<Record<Outcome, string>> = {};
   for (const o of options) readbacks[o] = readback(asRule({ ...draft, then: o }));
+  // Per strength: does an active rule already cover it? Numbered as in My rules (active, oldest first).
+  const coveredBy: NonNullable<CoachCard["coveredBy"]> = {};
+  if (!old)
+    for (const o of options) {
+      const by = coveringRule({ ...draft, then: o }, active);
+      if (by) coveredBy[o] = { ruleId: by.id, number: active.indexOf(by as Rule) + 1, readback: readback(by as Rule) };
+    }
 
   return {
     ok: true,
@@ -82,6 +99,7 @@ export function buildCard(raw: unknown, active: readonly Rule[], id: string, int
       why,
       ...(intent ? { intent: { outcome: selected, words: intent.words } } : {}),
       ...(overlaps ? { overlaps } : {}),
+      ...(Object.keys(coveredBy).length ? { coveredBy } : {}),
     },
   };
 }

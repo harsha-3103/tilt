@@ -103,6 +103,32 @@ describe("rule cards", () => {
   });
 });
 
+describe("rule cards: redundant rules and ladders", () => {
+  const T = "2026-12-01T00:00:00.000Z";
+  const active = (id: string, value: number, then: "remind" | "pause" | "block") =>
+    ({ ...leverageRule(value, then), id, traderWords: "", createdAt: T, updatedAt: T }) as Parameters<typeof buildCard>[1][number];
+  it("a new remind 6x under an active block 5x: 'already covered by #2' at remind, and the card still offers Confirm", () => {
+    const rules = [active("other", 20, "remind"), active("b5", 5, "block")];
+    const r = buildCard(leverageRule(6, "remind"), rules, "c1");
+    if (!r.ok) throw new Error(r.error);
+    expect(r.card.kind).toBe("new");
+    expect(r.card.coveredBy?.remind).toMatchObject({ ruleId: "b5", number: 2 });
+    expect(r.card.options).toContain("remind");
+  });
+  it("a new block 5x over an active remind 6x: a replace card for the weaker rule (Confirm required)", () => {
+    const r = buildCard(leverageRule(5, "block"), [active("r6", 6, "remind")], "c2");
+    if (!r.ok) throw new Error(r.error);
+    expect(r.card).toMatchObject({ kind: "tighten", replacesRuleId: "r6" });
+  });
+  it("a new block 6x over an active remind 5x is a ladder: no overlap warning, not covered", () => {
+    const r = buildCard(leverageRule(6, "block"), [active("r5", 5, "remind")], "c3");
+    if (!r.ok) throw new Error(r.error);
+    expect(r.card.kind).toBe("new");
+    expect(r.card.overlaps).toBeUndefined();
+    expect(r.card.coveredBy?.block).toBeUndefined();
+  });
+});
+
 describe("context", () => {
   it("has the record, rules and counts, and nothing about a wallet", () => {
     const c = ctx();

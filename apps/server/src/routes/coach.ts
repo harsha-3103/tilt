@@ -9,7 +9,7 @@
 // Limits: 30 messages per user per day ("today" in their time zone if sent, else UTC).
 // Coach trouble of any kind answers 200 with COACH_RESTING: never an error page, never a block.
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { COACH_RESTING, STARTER_LIMITS, STARTER_QUESTIONS, type CoachBlock, type CoachCard, type CoachMessage, type CoachTurn, type Findings, type Outcome, type RecordTrade, type ReplayChart, type Rule } from "@tilt/core";
@@ -187,7 +187,7 @@ export function coachRoutes(db: Db, deps: CoachDeps, now: () => number) {
     const since = new Date(now() - ACTIVITY_DAYS * 86_400_000);
     const [past, active, latest, decl, weather, flagged, changes] = await Promise.all([
       history(userId),
-      db.select().from(rules).where(and(eq(rules.userId, userId), eq(rules.status, "active"))),
+      db.select().from(rules).where(and(eq(rules.userId, userId), eq(rules.status, "active"))).orderBy(asc(rules.createdAt)), // oldest first, as My rules numbers them
       db
         .select({ json: recordFindings.json, inputs: recordFindings.inputs, computedAt: recordFindings.computedAt, trades: recordFindings.trades })
         .from(recordFindings)

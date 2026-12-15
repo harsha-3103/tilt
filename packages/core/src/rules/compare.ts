@@ -56,7 +56,7 @@ export function implies(a0: Condition, b0: Condition): boolean {
 const covers = <T>(big: readonly T[], small: readonly T[]) => small.every((x) => big.includes(x));
 
 /** Does `b` fire in every situation where `a` fires? */
-function firesWherever(a: Rule, b: Rule): boolean {
+export function firesWherever(a: Pick<Rule, "when" | "if" | "assets">, b: Pick<Rule, "when" | "if" | "assets">): boolean {
   if (!covers(b.when, a.when)) return false;
   // No asset list = every market.
   if (b.assets && (!a.assets || !covers(b.assets, a.assets))) return false;

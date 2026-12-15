@@ -19,6 +19,7 @@ export { JUPITER_USD_SCALE } from "./adapters/jupiter/units";
 export { readback } from "./rules/readback";
 export { DEMO_RULES } from "./rules/demo";
 export { compareRules, implies, type RuleChange } from "./rules/compare";
+export * from "./rules/redundant";
 export * as engine from "./engine/index";
 export { ENGINE_VERSION, DESCRIPTIVE_ONLY, OBSERVATION_ONLY_NOTE, MAX_HISTORY_TXS, buildFindings, bhAdjusted, findingBadge, type FindingBadge, type Findings, type TestFinding, type HistoryInfo } from "./engine/findings";
 export { RECEIPT_OBSERVATION_ONLY, RECEIPT_TESTS, receiptLine, receiptsByFact } from "./engine/receipts";

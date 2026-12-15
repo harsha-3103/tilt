@@ -647,3 +647,22 @@ and My rules already use.
 **Read first:** `factLabel` and `factSubject` at the bottom of `packages/core/src/facts/catalog.ts`.
 
 **Change it yourself.** To word another fact per action, add `position: true` to it in `catalog.ts`.
+
+## Rules-smart 2: redundant rules and ladders
+
+**What it does.** A rule is redundant when another rule fires wherever it does and is at least as strong
+(remind < pause < block). Example: block above 5x + remind above 6x: the remind never changes anything, because
+above 6x you're blocked anyway. Remind above 5x + block above 6x is different: a **ladder** (warned between 5x and
+6x, blocked above). My rules now numbers active rules (#1, #2...), puts a "covered by #N" pill on redundant ones and
+shows one ladder line per group ("Leverage: 5–6x remind · above 6x block"). The coach, proposing a rule that's
+already covered, says "Already covered by #N" and puts **Skip** first (Confirm still works); a new rule that makes an
+old one redundant becomes a replace card. A redundant rule still runs in the checker: no decision changes.
+
+**How data flows.** `packages/core/src/rules/redundant.ts` (`redundantRules`, `ladders`, `coveringRule`,
+`rulesMadeRedundant`) reuses `firesWherever` from `compare.ts` (the same proof the "tighten" button uses) →
+the server's `coach/proposals.ts` puts `coveredBy` on the card (per strength, numbered like My rules: active rules,
+oldest first) → `CoachChat.tsx` shows it. My rules: `lib/rule-list.ts` → `popup/Record.tsx`.
+
+**Read first:** `packages/core/src/rules/redundant.ts` and its tests (`packages/core/test/redundant.test.ts`).
+
+**Change it yourself.** The ladder wording ("above", "from", "below") is in `ladders()` in `redundant.ts`.
