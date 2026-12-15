@@ -193,6 +193,7 @@ describe("record job (Layer 3)", () => {
     expect(row!.trades).toEqual(JSON.parse(JSON.stringify(recordTrades(eps, facts))));
   });
 
+  // Several PGlite databases in one test: past vitest's 5 s default when the whole suite runs in parallel.
   it("due: no record → run; then not within the gap; after it only on a new sign-in or a newer close", async () => {
     const { db, record, clock, app } = await setup();
     const wallet = testWallet();
@@ -209,7 +210,7 @@ describe("record job (Layer 3)", () => {
     await new Promise((r) => setTimeout(r, 5)); // created_at is the database clock: make "after" unambiguous
     await signIn(app, wallet); // the same trader signs in again, after the record
     expect(await record.due(user, null)).toBe("signed in since the last record");
-  });
+  }, 20_000);
 
   it("a failing run is logged, not thrown, and still respects the gap", async () => {
     const { db, clock, app } = await testApp();
