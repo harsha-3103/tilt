@@ -7,7 +7,7 @@ import { required } from "../env";
 import { MAX_CACHE_ENTRIES, UNDERLYINGS_PER_PAGE } from "../config";
 export { MAX_CACHE_ENTRIES, UNDERLYINGS_PER_PAGE };
 
-export const ATTRIBUTION = "Data by Coingecko API";
+export const ATTRIBUTION = "Powered by CoinGecko API";
 export const withAttribution = <T extends object>(data: T) => ({ ...data, attribution: ATTRIBUTION });
 
 const BASE = "https://pro-api.coingecko.com/api/v3";

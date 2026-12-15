@@ -64,7 +64,7 @@ const fresh: AssetFreshness = {
 const CONTEXT_BODY = {
   context: { now: NOW, positions: [], prices: { SOL: 150 } },
   rules: DEMO_RULES,
-  attribution: "Data by Coingecko API",
+  attribution: "Powered by CoinGecko API",
   freshness: { SOL: fresh, ETH: fresh, BTC: fresh },
   findings: null,
 };
@@ -75,7 +75,7 @@ const WEATHER_BODY = {
   at: NOW - 600_000,
   assets: { SOL: { price: 151.25, hourAt: NOW - 600_000 }, ETH: { price: 3010.5, hourAt: NOW - 600_000 }, BTC: { price: 97000, hourAt: NOW - 600_000 } },
   freshness: { SOL: fresh, ETH: fresh, BTC: fresh },
-  attribution: "Data by Coingecko API",
+  attribution: "Powered by CoinGecko API",
 };
 const calls: string[] = [];
 const oldServer = vi.fn(async (url: string) => {

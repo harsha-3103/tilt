@@ -15,7 +15,7 @@ import type { CoachCard } from "@tilt/core/coach-types";
 import type { Activity, CoachAnswer, RuntimeMessage, Status } from "../../lib/messages";
 import { assetParts, conditionsParts } from "../../lib/conditions";
 import { ConditionsText } from "../../ui/ConditionsText";
-import { COINGECKO_CREDIT } from "../../ui/cards";
+import { Credit } from "../../ui/CoinGeckoCredit";
 import { Button, Card, Disclosure, Note, Pill, Skeleton, TONE, VERDICT } from "../../ui/kit";
 import { TONES } from "../../ui/coach/CoachChat";
 import { NO_RULES } from "./Record";
@@ -205,7 +205,7 @@ function Market({ status }: { status: Status }) {
           );
         })}
       </ul>
-      <p className="mt-2 text-[11px] text-faint">{COINGECKO_CREDIT}</p>
+      <p className="mt-2 text-[11px] text-faint"><Credit /></p>
     </>
   );
 }

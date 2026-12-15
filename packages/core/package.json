@@ -12,6 +12,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./name": "./src/name.ts",
+    "./attribution": "./src/attribution.ts",
     "./config": "./src/config.ts",
     "./catalog": "./src/facts/catalog.ts",
     "./freshness": "./src/freshness.ts",

@@ -274,7 +274,7 @@ async function main() {
 
 Checked ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC with \`pnpm check:coingecko\` (scripts/check-coingecko.ts),
 Pro API \`${BASE}\`, header \`x-cg-pro-api-key\`. ${calls} calls in this run. Re-run to refresh; values are a snapshot.
-Data shown in the product must say "Data by Coingecko API". Never used to train models.
+Data shown in the product must say "Powered by CoinGecko API". Never used to train models.
 
 ${table}
 

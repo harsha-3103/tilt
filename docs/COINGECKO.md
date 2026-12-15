@@ -2,7 +2,7 @@
 
 Checked 2026-12-09 06:49 UTC with `pnpm check:coingecko` (scripts/check-coingecko.ts),
 Pro API `https://pro-api.coingecko.com/api/v3`, header `x-cg-pro-api-key`. 10 calls in this run. Re-run to refresh; values are a snapshot.
-Data shown in the product must say exactly "Data by Coingecko API" (ATTRIBUTION in apps/server/src/services/coingecko.ts). Never used to train models.
+Data shown in the product must say exactly "Powered by CoinGecko API" (ATTRIBUTION in apps/server/src/services/coingecko.ts). Never used to train models.
 
 | Endpoint | Works? | Useful fields | Notes | Feeds |
 |---|---|---|---|---|

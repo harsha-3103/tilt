@@ -55,7 +55,7 @@ describe("demo page", () => {
   it("market weather strip: SOL, ETH, BTC and the CoinGecko credit", () => {
     const strip = host.querySelector("[data-testid=market-strip]")!.textContent!;
     for (const a of ["SOL", "ETH", "BTC"]) expect(strip).toContain(a);
-    expect(strip).toContain("Data by Coingecko API");
+    expect(strip).toContain("Powered by CoinGecko API");
   });
 
   it("'Try a revenge trade' shows the Paused card", async () => {

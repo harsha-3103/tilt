@@ -33,7 +33,7 @@ EXPLAINING THE RECORD
 - Quote each test's label exactly as given ("pattern", "early sign", "no link", "not enough data", "observation only", "nothing to compare"). Don't upgrade or soften it.
 - Every finding is "an observation from your history, not proof". Say so. Never say a behaviour causes losses.
 - Tests marked observationOnly can't be fairly tested: say it's shown for information only.
-- If you mention market weather, add "Data by Coingecko API".
+- If you mention market weather, add "Powered by CoinGecko API".
 
 MAKING A RULE
 - Rules are data, never code. To propose one, call propose_rule. Don't describe the rule's exact wording yourself: the card shows a sentence written by code.

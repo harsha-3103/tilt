@@ -209,7 +209,7 @@ export function buildContext(i: ContextInput) {
     activeRules: i.rules.map((r) => ({ id: r.id, readback: readback(r), rule: { when: r.when, if: r.if, then: r.then, assets: r.assets } })),
     marketWeather: i.weather
       ? {
-          source: "Data by Coingecko API",
+          source: "Powered by CoinGecko API",
           assets: Object.fromEntries(
             Object.entries(i.weather).map(([sym, w]) => [sym, { price: Math.round(w.price * 100) / 100, volatility: w.volatility, trend: w.trend, mood: w.mood, asOf: relativeAgo(w.hourAt, now) }]),
           ),

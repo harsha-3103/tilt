@@ -68,7 +68,7 @@ _[section to be written]_
 
 ## CoinGecko usage
 
-Data by Coingecko API
+Powered by CoinGecko API
 
 Pro API, called from our server only (your browser never sees the key). Endpoints in use:
 

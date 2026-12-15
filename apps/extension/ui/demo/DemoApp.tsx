@@ -16,7 +16,8 @@ import SNAPSHOT from "@tilt/core/demo/snapshot.json";
 import HISTORY from "@tilt/core/demo/history.json";
 import { BacktestView } from "../record/BacktestView";
 import { ReplayChart } from "../record/ReplayChart";
-import { Card, CardPlace, COINGECKO_CREDIT, EXIT_NOTE, OUTCOME, type CardSpec, type FiredView } from "../cards";
+import { Credit } from "../CoinGeckoCredit";
+import { Card, CardPlace, EXIT_NOTE, OUTCOME, type CardSpec, type FiredView } from "../cards";
 import { Wordmark } from "../brand";
 import { DEMO_UNLOCKED_TEXT } from "../../lib/labels";
 import type { DoorwayContext } from "../../lib/messages";
@@ -190,7 +191,7 @@ export function DemoApp({ weatherUrl, coachUrl }: { weatherUrl: string; coachUrl
           </Section>
 
           <footer className="border-t border-line pt-6 text-xs text-faint">
-            {APP_NAME} demo · made-up account of {money(DEMO_ACCOUNT_USD)} · {COINGECKO_CREDIT}
+            {APP_NAME} demo · made-up account of {money(DEMO_ACCOUNT_USD)} · <Credit />
           </footer>
         </main>
         {card && <Card key={card.key} spec={card.spec} onClose={() => setCard(undefined)} />}
@@ -454,7 +455,7 @@ function MarketStrip({ market }: { market?: DemoMarket }) {
         </ul>
       )}
       <span className="shrink-0 whitespace-nowrap text-faint sm:ml-auto" title={market ? (market.from === "live" ? `Hour of ${fmtDate(market.at)}` : `Saved ${fmtDate(market.at)}${SNAPSHOT.source === "synthetic" ? " (synthetic prices)" : ""}`) : undefined}>
-        {COINGECKO_CREDIT}
+        <Credit />
       </span>
     </div>
   );

@@ -75,7 +75,7 @@ for (const a of ["SOL", "ETH", "BTC"] as const) {
 }
 writeFileSync(
   `${OUT}local/market.json.gz`,
-  gzipSync(JSON.stringify({ attribution: "Data by CoinGecko", inputs: { hourly: Object.fromEntries((["SOL", "ETH", "BTC"] as const).map((a) => [a, data.hourly[a].points])), fearGreed: data.fearGreed }, expected: replayOut })),
+  gzipSync(JSON.stringify({ attribution: "Powered by CoinGecko API", inputs: { hourly: Object.fromEntries((["SOL", "ETH", "BTC"] as const).map((a) => [a, data.hourly[a].points])), fearGreed: data.fearGreed }, expected: replayOut })),
 );
 
 // ---------- wallets (lab) ----------
