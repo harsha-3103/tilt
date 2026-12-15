@@ -1,6 +1,6 @@
 // A trade's tiny static line: entry -> exit (solid), then up to 72 h after you left (dotted), with a
 // dot at the entry and the exit. Built from stored hourly prices only (the server's `spark`).
-import type { PricePoint } from "@tilt/core";
+import { exitVerdict, sinceLeftText, type PricePoint } from "@tilt/core";
 
 export interface SparkData {
   points: PricePoint[];
@@ -37,5 +37,13 @@ export function Sparkline({ spark, className = "" }: { spark: SparkData; classNa
   );
 }
 
-/** "+4.2% since you left" (price move after the exit, not your P&L). */
-export const sinceLeft = (pct: number | null) => (pct === null ? null : `${pct > 0 ? "+" : pct < 0 ? "−" : ""}${Math.abs(pct)}% since you left`);
+/**
+ * The replay's wording for the row: "Price +2.0% after you left · you'd have gained". `tone` follows what the
+ * move meant for the position (green = the exit avoided it, amber = it would have helped), not the price direction.
+ */
+export function sinceLeft(pct: number | null, side: "long" | "short"): { text: string; tone: "pass" | "pause" | "neutral" } | null {
+  if (pct === null) return null;
+  const move = { change: pct, forYou: side === "long" ? pct : -pct };
+  const v = exitVerdict(move.forYou);
+  return { text: sinceLeftText(move), tone: v === "avoided" ? "pass" : v === "gained" ? "pause" : "neutral" };
+}

@@ -72,6 +72,23 @@ describe("popup states", () => {
     expect(alert.getAttribute("title")).toBe("server answered 502"); // the detail, on hover only
   });
 
+  it("Today strip: nothing checked = 'No trades today' (no zeros, no empty 'last action' row); activity shows the counts", async () => {
+    let today = { checked: 0, remind: 0, pause: 0, block: 0 };
+    sendMessage.mockImplementation(async (m: { type: string; call?: { kind: string } }) =>
+      m.type === "status" ? { wallet: WALLET, demo: false, activeRules: 2, lastSyncAt: Date.now() } : { ok: true, data: { today, last: null, fired: {} } },
+    );
+    await render();
+    expect(host.textContent).toContain("No trades today");
+    expect(host.textContent).not.toContain("Nothing flagged");
+    expect(host.textContent).not.toContain("Reminded");
+    await act(async () => root.unmount());
+    root = createRoot(host);
+    today = { checked: 4, remind: 1, pause: 0, block: 0 };
+    await render();
+    expect(host.textContent).not.toContain("No trades today");
+    expect(host.textContent).toContain("Reminded");
+  });
+
   it("tabs are labelled for screen readers", async () => {
     sendMessage.mockResolvedValue({ wallet: WALLET, demo: false, activeRules: 2, lastSyncAt: Date.now() });
     await render();
@@ -134,7 +151,10 @@ describe("Record tab", () => {
     await settle();
     expect(host.textContent).toContain("severe loss");
     expect(host.textContent).toContain("−1.5%");
-    expect(host.textContent).toContain("+2% since you left");
+    // Same wording and colour logic as the replay: a long, price +2% after the exit = it would have helped (amber).
+    const note = [...host.querySelectorAll("span")].find((e) => e.textContent === "Price +2.0% after you left · you'd have gained")!;
+    expect(note).toBeTruthy();
+    expect(note.className).toContain("text-amber-700");
     expect(host.querySelector("polyline")).toBeTruthy();
   });
 });

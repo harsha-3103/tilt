@@ -197,7 +197,7 @@ function Trades({ data, openTrade }: { data?: { note: string | null; trades: Tra
 
 function TradeHead({ t }: { t: TradeRow }) {
   const loss = t.liquidated || (t.netPnl ?? 0) < 0;
-  const left = t.spark ? sinceLeft(t.spark.sinceExitPct) : null;
+  const left = t.spark ? sinceLeft(t.spark.sinceExitPct, t.side) : null;
   return (
     <span className="flex items-center gap-3">
       <span className="min-w-0 flex-1">
@@ -206,11 +206,11 @@ function TradeHead({ t }: { t: TradeRow }) {
           {t.liquidated ? <Pill tone="block">liquidated</Pill> : t.severeLoss ? <Pill tone="pause">severe loss</Pill> : null}
         </span>
         <span className="block text-[11px] text-faint">{day(t.closeAt)}</span>
+        {left && <span className={`block text-[11px] ${left.tone === "neutral" ? "text-faint" : TONE[left.tone].text}`}>{left.text}</span>}
       </span>
       {t.spark && (
         <span className="flex shrink-0 flex-col items-center gap-0.5">
           <Sparkline spark={t.spark} />
-          {left && <span className="text-[10px] leading-3 tabular-nums text-faint">{left}</span>}
         </span>
       )}
       <span className={`shrink-0 whitespace-nowrap text-right text-body font-semibold tabular-nums ${loss ? TONE.block.text : TONE.pass.text}`}>
