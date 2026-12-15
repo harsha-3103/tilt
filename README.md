@@ -4,7 +4,7 @@
 
 Tilt is a Chrome extension that reads a Jupiter Perps trade at the moment you click, *before your wallet signs it*, and checks it against rules you set yourself, your own trading record and live market conditions from CoinGecko. If the trade breaks a rule, Tilt reminds you, pauses you or blocks it. It never holds keys, never builds or changes a transaction and never stops you from closing a position.
 
-- **Try it in your browser (no wallet, no install):** https://tiltserver-production.up.railway.app/demo/
+- **Try demo version in your browser (no wallet, no install):** https://tiltserver-production.up.railway.app/demo/
 - **Demo video (under 3 min):** <!-- PASTE VIDEO LINK HERE -->
 - **Track:** Long Tail: Trading & Financial Markets with CoinGecko Data (Superteam Earn)
 
