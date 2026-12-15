@@ -45,9 +45,10 @@ export const PROCEED_LABEL = "Proceed with this trade";
 /** One rule that fired, ready to show. */
 export interface FiredView {
   ruleId: string;
-  /** The rule read back as a sentence: "Stop me if I move my stop further away." */
+  /** The rule read back as a sentence. Not shown on cards: kept for the strictest-rule sort and tests. */
   rule: string;
-  traderWords: string;
+  /** Details: two sentences, what the trader asked and what this trade does (core facts/details.ts). */
+  details: string;
   /** The checker's reason in numbers. */
   reason: string;
   /** What the rule does (remind / pause / block). Decides which rule leads when several fired. */
@@ -115,18 +116,13 @@ function Meter({ meter, tone }: { meter?: FiredView["meter"]; tone: "pause" | "b
   );
 }
 
-/** Every rule that fired, in full: the rule in words, the trader's own words, the numbers. */
+/** Every rule that fired, as its two sentences: what you asked, what this trade does. */
 function RuleList({ items }: { items: FiredView[] }) {
   return (
     <ul className="flex flex-col gap-3">
       {items.map((f) => (
-        <li key={f.ruleId}>
-          <p className="font-semibold text-ink">{f.rule}</p>
-          {f.traderWords && <p className="mt-0.5 italic text-muted">“{f.traderWords}”</p>}
-          <p className="mt-0.5 text-muted">
-            <span className="text-faint">Now: </span>
-            {f.reason}
-          </p>
+        <li key={f.ruleId} data-testid="detail">
+          {f.details}
         </li>
       ))}
     </ul>

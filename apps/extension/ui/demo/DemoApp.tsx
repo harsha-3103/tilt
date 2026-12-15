@@ -154,6 +154,9 @@ export function DemoApp({ weatherUrl, coachUrl }: { weatherUrl: string; coachUrl
               <p className="mt-3 max-w-2xl text-base text-faint">
                 A made-up trader, the same checks as the extension. Click below and watch the trade get paused before a wallet would ever open.
               </p>
+              <p className="mt-2 max-w-2xl text-sm text-faint">
+                Made-up trader · 234 trades over 26 weeks · SOL perps only. {APP_NAME} works on all three Jupiter Perps markets (SOL, ETH, BTC); this demo history uses SOL.
+              </p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <button

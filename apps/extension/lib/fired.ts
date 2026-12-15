@@ -1,6 +1,6 @@
 // The rules behind a card, with their sentence and the trader's own words. Shared by the doorway
 // (jup.ag) and the demo page, so both show exactly the same card for the same decision.
-import { FACTS, factLabel, formatValue, readback, type Condition, type FactId, type FactValues, type Rule } from "@tilt/core";
+import { FACTS, detailSentences, factLabel, formatValue, readback, type Condition, type FactId, type FactValues, type Rule } from "@tilt/core";
 import type { ActionResult } from "./decide";
 import type { FiredView } from "../ui/cards";
 import type { DoorwayContext } from "./messages";
@@ -34,13 +34,13 @@ export function firedViews(results: ActionResult[], outcome: "remind" | "pause" 
   const rules = new Map<string, Rule>(rulesList.map((r) => [r.id, r]));
   const seen = new Set<string>();
   return results
-    .flatMap((r) => r.verdict.fired.filter((f) => !r.acknowledged?.includes(f.ruleId)).map((f) => ({ f, facts: r.facts })))
+    .flatMap((r) => r.verdict.fired.filter((f) => !r.acknowledged?.includes(f.ruleId)).map((f) => ({ f, facts: r.facts, display: r.display })))
     .filter(({ f }) => {
       if (f.then !== outcome || seen.has(f.ruleId)) return false; // one line per rule, even if two actions fired it
       seen.add(f.ruleId);
       return true;
     })
-    .map(({ f, facts }): FiredView => {
+    .map(({ f, facts, display }): FiredView => {
       const rule = rules.get(f.ruleId);
       const meter = meterFor(rule, facts);
       // Worded for this action: "Leverage for this trade" (open), "Position leverage after this add" (add).
@@ -48,7 +48,8 @@ export function firedViews(results: ActionResult[], outcome: "remind" | "pause" 
       return {
         ruleId: f.ruleId,
         rule: rule ? readback(rule) : f.ruleId,
-        traderWords: f.traderWords,
+        // The two sentences under "Details". No rule on file (removed mid-flight) = the checker's own line.
+        details: rule ? detailSentences(rule, facts ?? {}, display) : cap(f.reason),
         reason: f.reason,
         strength: f.then,
         // With a number and a limit: "Leverage for this trade above your 2x limit" / "Leverage for this trade: 4x · your limit 2x".

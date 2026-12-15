@@ -1,7 +1,9 @@
 // Position facts are worded for the action they're shown with, so "after this trade" is never
 // used where it would mislead: an open has no "before", an add's number is the whole position's.
 import { describe, expect, it } from "vitest";
-import { factLabel, factSubject } from "../src/facts/catalog";
+import { factLabel, factSubject, scopeWords } from "../src/facts/catalog";
+import { readback } from "../src/rules/readback";
+import type { Rule } from "../src/rules/schema";
 
 describe("factLabel: per action", () => {
   it("leverage, risk and capital committed: open = this trade, add = the position after the add", () => {
@@ -18,12 +20,22 @@ describe("factLabel: per action", () => {
   });
 });
 
-describe("factSubject: per the actions a rule watches", () => {
-  it("opens only / adds only / both", () => {
-    expect(factSubject("leverage", ["open"])).toBe("my leverage for the trade");
-    expect(factSubject("leverage", ["add"])).toBe("my position leverage after the add");
-    expect(factSubject("leverage", ["open", "add"])).toBe("my leverage (for an add: the whole position's after it)");
-    expect(factSubject("leverage", ["open", "move_stop"])).toBe("my leverage (for an add or change: the whole position's after it)");
-    expect(factSubject("trending", ["open", "add"])).toBe("trending");
+describe("factSubject / scopeWords: the short rule form", () => {
+  it("a position fact is its plain label; the scope says what it covers", () => {
+    expect(factSubject("leverage")).toBe("leverage");
+    expect(factSubject("risk_pct")).toBe("risk");
+    expect(factSubject("collateral_exposure_pct")).toBe("capital committed");
+    expect(factSubject("trending")).toBe("trending");
+    expect(scopeWords(["open", "add"])).toBe("opens and adds");
+    expect(scopeWords(["open"])).toBe("opens only");
+    expect(scopeWords(["add"])).toBe("adds only");
+    expect(scopeWords(["open", "add", "move_stop"])).toBe("opens, adds and changes");
+  });
+  it("readback uses it: 'leverage is above 5x · opens and adds'", () => {
+    const rule = { id: "r", when: ["open", "add"], if: [{ fact: "leverage", op: ">", value: 5 }], then: "pause", assets: undefined, traderWords: "" } as unknown as Rule;
+    expect(readback(rule)).toBe("Make me pause if leverage is above 5x · opens and adds.");
+    expect(readback({ ...rule, if: [{ fact: "risk_pct", op: ">", value: 2 }] } as unknown as Rule)).toBe("Make me pause if risk is above 2% · opens and adds.");
+    expect(readback({ ...rule, if: [{ fact: "collateral_exposure_pct", op: ">", value: 20 }] } as unknown as Rule)).toBe("Make me pause if capital committed is above 20% · opens and adds.");
+    expect(readback(rule)).not.toContain("whole position");
   });
 });

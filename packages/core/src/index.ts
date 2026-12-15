@@ -17,6 +17,7 @@ export * from "./relative-time";
 export * from "./limits";
 export { JUPITER_USD_SCALE } from "./adapters/jupiter/units";
 export { readback } from "./rules/readback";
+export { detailSentences } from "./facts/details";
 export { DEMO_RULES } from "./rules/demo";
 export { compareRules, implies, type RuleChange } from "./rules/compare";
 export * from "./rules/redundant";

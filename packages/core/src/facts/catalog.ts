@@ -348,20 +348,22 @@ export function factLabel(id: FactId, action?: ActionType): string {
 }
 
 /**
- * The readback's noun phrase for a position fact, given the actions a rule watches:
- * only opens -> "my leverage for the trade"; only adds -> "my position leverage after the add";
- * both -> "my leverage (for an add: the whole position's after it)".
+ * The readback's name for a fact. A position fact is just its label ("leverage"); the readback adds
+ * what it covers with scopeWords(): "leverage is above 5x · opens and adds".
  */
-export function factSubject(id: FactId, when: readonly ActionType[]): string {
+export function factSubject(id: FactId): string {
   const def = FACTS[id];
-  if (!def.position) return def.subject;
-  const opens = when.includes("open");
-  const adds = when.includes("add");
-  if (opens && !adds && when.length === 1) return `${def.subject} for the trade`;
-  if (adds && !opens && when.length === 1) return `my position ${def.label} after the add`;
-  const other = when.every((t) => t === "open" || t === "add") ? "an add" : "an add or change";
-  if (opens) return `${def.subject} (for ${other}: the whole position's after it)`;
-  return `my position ${def.label} after the ${adds && when.length === 1 ? "add" : "change"}`;
+  return def.position ? def.label : def.subject;
+}
+
+/** What a position fact covers, from the actions a rule watches: "opens and adds", "opens only". */
+export function scopeWords(when: readonly ActionType[]): string {
+  const parts: string[] = [];
+  if (when.includes("open")) parts.push("opens");
+  if (when.includes("add")) parts.push("adds");
+  if (when.some((t) => t !== "open" && t !== "add")) parts.push("changes");
+  if (parts.length === 1) return when.length === 1 ? `${parts[0]} only` : parts[0]!;
+  return `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
 }
 
 /** Facts grouped by category, in FACT_CATEGORIES order (catalog order inside each). */
@@ -402,9 +404,20 @@ export interface FactValues {
   mood: "extreme_fear" | "fear" | "neutral" | "greed" | "extreme_greed";
 }
 
+/** Extra numbers a card sentence quotes ("down 8%", "from $52 to $49"). Absent = we don't know it. */
+export interface FactDisplay {
+  /** Where price is against the position's entry, in %: positive = above entry, negative = below. Price only, never PnL. */
+  priceVsEntryPct?: number;
+  /** A moved stop: the old and the new price. */
+  stopFrom?: number;
+  stopTo?: number;
+}
+
 /** Output of computeFacts: values plus the numbers behind them, for the checker's reasons. */
 export interface Facts {
   values: Partial<FactValues>;
+  /** Numbers for the card's Details sentences. Display only: no rule and no check reads these. */
+  display?: FactDisplay;
   /** Extra context for a reason line, e.g. stop_moved_away_pct: "$58 -> $55". */
   notes: Partial<Record<FactId, string>>;
 }

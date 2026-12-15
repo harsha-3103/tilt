@@ -157,4 +157,20 @@ describe("Record tab", () => {
     expect(note.className).toContain("text-amber-700");
     expect(host.querySelector("polyline")).toBeTruthy();
   });
+
+  it("a rule's detail shows the trader's own words under 'Why I set this' (the only place they appear)", async () => {
+    const rule = { id: "r1", when: ["open"], if: [{ fact: "cooldown_min", op: "<", value: 15 }], then: "pause", traderWords: "I revenge trade after losses", createdAt: "2026-12-01T00:00:00.000Z", updatedAt: "2026-12-01T00:00:00.000Z" };
+    sendMessage.mockImplementation(async (m: { type: string; call?: { kind: string } }) => {
+      if (m.type === "status") return status;
+      if (m.call?.kind === "rules") return { ok: true, data: { note: null, rules: [{ id: "r1", rule, readback: "Make me pause if the time since my last losing trade closed is below 15 min.", backtest: null }] } };
+      if (m.call?.kind === "activity") return { ok: true, data: { today: { checked: 0, remind: 0, pause: 0, block: 0 }, last: null, fired: {} } };
+      return { ok: true, data: { note: null, trades: [] } };
+    });
+    await render();
+    await act(async () => button("Record")!.click());
+    await settle();
+    const why = host.querySelector("[data-testid=why-i-set-this]");
+    expect(why?.textContent).toContain("Why I set this");
+    expect(why?.textContent).toContain("“I revenge trade after losses”");
+  });
 });

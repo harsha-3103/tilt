@@ -1,7 +1,7 @@
 // Rule -> one plain-English sentence, written by code (never by the AI), so what the trader
 // reads is exactly what the checker enforces. Example: "Stop me if I move my stop further away."
 import type { ActionType } from "../action";
-import { FACTS, RULE_ACTION_TYPES, factSubject, formatValue } from "../facts/catalog";
+import { FACTS, RULE_ACTION_TYPES, factSubject, formatValue, scopeWords } from "../facts/catalog";
 import type { Condition, Outcome, Rule } from "./schema";
 
 const LEAD: Record<Outcome, string> = {
@@ -41,7 +41,9 @@ function clause(c: Condition, when: Rule["when"]): string {
     const isTrue = (c.op === "=") === (c.value === true);
     return isTrue ? def.whenTrue : def.whenFalse;
   }
-  return `${factSubject(c.fact, when)} ${OP_WORDS[c.op]} ${formatValue(c.fact, c.value)}`;
+  const text = `${factSubject(c.fact)} ${OP_WORDS[c.op]} ${formatValue(c.fact, c.value)}`;
+  // A position fact says what it covers right here, so the "when I ..." part isn't needed.
+  return def.position ? `${text} · ${scopeWords(when)}` : text;
 }
 
 function list(items: string[], joiner: string): string {
@@ -56,6 +58,7 @@ export function readback(rule: Rule): string {
   // already implies the action (stop_moved_away_pct only exists for move_stop).
   const coversAll = RULE_ACTION_TYPES.every((t) => rule.when.includes(t));
   const implied = rule.if.some((c) => {
+    if (FACTS[c.fact].position) return true; // the condition already names its scope
     const only = FACTS[c.fact].onlyFor ?? (c.fact === "action_type" && c.op === "=" ? [c.value as ActionType] : undefined);
     return only !== undefined && rule.when.every((t) => only.includes(t));
   });

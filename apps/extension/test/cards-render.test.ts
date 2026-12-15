@@ -14,7 +14,7 @@ import { Card, CardPlace, COINGECKO_CREDIT, EXIT_NOTE, PROCEED_LABEL, PROCEED_RE
 const ITEM: FiredView = {
   ruleId: "cooldown",
   rule: "Pause me if I open a trade within 15 minutes of a loss.",
-  traderWords: "I revenge trade after losses",
+  details: "You asked for 15 minutes after a loss. Your last loss was 5 minutes ago.",
   reason: "your last loss closed 5 minutes ago",
   strength: "pause",
   title: "Time since last losing close below your 15 min limit",
@@ -24,7 +24,7 @@ const ITEM: FiredView = {
 const LEVERAGE: FiredView = {
   ruleId: "lev",
   rule: "Remind me if my leverage goes above 2x.",
-  traderWords: "I get greedy",
+  details: "You asked Tilt to remind you about trades above 2x leverage. This one is 4x.",
   reason: "leverage for this trade is 4x",
   strength: "remind",
   title: "Leverage above your 2x limit",
@@ -207,18 +207,19 @@ describe("strictest rule and '+N more rules'", () => {
     expect(host.querySelector(".tilt-collapse")?.getAttribute("data-open")).toBe("false");
   });
 
-  it("'+N more rules' opens Details, which lists every rule in full (rule, own words, numbers)", () => {
+  it("'+N more rules' opens Details, which lists each rule's two sentences and nothing else", () => {
     render({ kind: "block", items: [BLOCK_ITEM, ITEM] });
     expect(host.textContent).toContain("+1 more rule");
     expect(host.textContent).not.toContain("+1 more rules");
     act(() => button("+1 more rule").click());
     expect(host.querySelector(".tilt-collapse")?.getAttribute("data-open")).toBe("true");
     const details = host.querySelector(".tilt-collapse")!.textContent!;
-    for (const f of [BLOCK_ITEM, ITEM]) {
-      expect(details).toContain(f.rule);
-      expect(details).toContain(`“${f.traderWords}”`);
-      expect(details).toContain(`Now: ${f.reason}`);
-    }
+    for (const f of [BLOCK_ITEM, ITEM]) expect(details).toContain(f.details);
+    // No readback sentence, no quoted words, no "Now:" line.
+    for (const f of [BLOCK_ITEM, ITEM]) expect(details).not.toContain(f.rule);
+    expect(details).not.toContain("Now:");
+    expect(details).not.toContain("“");
+    expect(host.querySelectorAll("[data-testid=detail]").length).toBe(2);
   });
 
   it("a single rule has no '+N more' link, and 'Details' still opens the full rule", () => {
