@@ -20,7 +20,7 @@ import type { Rule } from "./schema";
 /** The label every backtest carries, word for word. */
 export const BACKTEST_LABEL = "Backtest on your history: hindsight, not a guarantee.";
 /** Shown when a market fact (CoinGecko data) was part of the backtest. */
-export const BACKTEST_COINGECKO = "Data by Coingecko API";
+export const BACKTEST_COINGECKO = "Powered by CoinGecko API";
 /** The demo trader's market facts are made up: never credit them to CoinGecko. */
 export const BACKTEST_SYNTHETIC_MARKET = "Market data: synthetic (demo), not real prices.";
 
@@ -101,7 +101,7 @@ export type Backtest =
   | {
       ok: true;
       label: typeof BACKTEST_LABEL;
-      /** "Data by Coingecko API" (or the synthetic line) when a market fact was used; else absent. */
+      /** "Powered by CoinGecko API" (or the synthetic line) when a market fact was used; else absent. */
       attribution?: string;
       fired: Group;
       rest: Group;

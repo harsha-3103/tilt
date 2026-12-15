@@ -11,10 +11,11 @@ import { PASS_TTL_MS } from "../lib/pass";
 import { splitStrictest } from "../lib/strictest";
 import { REASON_HINT, reasonIssue } from "../lib/reason-quality";
 import { Mark, Wordmark } from "./brand";
+import { Credit } from "./CoinGeckoCredit";
 import { Button, Chevron, Collapse, CloseButton, TONE, VERDICT } from "./kit";
 
 /** Hackathon rule: every screen that shows market data carries this exact text. */
-export const COINGECKO_CREDIT = "Data by Coingecko API";
+export { COINGECKO_CREDIT } from "@tilt/core/attribution";
 
 /** Shown on jup.ag when the extension was reloaded under an open tab (lib/stale.ts). */
 export const REFRESH_TEXT = `${APP_NAME} was updated. Refresh this page.`;
@@ -134,7 +135,7 @@ function Footnote({ market, children }: { market: boolean; children?: ReactNode 
   return (
     <div className="mt-5 flex flex-col gap-0.5 text-[11px] leading-snug text-faint">
       {children}
-      {market && <p>{COINGECKO_CREDIT}</p>}
+      {market && <p><Credit /></p>}
     </div>
   );
 }
@@ -324,7 +325,7 @@ function Remind({ spec, onClose }: { spec: Extract<CardSpec, { kind: "remind" }>
         {lead.meter && <p className="mt-0.5 text-xs">This trade: {lead.meter.valueText}</p>}
         {others.length > 0 && <p className="mt-0.5 text-xs text-faint">+{others.length} more {others.length === 1 ? "rule" : "rules"}</p>}
         {spec.note && <p className="mt-1 text-xs text-faint">{spec.note}</p>}
-        {market && <p className="mt-1 text-[11px] text-faint">{COINGECKO_CREDIT}</p>}
+        {market && <p className="mt-1 text-[11px] text-faint"><Credit /></p>}
       </div>
       <CloseButton onClick={onClose} />
     </div>

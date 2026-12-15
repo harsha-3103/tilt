@@ -1,5 +1,6 @@
 // The backtest under a rule: lines written by code (core's backtestRule), never by the AI.
 // Shown on coach cards, the demo page's rules, and the popup's Record tab.
+import { Credit } from "../CoinGeckoCredit";
 import type { Backtest } from "@tilt/core";
 
 export function BacktestView({ backtest, muted = "text-faint" }: { backtest: Backtest; muted?: string }) {
@@ -11,7 +12,7 @@ export function BacktestView({ backtest, muted = "text-faint" }: { backtest: Bac
           {l}
         </p>
       ))}
-      {backtest.ok && backtest.attribution && <p className={`mt-0.5 text-[10px] ${muted}`}>{backtest.attribution}</p>}
+      {backtest.ok && backtest.attribution && <p className={`mt-0.5 text-[10px] ${muted}`}><Credit text={backtest.attribution} /></p>}
     </div>
   );
 }

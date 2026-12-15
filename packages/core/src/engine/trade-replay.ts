@@ -13,7 +13,7 @@ export const REPLAY_AFTER_MS = 72 * H;
 export const REPLAY_HINDSIGHT = "Hindsight, not a verdict.";
 /** What the chart says instead of an error when there are no prices. */
 export const REPLAY_NO_DATA = "No price data for this period";
-export const REPLAY_COINGECKO = "Data by Coingecko API";
+export const REPLAY_COINGECKO = "Powered by CoinGecko API";
 export const REPLAY_SYNTHETIC = "Synthetic prices (demo), not market data.";
 
 export type ReplayEventKind = "entry" | "add" | "reduce" | "exit" | "liquidation" | "stop_set" | "stop_move" | "stop_removed";
@@ -56,7 +56,7 @@ export interface ReplayChart {
   /** The stop level as steps over time: each point holds until the next (null = no stop). */
   stopSteps: { t: number; price: number | null }[];
   source: "coingecko" | "synthetic";
-  /** "Data by Coingecko API", or the synthetic line on the demo. */
+  /** "Powered by CoinGecko API", or the synthetic line on the demo. */
   credit: string;
   /** Set when there is nothing to draw: show this line instead of a chart. */
   empty: string | null;

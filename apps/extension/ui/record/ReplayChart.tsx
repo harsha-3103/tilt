@@ -20,6 +20,7 @@
 // Playback (ui/record/playback.ts): plays once when it first comes into view and stays on the final
 // frame. 1x / 2x restart it at that speed; clicking the chart while it plays switches to 2x.
 // prefers-reduced-motion: the final frame, no animation.
+import { Credit } from "../CoinGeckoCredit";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { afterExit, afterExitMarks, afterExitSummary, exitVerdict, markLabels, moveSinceExit, priceAt, REPLAY_AFTER_MS, REPLAY_HINDSIGHT, signedPct, stopAt, VERDICT_WORDS, type ReplayChart as Chart, type ReplayEvent } from "@tilt/core/trade-replay";
 import { chartClicked, initialPlayback, SPEEDS, startAt, tick, type Playback } from "./playback";
@@ -710,7 +711,7 @@ export function ReplayChart({ chart, tone = "auto", autoPlay = true }: { chart: 
             </button>
           ))}
         </div>
-        <span className="truncate text-[10px] opacity-80">{chart.credit}</span>
+        <span className="truncate text-[10px] opacity-80"><Credit text={chart.credit} /></span>
       </div>
       <p className={`mt-1.5 text-[11px] leading-snug ${summaryTone}`} data-testid="after-exit-summary">
         {geo.summary}

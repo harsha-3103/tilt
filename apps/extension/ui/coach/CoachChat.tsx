@@ -8,7 +8,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { COACH_RESTING, FIRST_RULES_QUESTION, STARTER_QUESTIONS, type CoachCard, type CoachMessage, type CoachTurn, type Outcome, type StarterAnswers } from "@tilt/core/coach-types";
 import { coverReason, coveringRules, type Rule } from "@tilt/core";
-import { COINGECKO_CREDIT } from "../cards";
+import { Credit } from "../CoinGeckoCredit";
 import { Mark } from "../brand";
 import { BacktestView } from "../record/BacktestView";
 import { ReplayChart } from "../record/ReplayChart";
@@ -379,7 +379,7 @@ export function CoachChat({
         </>
       )}
       <p className={`text-[11px] ${t.muted}`}>
-        {left !== undefined && `${left} coach messages left today · `}Findings are observations from your history, not proof. Market weather: {COINGECKO_CREDIT}
+        {left !== undefined && `${left} coach messages left today · `}Findings are observations from your history, not proof. Market weather: <Credit />
       </p>
     </div>
   );
