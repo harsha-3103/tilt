@@ -1,17 +1,19 @@
 // The toolbar popup: connect / who's signed in / how many rules are active / market-data freshness /
 // the facts it checks (by category) / Demo mode / sign out.
 // It holds no state of its own: everything comes from the background ("status").
-import { useEffect, useState } from "react";
+// Light or dark follows the system. While waiting it shows grey skeleton bars, never "…".
+import { useEffect, useState, type ReactNode } from "react";
 import { browser } from "wxt/browser";
-import { APP_NAME } from "@tilt/core/name";
 import { CONNECT_PATH, SERVER_URL } from "@tilt/core/config";
 // Subpaths, not "@tilt/core": the index would pull the whole engine into the popup (~590 kB).
 import { factsByCategory } from "@tilt/core/catalog";
 import { freshnessNow, type AssetFreshness } from "@tilt/core/freshness";
 import type { RuntimeMessage, Status } from "../../lib/messages";
 import { COINGECKO_CREDIT } from "../../ui/cards";
+import { Wordmark } from "../../ui/brand";
 import { Coach } from "./Coach";
-import { Record } from "./Record";
+import { NO_RULES, Record } from "./Record";
+import { Skeleton } from "../../ui/Skeleton";
 import { POPUP_POLL_MS } from "../../lib/config";
 
 /** The Status tab in Demo mode, in place of "Active rules" and "Synced". */
@@ -28,9 +30,20 @@ function ago(t: number) {
 }
 
 const ASSETS = ["SOL", "ETH", "BTC"];
-const MARK = { usable: { icon: "✓", text: "usable", cls: "text-emerald-600 dark:text-emerald-400" }, stale: { icon: "⚠", text: "stale", cls: "text-amber-600 dark:text-amber-400" }, unavailable: { icon: "✗", text: "unavailable", cls: "text-red-600 dark:text-red-400" } } as const;
+const MARK = {
+  usable: { icon: "✓", text: "usable", cls: "text-emerald-600 dark:text-emerald-400" },
+  stale: { icon: "!", text: "stale", cls: "text-amber-700 dark:text-amber-400" },
+  unavailable: { icon: "✕", text: "unavailable", cls: "text-red-600 dark:text-red-400" },
+} as const;
 /** The facts the coach offers (older overlapping ones left out), grouped by category. */
 const FACT_GROUPS = factsByCategory((f) => !f.legacy);
+
+/** Shared button looks, so every button in the popup is one of three kinds. */
+export const BTN = {
+  primary: "w-full rounded-lg bg-accent-600 px-3 py-2 text-sm font-medium text-white hover:bg-accent-700",
+  secondary: "w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800",
+  quiet: "rounded-md px-2 py-1 text-xs font-medium text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800 dark:hover:bg-zinc-800 dark:hover:text-zinc-200",
+};
 
 export function Popup() {
   const [status, setStatus] = useState<Status>();
@@ -43,155 +56,173 @@ export function Popup() {
     return () => clearInterval(t);
   }, []);
 
-  if (!status) return <Shell />;
-
-  // The coach needs a session (its history and rules are the trader's own).
-  if (status.wallet && tab !== "status")
+  if (!status)
     return (
-      <Shell wide>
-        <Tabs tab={tab} setTab={setTab} />
-        {tab === "coach" ? <Coach /> : <Record />}
+      <Shell>
+        <div aria-busy="true" aria-label="Loading" className="flex flex-col gap-3">
+          <Skeleton className="h-8" />
+          <Skeleton className="h-4 w-2/3" />
+          <Skeleton className="h-4 w-1/2" />
+          <Skeleton className="h-20" />
+        </div>
+      </Shell>
+    );
+
+  if (!status.wallet)
+    return (
+      <Shell>
+        <p className="text-sm font-medium">Catch the risky trade before your wallet signs.</p>
+        <p className="mt-1 text-xs text-zinc-500">Connect once: sign a free message, no transaction. Then trade on jup.ag as usual.</p>
+        <button onClick={() => void browser.tabs.create({ url: `${SERVER_URL}${CONNECT_PATH}/` })} className={`mt-4 ${BTN.primary}`}>
+          Connect wallet
+        </button>
+        <button onClick={() => void browser.tabs.create({ url: browser.runtime.getURL("/demo.html") })} className={`mt-2 ${BTN.secondary}`}>
+          Try the demo
+        </button>
+        <DemoToggle status={status} setStatus={setStatus} />
       </Shell>
     );
 
   return (
     <Shell>
-      {status.wallet && <Tabs tab={tab} setTab={setTab} />}
-      {status.wallet ? (
-        <>
-          <Row label="Wallet" value={short(status.wallet)} />
-          {status.demo ? (
-            // Demo mode doesn't sync (made-up account and rules): say so instead of an endless "…".
-            <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">{DEMO_STATUS}</p>
-          ) : (
-            <>
-              <Row label="Active rules" value={status.activeRules === undefined ? "…" : String(status.activeRules)} />
-              <Row label="Synced" value={status.lastSyncAt ? ago(status.lastSyncAt) : "…"} />
-              {status.error && <p className="mt-2 text-xs text-red-600 dark:text-red-400">Last sync failed: {status.error}</p>}
-            </>
-          )}
+      <Tabs tab={tab} setTab={setTab} />
+      {tab === "coach" ? (
+        <Coach />
+      ) : tab === "record" ? (
+        <Record onAskCoach={() => setTab("coach")} />
+      ) : (
+        <div role="tabpanel" aria-label="Status">
+          <div className="rounded-xl border border-zinc-200 p-3 dark:border-zinc-800">
+            <Row label="Wallet" value={short(status.wallet)} />
+            {status.demo ? (
+              // Demo mode doesn't sync (made-up account and rules): say so instead of empty rows.
+              <p className="mt-1.5 rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-800 dark:bg-amber-400/10 dark:text-amber-300">{DEMO_STATUS}</p>
+            ) : (
+              <>
+                <Row label="Active rules" value={status.activeRules === undefined ? undefined : String(status.activeRules)} />
+                <Row label="Synced" value={status.lastSyncAt ? ago(status.lastSyncAt) : undefined} />
+                {status.error && (
+                  <p role="alert" className="mt-2 rounded-md bg-red-50 px-2 py-1.5 text-xs text-red-700 dark:bg-red-500/10 dark:text-red-300">
+                    Couldn't sync: {status.error}. Your saved rules still protect you; it tries again every minute.
+                  </p>
+                )}
+                {status.activeRules === 0 && (
+                  <div className="mt-2 flex items-center justify-between gap-2 rounded-md bg-zinc-50 px-2 py-1.5 text-xs text-zinc-600 dark:bg-zinc-800/60 dark:text-zinc-300">
+                    <span>{NO_RULES}</span>
+                    <button onClick={() => setTab("coach")} className="shrink-0 font-medium text-accent-600 hover:underline dark:text-accent-400">
+                      Open coach
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
           <Freshness freshness={status.freshness} prices={status.prices} />
           <Facts />
-          <button
-            onClick={() => void ask({ type: "sign-out" }).then(setStatus)}
-            className="mt-3 w-full rounded-lg border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-          >
-            Sign out
+          <button onClick={() => void browser.tabs.create({ url: browser.runtime.getURL("/demo.html") })} className={`mt-4 ${BTN.secondary}`}>
+            Try the demo
           </button>
-        </>
-      ) : (
-        <button
-          onClick={() => void browser.tabs.create({ url: `${SERVER_URL}${CONNECT_PATH}/` })}
-          className="w-full rounded-lg bg-zinc-900 px-3 py-2 text-sm font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
-        >
-          Connect wallet
-        </button>
+          <DemoToggle status={status} setStatus={setStatus} />
+          <div className="mt-3 flex justify-end">
+            <button onClick={() => void ask({ type: "sign-out" }).then(setStatus)} className={BTN.quiet}>
+              Sign out
+            </button>
+          </div>
+        </div>
       )}
-
-      <button
-        onClick={() => void browser.tabs.create({ url: browser.runtime.getURL("/demo.html") })}
-        className="mt-3 w-full rounded-lg bg-amber-300 px-3 py-2 text-sm font-medium text-zinc-900 hover:bg-amber-200"
-      >
-        Try the demo
-      </button>
-
-      <label className="mt-4 flex items-center justify-between border-t border-zinc-200 pt-3 text-sm dark:border-zinc-800">
-        <span>
-          Demo mode
-          <span className="block text-xs text-zinc-500">Made-up account and rules; nothing about you is sent.</span>
-        </span>
-        <input
-          type="checkbox"
-          checked={status.demo}
-          onChange={(e) => void ask({ type: "set-demo", demo: e.target.checked }).then(setStatus)}
-          className="size-4 accent-amber-500"
-        />
-      </label>
     </Shell>
   );
 }
 
 type Tab = "status" | "coach" | "record";
+const TABS: { id: Tab; label: string }[] = [
+  { id: "status", label: "Status" },
+  { id: "coach", label: "Coach" },
+  { id: "record", label: "Record" },
+];
 
 function Tabs({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
-  const cls = (on: boolean) => `flex-1 rounded-md px-2 py-1 text-xs font-medium ${on ? "bg-white shadow-sm dark:bg-zinc-700" : "text-zinc-500"}`;
   return (
-    <div className="mb-3 flex gap-1 rounded-lg bg-zinc-100 p-1 dark:bg-zinc-800">
-      <button className={cls(tab === "status")} onClick={() => setTab("status")}>
-        Status
-      </button>
-      <button className={cls(tab === "coach")} onClick={() => setTab("coach")}>
-        Coach
-      </button>
-      <button className={cls(tab === "record")} onClick={() => setTab("record")}>
-        Record
-      </button>
+    <div role="tablist" aria-label="Sections" className="mb-3 flex gap-1 rounded-lg bg-zinc-100 p-1 dark:bg-zinc-800">
+      {TABS.map((t) => (
+        <button
+          key={t.id}
+          role="tab"
+          aria-selected={tab === t.id}
+          onClick={() => setTab(t.id)}
+          className={`flex-1 rounded-md px-2 py-1.5 text-xs font-medium ${tab === t.id ? "bg-white text-zinc-900 shadow-sm dark:bg-zinc-700 dark:text-zinc-50" : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"}`}
+        >
+          {t.label}
+        </button>
+      ))}
     </div>
   );
 }
 
-function Shell({ children, wide }: { children?: React.ReactNode; wide?: boolean }) {
+/** One width for every tab, so the popup never jumps in size when switching. */
+function Shell({ children }: { children?: ReactNode }) {
   return (
-    <div className={`${wide ? "w-96" : "w-72"} bg-white p-4 font-sans text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100`}>
-      <p className="mb-3 text-sm font-semibold">{APP_NAME}</p>
+    <div className="w-[360px] bg-white p-4 font-sans text-zinc-900 antialiased dark:bg-zinc-900 dark:text-zinc-100">
+      <Wordmark className="mb-3 text-sm" />
       {children}
     </div>
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+/** `value` undefined = not known yet: a skeleton bar instead of "…". */
+function Row({ label, value }: { label: string; value?: string }) {
   return (
-    <div className="flex justify-between py-0.5 text-sm">
+    <div className="flex items-center justify-between py-0.5 text-sm">
       <span className="text-zinc-500">{label}</span>
-      <span className="font-medium tabular-nums">{value}</span>
+      {value === undefined ? <Skeleton className="h-4 w-14" /> : <span className="font-medium tabular-nums">{value}</span>}
     </div>
   );
 }
 
-/** Per asset: last updated, source, and usable ✓ / stale ⚠ / unavailable ✗ (the server's staleness limits). */
+function DemoToggle({ status, setStatus }: { status: Status; setStatus: (s: Status) => void }) {
+  return (
+    <label className="mt-4 flex items-center justify-between gap-3 border-t border-zinc-200 pt-3 text-sm dark:border-zinc-800">
+      <span>
+        Demo mode
+        <span className="block text-xs text-zinc-500">Made-up account and rules; nothing about you is sent.</span>
+      </span>
+      <input type="checkbox" checked={status.demo} onChange={(e) => void ask({ type: "set-demo", demo: e.target.checked }).then(setStatus)} className="size-4 accent-accent-600" />
+    </label>
+  );
+}
+
+/** Per asset: last updated, source, and usable ✓ / stale ! / unavailable ✕ (the server's staleness limits). */
 /** Demo mode passes `prices` (public /v1/weather): each row then shows the asset's latest price too. */
 function Freshness({ freshness, prices }: { freshness?: Record<string, AssetFreshness>; prices?: Record<string, number> }) {
   return (
-    <div className="mt-3 border-t border-zinc-200 pt-2 dark:border-zinc-800">
-      <p className="mb-1 text-xs font-semibold text-zinc-500">Market data</p>
-      {ASSETS.map((a) => {
-        const f = freshness?.[a] ? freshnessNow(freshness[a], Date.now()) : undefined;
-        const m = MARK[f?.status ?? "unavailable"];
-        return (
-          <div key={a} className="py-0.5 text-sm" title={f?.reason ?? (f ? "" : "no answer from the server yet")}>
-            {prices?.[a] !== undefined ? (
-              // Demo mode: the price (the latest stored hour's close) up front, its age underneath.
-              <>
-                <div className="flex items-baseline justify-between gap-2">
-                  <span>
-                    <span className="font-medium">{a}</span>
-                    <span className="ml-1.5 tabular-nums">${prices[a].toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
-                  </span>
-                  <span className={`text-xs font-medium ${m.cls}`}>
-                    {m.icon} {m.text}
-                  </span>
-                </div>
-                <p className="text-xs text-zinc-500">
-                  hourly close · {f?.updatedAt ? ago(f.updatedAt) : "never"} · {f?.source ?? "CoinGecko"}
-                </p>
-              </>
-            ) : (
+    <section aria-label="Market data" className="mt-4">
+      <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-zinc-500">Market data</p>
+      <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
+        {ASSETS.map((a) => {
+          const f = freshness?.[a] ? freshnessNow(freshness[a], Date.now()) : undefined;
+          const m = MARK[f?.status ?? "unavailable"];
+          return (
+            <li key={a} className="py-1.5 text-sm" title={f?.reason ?? (f ? "" : "no answer from the server yet")}>
               <div className="flex items-baseline justify-between gap-2">
-                <span className="font-medium">{a}</span>
-                <span className="text-xs text-zinc-500">
-                  {f?.updatedAt ? ago(f.updatedAt) : "never"} · {f?.source ?? "CoinGecko"}
+                <span>
+                  <span className="font-medium">{a}</span>
+                  {prices?.[a] !== undefined && <span className="ml-1.5 tabular-nums">${prices[a].toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>}
                 </span>
                 <span className={`text-xs font-medium ${m.cls}`}>
-                  {m.icon} {m.text}
+                  <span aria-hidden="true">{m.icon}</span> {m.text}
                 </span>
               </div>
-            )}
-            {f?.reason && f.status !== "usable" && <p className="text-xs text-zinc-500">{f.reason}</p>}
-          </div>
-        );
-      })}
-      <p className="mt-1 text-[11px] text-zinc-400">{COINGECKO_CREDIT}</p>
-    </div>
+              <p className="text-xs text-zinc-500">
+                {prices?.[a] !== undefined ? "hourly close · " : ""}
+                {f?.updatedAt ? ago(f.updatedAt) : "never"} · {f?.source ?? "CoinGecko"}
+              </p>
+              {f?.reason && f.status !== "usable" && <p className="text-xs text-zinc-500">{f.reason}</p>}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-1 text-[11px] text-zinc-500">{COINGECKO_CREDIT}</p>
+    </section>
   );
 }
 
@@ -199,7 +230,7 @@ function Freshness({ freshness, prices }: { freshness?: Record<string, AssetFres
 function Facts() {
   return (
     <details className="mt-3 border-t border-zinc-200 pt-2 text-sm dark:border-zinc-800">
-      <summary className="cursor-pointer text-xs font-semibold text-zinc-500">What it checks</summary>
+      <summary className="text-xs font-semibold uppercase tracking-wide text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300">What it checks</summary>
       {FACT_GROUPS.map((g) => (
         <div key={g.category} className="mt-1.5">
           <p className="text-xs font-medium">{g.category}</p>

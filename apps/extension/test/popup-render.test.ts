@@ -1,0 +1,111 @@
+// @vitest-environment happy-dom
+// The popup's states: loading skeletons (never "…"), signed out, no rules yet, a sync error, and the
+// Record tab's empty and error states with a way forward.
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const sendMessage = vi.fn();
+vi.mock("wxt/browser", () => ({ browser: { runtime: { sendMessage: (m: unknown) => sendMessage(m), getURL: (p: string) => p }, tabs: { create: () => {} } } }));
+const { Popup } = await import("../entrypoints/popup/Popup");
+const { NO_RULES, UNREACHABLE } = await import("../entrypoints/popup/Record");
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const WALLET = "So11111111111111111111111111111111111111112";
+let root: Root;
+let host: HTMLElement;
+beforeEach(() => {
+  sendMessage.mockReset();
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+});
+const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 20))));
+const render = async () => {
+  await act(async () => root.render(createElement(Popup)));
+  await settle();
+};
+const button = (text: string) => [...host.querySelectorAll("button")].find((b) => b.textContent?.trim() === text);
+
+describe("popup states", () => {
+  it("while the background hasn't answered: skeleton bars, no '…'", async () => {
+    sendMessage.mockReturnValue(new Promise(() => {}));
+    await render();
+    expect(host.querySelector("[aria-busy=true]")).toBeTruthy();
+    expect(host.textContent).not.toContain("…");
+  });
+
+  it("signed in, first sync not done: skeletons in the rows, not '…'", async () => {
+    sendMessage.mockResolvedValue({ wallet: WALLET, demo: false });
+    await render();
+    expect(host.textContent).toContain("Active rules");
+    expect(host.textContent).not.toMatch(/Active rules…|Synced…/);
+    expect(host.querySelectorAll(".animate-pulse").length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("signed out: one clear Connect button and the demo", async () => {
+    sendMessage.mockResolvedValue({ demo: false });
+    await render();
+    expect(button("Connect wallet")).toBeTruthy();
+    expect(button("Try the demo")).toBeTruthy();
+    expect(host.querySelector("[role=tablist]")).toBeNull();
+  });
+
+  it("no rules yet: says where to get some, and opens the coach", async () => {
+    sendMessage.mockImplementation(async (m: { type: string }) => (m.type === "status" ? { wallet: WALLET, demo: false, activeRules: 0, lastSyncAt: Date.now() } : { ok: true, data: { messages: [] } }));
+    await render();
+    expect(host.textContent).toContain(NO_RULES);
+    expect(NO_RULES).toBe("No rules yet: ask the coach or try the starter plan.");
+    await act(async () => button("Open coach")!.click());
+    expect(host.querySelector("[role=tab][aria-selected=true]")?.textContent).toBe("Coach");
+  });
+
+  it("a failed sync: a clear, calm alert", async () => {
+    sendMessage.mockResolvedValue({ wallet: WALLET, demo: false, activeRules: 2, lastSyncAt: Date.now() - 300_000, error: "server answered 502" });
+    await render();
+    const alert = host.querySelector("[role=alert]")!;
+    expect(alert.textContent).toContain("Couldn't sync: server answered 502.");
+    expect(alert.textContent).toContain("Your saved rules still protect you");
+  });
+
+  it("tabs are labelled for screen readers", async () => {
+    sendMessage.mockResolvedValue({ wallet: WALLET, demo: false, activeRules: 2, lastSyncAt: Date.now() });
+    await render();
+    expect([...host.querySelectorAll("[role=tab]")].map((t) => t.textContent)).toEqual(["Status", "Coach", "Record"]);
+  });
+});
+
+describe("Record tab", () => {
+  const status = { wallet: WALLET, demo: false, activeRules: 0, lastSyncAt: Date.now() };
+
+  it("no rules and no trades: friendly empty states", async () => {
+    sendMessage.mockImplementation(async (m: { type: string; call?: { kind: string } }) =>
+      m.type === "status" ? status : { ok: true, data: m.call?.kind === "rules" ? { note: null, rules: [] } : { note: null, trades: [] } },
+    );
+    await render();
+    await act(async () => button("Record")!.click());
+    await settle();
+    expect(host.textContent).toContain(NO_RULES);
+    expect(host.textContent).toContain("No closed trades yet.");
+  });
+
+  it("server unreachable: a calm line and 'Try again', which asks again", async () => {
+    let fail = true;
+    sendMessage.mockImplementation(async (m: { type: string; call?: { kind: string } }) =>
+      m.type === "status" ? status : fail ? { ok: false, error: "down" } : { ok: true, data: m.call?.kind === "rules" ? { note: null, rules: [] } : { note: null, trades: [] } },
+    );
+    await render();
+    await act(async () => button("Record")!.click());
+    await settle();
+    expect(host.querySelector("[role=alert]")?.textContent).toContain(UNREACHABLE);
+    fail = false;
+    await act(async () => button("Try again")!.click());
+    await settle();
+    expect(host.querySelector("[role=alert]")).toBeNull();
+    expect(host.textContent).toContain("No closed trades yet.");
+  });
+});
