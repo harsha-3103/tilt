@@ -167,7 +167,7 @@ export const FLASHCARD = "flex h-full flex-col gap-1.5 rounded-xl border p-3";
 function Suggestions({ b, t, tone, renderCard, onDismiss }: BlockProps & { b: SuggestionsBlock }) {
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   /** What is open under the cards: one suggestion's rule card or example, full width. */
-  const [open, setOpen] = useState<{ id: string; what: "card" | "example" } | null>(null);
+  const [open, setOpen] = useState<{ id: string; what: "card" } | null>(null);
   const shown = b.items.filter((s) => !hidden.has(s.id));
   const opened = open ? shown.find((s) => s.id === open.id) : undefined;
   if (!shown.length) return null;
@@ -191,17 +191,11 @@ function Suggestions({ b, t, tone, renderCard, onDismiss }: BlockProps & { b: Su
         ))}
       </FlashRow>
       {opened && open?.what === "card" && opened.card && renderCard(opened.card)}
-      {opened && open?.what === "example" && opened.example && (
-        <div className={`w-full rounded-xl border p-3 ${t.card}`}>
-          <p className={`mb-1 ${HEADING} ${t.muted}`}>Example from your record</p>
-          <ReplayChart chart={opened.example} tone={tone === "demo" ? "dark" : "auto"} />
-        </div>
-      )}
     </section>
   );
 }
 
-function Flashcard({ s, t, open, onOpen, onHide }: { s: Suggestion; t: Tone; open: "card" | "example" | null; onOpen: (w: "card" | "example") => void; onHide: () => void }) {
+function Flashcard({ s, t, open, onOpen, onHide }: { s: Suggestion; t: Tone; open: "card" | null; onOpen: (w: "card") => void; onHide: () => void }) {
   const status = s.card?.status;
   return (
     <article data-suggestion={s.id} className={`${FLASHCARD} ${t.card}`}>
@@ -213,11 +207,6 @@ function Flashcard({ s, t, open, onOpen, onHide }: { s: Suggestion; t: Tone; ope
         {s.card && (status === undefined || status === "pending") && (
           <button type="button" aria-expanded={open === "card"} onClick={() => onOpen("card")} className={`rounded-lg px-2.5 py-1 text-xs font-medium ${t.primary}`}>
             Make this a rule
-          </button>
-        )}
-        {s.example && (
-          <button type="button" aria-expanded={open === "example"} onClick={() => onOpen("example")} className={`rounded-lg border px-2.5 py-1 text-xs ${t.chip}`}>
-            {open === "example" ? "Hide example" : "Show example"}
           </button>
         )}
         {status !== "confirmed" && (

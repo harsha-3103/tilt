@@ -158,6 +158,18 @@ function template(fact: SuggestFact, n: number | undefined): Pick<Rule, "when" |
   }
 }
 
+/**
+ * What a suggestion card says about its rule: ONE short sentence a beginner understands. No fact names
+ * (chase_z), no thresholds, no stats: the numbers live in the record tiles, the exact rule on the card.
+ */
+export const PLAIN_REASON: Record<SuggestFact, string> = {
+  cooldown_min: "Makes you wait a little before opening a new trade right after a loss.",
+  size_ratio: "Warns you when a new trade is much bigger than the ones you usually take.",
+  chase_z: "Warns you when you open a trade right after the price jumped a lot in the last hour.",
+  no_stop_at_open: "Reminds you to set a stop-loss, the price where you get out, before you open a trade.",
+  volatility: "Warns you when you open a trade while the price is swinging wildly.",
+};
+
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** The one-line reason, by code, from the finding that measures the same behaviour. */
@@ -209,7 +221,8 @@ export function suggestBlock(raw: unknown, s: BlockSources, active: readonly Rul
     const testId = RECEIPT_TESTS[it.factId];
     const finding = s.findings?.tests.find((t) => t.id === testId);
     const name = testDef(testId ?? "")?.name ?? it.factId;
-    const reason = reasonFor(finding);
+    const reason = reasonFor(finding); // the card's "why" (evidence from the record)
+    const plain = PLAIN_REASON[it.factId]; // the one sentence the card shows
     const existing = active.find((r) => r.if.some((c) => c.fact === it.factId));
     const example = s.replayable?.find((g) => g.test === testId)?.trades[0]?.episodeId;
 
@@ -218,7 +231,7 @@ export function suggestBlock(raw: unknown, s: BlockSources, active: readonly Rul
         notes.push(`${key}: not shown: no active rule uses ${it.factId}; use add_rule`);
         continue;
       }
-      items.push({ id: newId(), kind: "keep_rule", title: `Keep your ${name} rule`, reason, ...(example ? { exampleId: example } : {}) });
+      items.push({ id: newId(), kind: "keep_rule", title: `Keep your ${name} rule`, reason: plain, ...(example ? { exampleId: example } : {}) });
       notes.push(`${key}: shown`);
       continue;
     }
@@ -234,7 +247,7 @@ export function suggestBlock(raw: unknown, s: BlockSources, active: readonly Rul
       continue;
     }
     const card: CoachCard = made.card;
-    items.push({ id: newId(), kind: "add_rule", title: existing ? `Make your ${name} rule stricter` : t.label, reason, card, ...(example ? { exampleId: example } : {}) });
+    items.push({ id: newId(), kind: "add_rule", title: existing ? `Make your ${name} rule stricter` : t.label, reason: plain, card, ...(example ? { exampleId: example } : {}) });
     notes.push(`${key}: shown`);
   }
   return { block: items.length ? { type: "suggestions", items } : null, notes };

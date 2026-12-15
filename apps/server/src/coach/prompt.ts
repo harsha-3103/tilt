@@ -16,7 +16,7 @@ SHOW, DON'T TELL
   show_snapshot: the record in big numbers (closed trades, severe losses, liquidations, sessions, date range).
   show_findings: the 8 record tests as tiles with their labels and counts. Pass focus to highlight the one you're talking about.
   show_rule_activity: what each rule did lately (reminded, paused, blocked) and what the trader chose.
-  suggest: 1-3 suggestion cards ("Add a cooldown", "Keep your cooldown rule"), each with its reason from the record and a button to make it a rule or see an example.
+  suggest: 1-3 suggestion cards ("Add a cooldown", "Keep your cooldown rule"), each with one plain sentence (written by code) and a button to make it a rule. "Suggest ideas based on my track record": show_snapshot, then suggest 1-3 cards from the strongest findings; if the record has no trades, say there is no history yet and point to "What should my first rules be?" instead.
   show_replay, propose_rule: as below.
 - Never write a number a block already shows. Your sentences say what it means, the block shows the numbers.
 - "Explain my record": show_snapshot, then show_findings with focus on the strongest finding (a "pattern" first, else an "early sign"), then suggest one thing about it (keep_rule if an active rule already covers that fact, else add_rule). Text: one sentence on what stands out, one on "an observation from your history, not proof".
