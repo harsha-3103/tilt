@@ -16,13 +16,13 @@ import SNAPSHOT from "@tilt/core/demo/snapshot.json";
 import HISTORY from "@tilt/core/demo/history.json";
 import { BacktestView } from "../record/BacktestView";
 import { ReplayChart } from "../record/ReplayChart";
-import { Card, CardPlace, COINGECKO_CREDIT, type CardSpec, type FiredView } from "../cards";
+import { Card, CardPlace, COINGECKO_CREDIT, EXIT_NOTE, OUTCOME, type CardSpec, type FiredView } from "../cards";
+import { DEMO_UNLOCKED_TEXT } from "../../lib/labels";
 import type { DoorwayContext } from "../../lib/messages";
 import { DemoCoach } from "./DemoCoach";
 import { DEMO_TICKET_LEVERAGE, DEMO_TICKET_MAX_SIZE_USD, DEMO_WEATHER_TIMEOUT_MS } from "../../lib/config";
 
-const EXIT_LINE = `${APP_NAME} never stops an exit or a tighter stop`;
-const WALLET_LINE = "Demo: would now go to your wallet";
+const WALLET_LINE = "Demo: this would now go to your wallet.";
 const fmtDate = (t: number) => new Date(t).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const money = (v: number) => `$${v.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 
@@ -48,7 +48,7 @@ interface Run {
   rules: Rule[];
   exit?: boolean;
   simulated?: boolean;
-  /** Runs the same trade again (after a one-time pass). */
+  /** Runs the same trade again (after Proceed unlocked it). */
   again: () => void;
 }
 
@@ -100,7 +100,7 @@ export function DemoApp({ weatherUrl, coachUrl }: { weatherUrl: string; coachUrl
           onProceed: () => {
             // Same as the doorway: one pass per paused action, then the trader tries again.
             passes.current.grant(paused.map((r) => ({ action: r.action, ruleIds: pauseRuleIds(r.verdict) })), Date.now());
-            setCard({ kind: "toast", text: "Pass ready. Run the trade again to continue." });
+            setCard({ kind: "toast", text: DEMO_UNLOCKED_TEXT, tone: "ok" });
             setPassReady(true);
           },
           onCancel: () => undefined,
@@ -110,7 +110,8 @@ export function DemoApp({ weatherUrl, coachUrl }: { weatherUrl: string; coachUrl
         setCard({ kind: "remind", at: lastClick.current, items, receipt: receipt(items) });
       }
       // Nothing fired: no rule card, so a short pop-up says what would happen.
-      else setCard({ kind: "toast", text: `Checker: ${decision.kind}. ${exit && releases(decision.kind) ? `${EXIT_LINE}. ` : ""}${WALLET_LINE}.` });
+      else if (exit && releases(decision.kind)) setCard({ kind: "toast", text: EXIT_NOTE, tone: "ok" });
+      else setCard({ kind: "toast", text: `${OUTCOME[decision.kind].label}. ${WALLET_LINE}`, tone: decision.kind === "pass" ? "ok" : "info" });
       setFlash(Date.now());
     };
     go();
@@ -177,8 +178,8 @@ function Result({ run, passReady, ref, highlight }: { run: Run; passReady: boole
     <section ref={ref} className={`scroll-mb-4 rounded-xl bg-zinc-900 p-4 ring-2 transition-shadow duration-700 ${highlight ? "ring-amber-300" : "ring-transparent"}`}>
       <h2 className="font-semibold text-zinc-100">{run.label}</h2>
       {run.simulated && <p className="mt-1 text-xs text-amber-300">simulated (no real short transaction yet)</p>}
-      <p className={`mt-2 text-base font-semibold ${tone}`}>Checker: {d.kind === "pass" && d.results.some((r) => r.passed) ? "pass (one-time pass used)" : d.kind}</p>
-      {run.exit && through && <p className="mt-1 text-emerald-400">{EXIT_LINE}</p>}
+      <p className={`mt-2 text-base font-semibold ${tone}`}>{OUTCOME[d.kind].label}{d.kind === "pass" && d.results.some((r) => r.passed) ? " (you unlocked it)" : ""}</p>
+      {run.exit && through && <p className="mt-1 text-emerald-400">{EXIT_NOTE}</p>}
       {through && <p className="mt-1 font-medium text-zinc-100">{WALLET_LINE}</p>}
       {d.kind === "pause" && passReady && (
         <button onClick={run.again} className="mt-3 rounded-lg bg-amber-300 px-3 py-2 font-medium text-zinc-900">
@@ -191,7 +192,7 @@ function Result({ run, passReady, ref, highlight }: { run: Run; passReady: boole
             {r.action.type} {r.action.asset ?? ""} {r.action.side ?? ""}
             {r.action.sizeUsd !== undefined ? ` ${money(r.action.sizeUsd)}` : ""}
             {r.action.leverage !== undefined ? ` ${r.action.leverage.toFixed(1)}x` : ""}
-            {r.action.stopPrice !== undefined ? ` stop ${money(r.action.stopPrice)}` : ""}: {r.passed ? "passed (one-time pass)" : r.verdict.verdict}
+            {r.action.stopPrice !== undefined ? ` stop ${money(r.action.stopPrice)}` : ""}: {r.passed ? "unlocked" : OUTCOME[r.verdict.verdict].label.toLowerCase()}
             {r.verdict.safety ? ` (${r.verdict.safety})` : ""}
           </li>
         ))}

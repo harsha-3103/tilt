@@ -1,5 +1,6 @@
 /* The demo page's styles. The @source lines let a build rooted elsewhere (the hosted /demo, built
    from apps/web) still find the class names used in the extension's components. */
 @import "tailwindcss";
+@import "../theme.css";
 @source "..";
 @source "../../lib";

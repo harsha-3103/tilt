@@ -1,0 +1,30 @@
+/* The one visual identity, shared by every page: popup, cards on jup.ag, demo, Connect page.
+   One accent (indigo), neutral greys (Tailwind's zinc), one font family (the system UI font, so
+   nothing is downloaded), and a visible keyboard focus ring everywhere.
+   Status colours are separate from the accent and keep one meaning each:
+   Paused = amber, Blocked = red, Reminder = sky, Allowed = emerald.
+   Shape: cards rounded-xl, controls rounded-lg, chips rounded-full. */
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --color-accent-50: #eef2ff;
+  --color-accent-100: #e0e7ff;
+  --color-accent-200: #c7d2fe;
+  --color-accent-300: #a5b4fc;
+  --color-accent-400: #818cf8;
+  --color-accent-500: #6366f1;
+  --color-accent-600: #4f46e5;
+  --color-accent-700: #4338ca;
+  --color-accent-950: #1e1b4b;
+}
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-accent-400);
+    outline-offset: 2px;
+  }
+  button:not(:disabled),
+  [role="button"],
+  summary {
+    cursor: pointer;
+  }
+}

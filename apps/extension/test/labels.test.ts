@@ -1,7 +1,7 @@
-// The toast after Proceed names the Jupiter button to click, and never shows the 60 s expiry.
+// The line after Proceed: says how long the trade is unlocked, and names the Jupiter button to click.
 import { describe, expect, it } from "vitest";
 import type { Action } from "@tilt/core";
-import { passReadyText } from "../lib/labels";
+import { DEMO_UNLOCKED_TEXT, unlockedText } from "../lib/labels";
 
 const act = (type: Action["type"], side: Action["side"]): Action => ({
   venue: "jupiter-perps",
@@ -12,17 +12,21 @@ const act = (type: Action["type"], side: Action["side"]): Action => ({
   raw: [],
 });
 
-describe("passReadyText", () => {
-  it("names Long or Short for an open or add", () => {
-    expect(passReadyText([act("open", "long")])).toBe("Pass ready. Click Long on Jupiter again to continue.");
-    expect(passReadyText([act("add", "short")])).toBe("Pass ready. Click Short on Jupiter again to continue.");
+describe("unlockedText", () => {
+  it("says the trade is unlocked for 60 seconds and names Long or Short", () => {
+    expect(unlockedText([act("open", "long")])).toBe("Unlocked for this trade for 60 seconds. Click Long again on Jupiter to continue.");
+    expect(unlockedText([act("add", "short")])).toBe("Unlocked for this trade for 60 seconds. Click Short again on Jupiter to continue.");
   });
 
   it("doesn't guess a label for other actions", () => {
-    expect(passReadyText([act("move_stop", "long")])).toBe("Pass ready. Click the same button on Jupiter again to continue.");
+    expect(unlockedText([act("move_stop", "long")])).toBe("Unlocked for this trade for 60 seconds. Click again on Jupiter to continue.");
   });
 
-  it("never mentions the expiry", () => {
-    expect(passReadyText([act("open", "long")])).not.toMatch(/\d/);
+  it("the demo page says to run the trade again", () => {
+    expect(DEMO_UNLOCKED_TEXT).toBe("Unlocked for this trade for 60 seconds. Run the trade again to continue.");
+  });
+
+  it("never says 'pass' (jargon)", () => {
+    for (const t of [unlockedText([act("open", "long")]), DEMO_UNLOCKED_TEXT]) expect(t).not.toMatch(/\bpass\b/i);
   });
 });
