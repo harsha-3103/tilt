@@ -239,10 +239,10 @@ export function computeFacts(a: Action, ctx: FactContext): Facts {
     display.stopFrom = a.prevStopPrice;
     display.stopTo = a.stopPrice;
   }
-  // How far the position is from its entry, for "this position is down 8%". Display only.
+  // Where price is against entry, for "Price is 8% below your entry". Raw price direction, same for
+  // longs and shorts (a short is hurt by "above"); never PnL. Display only.
   if ((a.type === "add" || a.type === "move_stop") && pos && price !== undefined && side && pos.entryPrice > 0) {
-    const move = ((price - pos.entryPrice) / pos.entryPrice) * 100;
-    display.positionPnlPct = side === "long" ? move : -move;
+    display.priceVsEntryPct = ((price - pos.entryPrice) / pos.entryPrice) * 100;
   }
 
   if (a.type === "add") {

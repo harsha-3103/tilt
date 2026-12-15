@@ -71,9 +71,10 @@ const loser: Template = (c, { then, v, d }) => {
   if (losing === undefined) return undefined;
   const wantsLoser = (c.op === "=") === (c.value === true);
   const ask = asked(then, wantsLoser ? "adding to a losing position" : "adding to a position that isn't losing");
-  if (d.positionPnlPct !== undefined) {
-    const p = d.positionPnlPct;
-    return { ask, now: `This position is ${p < 0 ? "down" : p > 0 ? "up" : "flat"}${p === 0 ? "" : ` ${trim(Math.abs(p))}%`}.` };
+  if (d.priceVsEntryPct !== undefined && d.priceVsEntryPct !== 0) {
+    // The price move, not PnL: a long is losing when price is below entry, a short when it is above.
+    const p = d.priceVsEntryPct;
+    return { ask, now: `Price is ${trim(Math.abs(p))}% ${p < 0 ? "below" : "above"} your entry.` };
   }
   return { ask, now: `This position is ${losing ? "losing" : "not losing"}.` };
 };

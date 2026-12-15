@@ -406,8 +406,8 @@ export interface FactValues {
 
 /** Extra numbers a card sentence quotes ("down 8%", "from $52 to $49"). Absent = we don't know it. */
 export interface FactDisplay {
-  /** Price move of the position since entry, in %: negative = under water. For an add or a stop move. */
-  positionPnlPct?: number;
+  /** Where price is against the position's entry, in %: positive = above entry, negative = below. Price only, never PnL. */
+  priceVsEntryPct?: number;
   /** A moved stop: the old and the new price. */
   stopFrom?: number;
   stopTo?: number;

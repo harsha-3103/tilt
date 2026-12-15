@@ -31,10 +31,14 @@ describe("one template per fact (what you asked + what this trade does)", () => 
       "You asked Tilt to pause moving a stop more than 3% further away. This moves it 5.7% further away.",
     );
   });
-  it("adding to a loser (both facts), with and without the PnL number", () => {
+  it("adding to a loser (both facts), worded as price against entry, never PnL", () => {
     const r = rule("added_to_loser", "=", true, "block", ["add"]);
-    expect(d(r, { added_to_loser: true }, { positionPnlPct: -8 })).toBe("You asked Tilt to block adding to a losing position. This position is down 8%.");
-    expect(d(rule("adding_to_loser", "=", true, "block", ["add"]), { adding_to_loser: true }, { positionPnlPct: -8.04 })).toContain("down 8%");
+    expect(d(r, { added_to_loser: true }, { priceVsEntryPct: -8 })).toBe("You asked Tilt to block adding to a losing position. Price is 8% below your entry.");
+    expect(d(rule("adding_to_loser", "=", true, "block", ["add"]), { adding_to_loser: true }, { priceVsEntryPct: -8.04 })).toContain("Price is 8% below your entry.");
+    // A short hurt by a rise: price above entry. Still the price move, never "down X%" or PnL.
+    const text = d(r, { added_to_loser: true, side: "short" }, { priceVsEntryPct: 8 });
+    expect(text).toContain("Price is 8% above your entry.");
+    expect(text).not.toMatch(/down|up \d|pnl/i);
     expect(d(r, { added_to_loser: true })).toBe("You asked Tilt to block adding to a losing position. This position is losing.");
   });
   it("daily damage", () => {
@@ -78,7 +82,7 @@ describe("one template per fact (what you asked + what this trade does)", () => 
       const f = FACTS[id];
       const value = f.kind === "number" ? 1 : f.kind === "boolean" ? true : (f.values?.[0] ?? "x");
       const v = { [id]: value, action_type: "open", asset: "SOL", side: "long" } as Partial<FactValues>;
-      const text = d(rule(id, f.kind === "number" ? ">" : "=", value as number), v, { stopFrom: 2, stopTo: 1, positionPnlPct: -1 });
+      const text = d(rule(id, f.kind === "number" ? ">" : "=", value as number), v, { stopFrom: 2, stopTo: 1, priceVsEntryPct: -1 });
       expect(text, id).toMatch(/^You (asked|set)/);
     }
   });
