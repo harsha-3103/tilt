@@ -505,3 +505,11 @@ Read first: `doRefresh` and `status` in `apps/extension/entrypoints/background.t
 **Read first.** `SCENARIOS` in `lib/demo-page/scenarios.ts`, then `Library` in `ui/demo/DemoApp.tsx`.
 
 **Change it yourself.** Add a scenario: copy one entry in `SCENARIOS`, give it a `category`, and run `pnpm test`. The demo-page test checks every scenario gives its `expected` badge through the real checker.
+
+## Replay chart polish (ui-v2, item 6)
+
+**What it does.** Labels, price tags and axis text stay 11-12 px whether the chart is in the 420 px popup, a wide side panel or the demo page. Only the plot itself stretches. The fill under the price line is lighter.
+
+**How it works.** The chart used to draw on a fixed 360 × 200 canvas that the browser scaled up, text included. Now it measures its own width (`ResizeObserver`) and uses that as the canvas size, so one SVG unit is one screen pixel. `layout(width)` in `ui/record/ReplayChart.tsx` returns the sizes (height is about 55% of the width, between 200 and 320 px). Label sizes are `FS` (11) and `FS_CHIP` (12).
+
+**Change it yourself.** To make the chart taller, change the `0.55` in `layout()`. For an even lighter fill, lower `stopOpacity={0.1}`.

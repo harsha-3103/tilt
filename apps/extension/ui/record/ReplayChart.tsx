@@ -4,7 +4,8 @@
 //
 // What it shows:
 //   - price axis on the right, time axis at the bottom, faint horizontal gridlines;
-//   - one 1.5 px price line with a soft gradient under it, up to the exit;
+//   - one 1.5 px price line with a light gradient under it, up to the exit;
+//   - drawn in real pixels (the viewBox is the measured width), so labels stay 11-12 px at any size;
 //   - Entry and Exit as horizontal price lines with tags on the price axis; the stop as a dashed red
 //     line with its own tag, gliding to its new level when it's moved;
 //   - during the trade, the area between the entry line and the price: green in profit, red losing;
@@ -20,12 +21,19 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { afterExit, afterExitMarks, afterExitSummary, moveSinceExit, priceAt, REPLAY_AFTER_MS, REPLAY_HINDSIGHT, signedPct, type ReplayChart as Chart, type ReplayEvent } from "@tilt/core/trade-replay";
 import { chartClicked, initialPlayback, SPEEDS, startAt, tick, type Playback } from "./playback";
 
-const W = 360;
-const HT = 200;
-const PAD = { l: 4, r: 56, t: 22, b: 18 };
-const PLOT_W = W - PAD.l - PAD.r;
-const BOTTOM = HT - PAD.b;
-const RIGHT = PAD.l + PLOT_W;
+/**
+ * The drawing's size in REAL pixels: the SVG's viewBox is the width it's shown at (measured), so text
+ * and tags stay 11-12 px whatever the container (popup, side panel, demo page). Only the plot stretches.
+ */
+const DEFAULT_W = 360;
+function layout(width: number) {
+  const W = Math.max(260, Math.round(width));
+  const HT = Math.min(320, Math.max(200, Math.round(W * 0.55)));
+  const PAD = { l: 4, r: 82, t: 30, b: 24 };
+  const PLOT_W = W - PAD.l - PAD.r;
+  return { W, HT, PAD, PLOT_W, BOTTOM: HT - PAD.b, RIGHT: PAD.l + PLOT_W };
+}
+type Layout = ReturnType<typeof layout>;
 const H_MS = 3_600_000;
 /** Markers fade in, and a moved stop glides, over this share of the playback. */
 const EASE_U = 0.04;
@@ -33,10 +41,13 @@ const EASE_U = 0.04;
 const TRADE_SHARE = 0.3;
 /** Samples of the time <-> width map. */
 const WARP_N = 600;
-/** Price-axis tags: height (they never overlap). */
-const TAG_H = 11;
-/** Time-axis labels at least this far apart. */
-const TICK_GAP = 38;
+/** Price-axis tags: height in px (they never overlap). */
+const TAG_H = 16;
+/** Time-axis labels at least this far apart, px. */
+const TICK_GAP = 64;
+/** Label sizes, px: axis and tags 11, the "since you left" chip 12. */
+const FS = 11;
+const FS_CHIP = 12;
 
 const easeOut = (x: number) => 1 - (1 - Math.min(1, Math.max(0, x))) ** 3;
 /** Tags: 164.68, or 0.1234 under 10 (no $, as on a trading chart's axis). */
@@ -125,7 +136,7 @@ function tickRank(t: number): number {
 }
 
 /** Spread price-axis tags so none overlaps: keep their order, push apart, keep inside the plot. */
-function spreadTags<T extends { y: number }>(tags: T[]): (T & { ty: number })[] {
+function spreadTags<T extends { y: number }>(tags: T[], { BOTTOM, PAD }: Layout): (T & { ty: number })[] {
   const sorted = [...tags].sort((a, b) => a.y - b.y).map((t) => ({ ...t, ty: t.y }));
   for (let i = 1; i < sorted.length; i++) sorted[i]!.ty = Math.max(sorted[i]!.ty, sorted[i - 1]!.ty + TAG_H + 1);
   const over = (sorted.at(-1)?.ty ?? 0) - (BOTTOM - TAG_H / 2);
@@ -141,6 +152,17 @@ export function ReplayChart({ chart, tone = "auto", autoPlay = true }: { chart: 
   const [hover, setHover] = useState<{ x: number; y: number }>();
   const figure = useRef<HTMLElement>(null);
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  // The shown width, so one SVG unit is one pixel (fixed-size text). Tests and old browsers: 360.
+  const [width, setWidth] = useState(DEFAULT_W);
+  useEffect(() => {
+    const el = figure.current;
+    if (!el || typeof ResizeObserver !== "function") return;
+    const ro = new ResizeObserver(([e]) => e && e.contentRect.width > 0 && setWidth(Math.round(e.contentRect.width)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const L = useMemo(() => layout(width), [width]);
+  const { W, HT, PAD, PLOT_W, BOTTOM, RIGHT } = L;
 
   // Reduced motion: the final frame, and it stays there.
   useEffect(() => {
@@ -241,7 +263,7 @@ export function ReplayChart({ chart, tone = "auto", autoPlay = true }: { chart: 
     const finest = chart.closeAt - chart.openAt < H_MS ? 6 : chart.closeAt - chart.openAt < 2 * H_MS ? 5 : 4;
     for (const t of cands.filter((t) => tickRank(t) <= finest).sort((a, b) => tickRank(a) - tickRank(b) || a - b)) {
       const tx = x(t);
-      if (tx < PAD.l + 14 || tx > RIGHT - 14 || timeTicks.some((k) => Math.abs(k.x - tx) < TICK_GAP)) continue;
+      if (tx < PAD.l + 24 || tx > RIGHT - 24 || timeTicks.some((k) => Math.abs(k.x - tx) < TICK_GAP)) continue;
       const d = new Date(t);
       const label = tickRank(t) === 0 ? d.toLocaleDateString(undefined, { day: "numeric", month: "short" }) : d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: false });
       timeTicks.push({ t, x: tx, label });
@@ -251,14 +273,14 @@ export function ReplayChart({ chart, tone = "auto", autoPlay = true }: { chart: 
 
     // Where the "since you left" chip goes: of four spots in the after-exit area, the one the price line
     // crosses least (decided once, so it never jumps while playing).
-    const chipW = textW("\u221200.0% since you left", 8) + 10;
+    const chipW = textW("\u221200.0% since you left", FS_CHIP) + 14;
     const spots = [
       { x: RIGHT - chipW - 2, y: PAD.t + 2 },
-      { x: RIGHT - chipW - 2, y: BOTTOM - 16 },
+      { x: RIGHT - chipW - 2, y: BOTTOM - 22 },
       { x: x(chart.closeAt) + 4, y: PAD.t + 2 },
-      { x: x(chart.closeAt) + 4, y: BOTTOM - 16 },
+      { x: x(chart.closeAt) + 4, y: BOTTOM - 22 },
     ].filter((b) => b.x >= x(chart.closeAt) + 2 && b.x + chipW <= RIGHT);
-    const crossings = (b: { x: number; y: number }) => series.filter((p) => { const px = x(p.t), py = y(p.p); return px > b.x - 4 && px < b.x + chipW + 4 && py > b.y - 4 && py < b.y + 17; }).length;
+    const crossings = (b: { x: number; y: number }) => series.filter((p) => { const px = x(p.t), py = y(p.p); return px > b.x - 4 && px < b.x + chipW + 4 && py > b.y - 4 && py < b.y + 22; }).length;
     const chip = [...spots].sort((a, b) => crossings(a) - crossings(b))[0] ?? { x: RIGHT - chipW - 2, y: PAD.t + 2 };
     return {
       trades,
@@ -279,7 +301,7 @@ export function ReplayChart({ chart, tone = "auto", autoPlay = true }: { chart: 
       marks: after ? afterExitMarks(after) : [],
       summary: afterExitSummary(chart.side, after),
     };
-  }, [chart]);
+  }, [chart, L]);
 
   if (chart.empty) return <p className={`text-xs ${c.text}`}>{chart.empty}</p>;
 
@@ -348,7 +370,7 @@ export function ReplayChart({ chart, tone = "auto", autoPlay = true }: { chart: 
   if (stopNow !== null) tags.push({ key: "stop", y: y(stopNow), text: `Stop ${num(stopNow)}`, fill: "fill-red-500", a: 1 });
   if (exit && shown(exit.t) > 0) tags.push({ key: "exit", y: y(exit.price!), text: `${exit.kind === "liquidation" ? "Liq." : "Exit"} ${num(exit.price!)}`, fill: c.tag, a: shown(exit.t) });
   if (progress > 0 && headP !== null) tags.push({ key: "head", y: y(headP), text: num(headP), fill: afterExitNow ? c.tagGhost : c.tagHead, a: 1 });
-  const placedTags = spreadTags(tags);
+  const placedTags = spreadTags(tags, L);
 
   // The crosshair: where the pointer is, read back as a price (right axis) and a time (bottom axis).
   const cross = hover && hover.x >= PAD.l && hover.x <= RIGHT && hover.y >= PAD.t && hover.y <= BOTTOM ? { ...hover, t: timeAt((hover.x - PAD.l) / PLOT_W), p: geo.priceOfY(hover.y) } : null;
@@ -356,14 +378,14 @@ export function ReplayChart({ chart, tone = "auto", autoPlay = true }: { chart: 
   const exitLabel = exit?.kind === "liquidation" ? "Liquidated here" : "You exited here";
   const bandW = x(chart.closeAt) - x(chart.openAt);
   const dur = duration(chart.closeAt - chart.openAt);
-  const bandText = [`Your trade · ${dur}${zoomed ? " · zoomed in" : ""}`, `Trade · ${dur}${zoomed ? " (zoomed)" : ""}`, zoomed ? "Trade (zoomed)" : "Trade"].find((l) => textW(l, 7) * 1.08 < bandW - 6) ?? ""; // a little room before "You exited here"
+  const bandText = [`Your trade · ${dur}${zoomed ? " · zoomed in" : ""}`, `Trade · ${dur}${zoomed ? " (zoomed)" : ""}`, zoomed ? "Trade (zoomed)" : "Trade"].find((l) => textW(l, FS) * 1.08 < bandW - 6) ?? ""; // a little room before "You exited here"
   const leftText = left === null ? "" : `${signedPct(left)} since you left`;
 
   return (
     <figure ref={figure} className="m-0" data-progress={progress.toFixed(3)} data-playing={pb.playing}>
       <svg
         viewBox={`0 0 ${W} ${HT}`}
-        className="w-full cursor-crosshair touch-none select-none"
+        className="block w-full cursor-crosshair touch-none select-none"
         role="img"
         aria-label={`${chart.asset} ${chart.side}: hourly price from ${day(chart.from)} to ${day(geo.end)}.${entry ? ` Entry ${money(entry.price!)}` : ""}${exit ? `, ${LABEL[exit.kind].toLowerCase()} ${money(exit.price!)}` : ""}. ${geo.summary}`}
         onPointerMove={(e) => {
@@ -376,7 +398,7 @@ export function ReplayChart({ chart, tone = "auto", autoPlay = true }: { chart: 
       >
         <defs>
           <linearGradient id={`fill${uid}`} x1="0" y1="0" x2="0" y2="1" className={c.lineColor}>
-            <stop offset="0" stopColor="currentColor" stopOpacity={0.24} />
+            <stop offset="0" stopColor="currentColor" stopOpacity={0.1} />
             <stop offset="1" stopColor="currentColor" stopOpacity={0} />
           </linearGradient>
           {yEntry !== null && (
@@ -400,7 +422,7 @@ export function ReplayChart({ chart, tone = "auto", autoPlay = true }: { chart: 
             <g key={v}>
               <line x1={PAD.l} x2={RIGHT} y1={gy} y2={gy} className={c.grid} strokeWidth={0.75} />
               {!hidden && (
-                <text x={RIGHT + 5} y={gy + 2.5} className={`${c.axis} text-[7.5px]`} style={{ fontVariantNumeric: "tabular-nums" }}>
+                <text x={RIGHT + 6} y={gy + 4} className={`${c.axis} text-[11px]`} style={{ fontVariantNumeric: "tabular-nums" }}>
                   ${v.toLocaleString(undefined, { minimumFractionDigits: geo.ticks.decimals, maximumFractionDigits: geo.ticks.decimals })}
                 </text>
               )}
@@ -410,8 +432,8 @@ export function ReplayChart({ chart, tone = "auto", autoPlay = true }: { chart: 
         {/* Time axis */}
         <line x1={PAD.l} x2={RIGHT} y1={BOTTOM} y2={BOTTOM} className={c.grid} strokeWidth={0.75} />
         {geo.timeTicks.map((k) =>
-          cross && Math.abs(cross.x - k.x) < 34 ? null : (
-            <text key={k.t} x={k.x} y={BOTTOM + 11} textAnchor="middle" className={`${c.axis} text-[7.5px]`}>
+          cross && Math.abs(cross.x - k.x) < 50 ? null : (
+            <text key={k.t} x={k.x} y={BOTTOM + 16} textAnchor="middle" className={`${c.axis} text-[11px]`}>
               {k.label}
             </text>
           ),
@@ -420,8 +442,8 @@ export function ReplayChart({ chart, tone = "auto", autoPlay = true }: { chart: 
         {/* The trade's own period */}
         {tp >= chart.openAt && (
           <g opacity={shown(chart.openAt)}>
-            <rect x={x(chart.openAt)} y={PAD.t - 14} width={Math.max(1, bandW)} height={BOTTOM - PAD.t + 14} className={c.band} />
-            <text x={x(chart.openAt) + 3} y={PAD.t - 6} className={`${c.axis} text-[7px]`}>
+            <rect x={x(chart.openAt)} y={PAD.t - 20} width={Math.max(1, bandW)} height={BOTTOM - PAD.t + 20} className={c.band} />
+            <text x={x(chart.openAt) + 3} y={PAD.t - 8} className={`${c.axis} text-[11px]`}>
               {bandText}
             </text>
           </g>
@@ -431,8 +453,8 @@ export function ReplayChart({ chart, tone = "auto", autoPlay = true }: { chart: 
         {area && <path d={area} fill={`url(#fill${uid})`} />}
         {pnl && (
           <>
-            <path d={pnl} clipPath={`url(#${profitAbove ? "above" : "below"}${uid})`} className="fill-emerald-500/20" />
-            <path d={pnl} clipPath={`url(#${profitAbove ? "below" : "above"}${uid})`} className="fill-red-500/20" />
+            <path d={pnl} clipPath={`url(#${profitAbove ? "above" : "below"}${uid})`} className="fill-emerald-500/12" />
+            <path d={pnl} clipPath={`url(#${profitAbove ? "below" : "above"}${uid})`} className="fill-red-500/12" />
           </>
         )}
         {entry && yEntry !== null && shown(entry.t) > 0 && <line x1={x(entry.t)} x2={RIGHT} y1={yEntry} y2={yEntry} className={c.level} strokeWidth={0.75} opacity={0.8 * shown(entry.t)} />}
@@ -442,8 +464,8 @@ export function ReplayChart({ chart, tone = "auto", autoPlay = true }: { chart: 
         {/* After the exit */}
         {exit && afterExitNow && (
           <g opacity={shown(exit.t)}>
-            <line x1={x(exit.t)} x2={x(exit.t)} y1={PAD.t - 14} y2={BOTTOM} className={c.level} strokeWidth={0.75} strokeDasharray="2 2" />
-            <text x={x(exit.t) + 3} y={PAD.t - 6} className={`${c.axis} text-[7px] font-semibold`}>
+            <line x1={x(exit.t)} x2={x(exit.t)} y1={PAD.t - 20} y2={BOTTOM} className={c.level} strokeWidth={0.75} strokeDasharray="2 2" />
+            <text x={x(exit.t) + 3} y={PAD.t - 8} className={`${c.axis} text-[11px] font-semibold`}>
               {exitLabel}
             </text>
             <line x1={x(exit.t)} x2={RIGHT} y1={y(exit.price!)} y2={y(exit.price!)} className={c.level} strokeWidth={0.75} strokeDasharray="1 2" />
@@ -465,18 +487,18 @@ export function ReplayChart({ chart, tone = "auto", autoPlay = true }: { chart: 
           if (a === 0) return null;
           const mx = x(move.t), my = y(move.price);
           const text = `${kind === "peak" ? "Peak" : "Trough"} ${signedPct(move.forYou)} · ${Math.round(move.hoursAfter)}h after exit`;
-          const w = textW(text, 7);
+          const w = textW(text, FS);
           const tx = Math.min(Math.max(mx, PAD.l + w / 2 + 2), RIGHT - w / 2 - 2);
           // Away from the line (above a high, below a low), unless that lands on the "since you left" chip.
-          const onChip = (ty: number) => left !== null && ty > chip.y - 1 && ty - 8 < chip.y + 14 && tx + w / 2 > chip.x - 2 && tx - w / 2 < chip.x + chip.w + 2;
-          const away = (kind === "peak") === (chart.side === "long") ? my - 6 : my + 11;
-          const other = away < my ? my + 11 : my - 6;
-          const clamp = (v: number) => Math.min(Math.max(v, PAD.t + 2), BOTTOM - 3);
+          const onChip = (ty: number) => left !== null && ty > chip.y - 1 && ty - 11 < chip.y + 19 && tx + w / 2 > chip.x - 2 && tx - w / 2 < chip.x + chip.w + 2;
+          const away = (kind === "peak") === (chart.side === "long") ? my - 7 : my + 15;
+          const other = away < my ? my + 15 : my - 7;
+          const clamp = (v: number) => Math.min(Math.max(v, PAD.t + 10), BOTTOM - 3);
           const ty = !onChip(clamp(away)) ? clamp(away) : !onChip(clamp(other)) ? clamp(other) : clamp(away);
           return (
             <g key={kind} opacity={a} data-testid={`mark-${kind}`}>
               <circle cx={mx} cy={my} r={2.2} className={kind === "peak" ? c.up : c.down} />
-              <text x={tx} y={ty} textAnchor="middle" paintOrder="stroke" strokeWidth={2.5} strokeLinejoin="round" className={`${kind === "peak" ? c.up : c.down} ${c.halo} text-[7px] font-medium`}>
+              <text x={tx} y={ty} textAnchor="middle" paintOrder="stroke" strokeWidth={2.5} strokeLinejoin="round" className={`${kind === "peak" ? c.up : c.down} ${c.halo} text-[11px] font-medium`}>
                 {text}
               </text>
             </g>
@@ -494,9 +516,9 @@ export function ReplayChart({ chart, tone = "auto", autoPlay = true }: { chart: 
         {/* "+8.4% since you left": live, for the trader's side, on an opaque chip where the line least crosses */}
         {left !== null && (
           <g opacity={shown(chart.closeAt)}>
-            <rect x={chip.x} y={chip.y} width={chip.w} height={13} rx={3} className={c.surface} />
-            <rect x={chip.x} y={chip.y} width={chip.w} height={13} rx={3} strokeWidth={0.75} className={left >= 0 ? "fill-emerald-500/15 stroke-emerald-500/60" : "fill-red-500/15 stroke-red-500/60"} />
-            <text x={chip.x + chip.w / 2} y={chip.y + 9.3} textAnchor="middle" className={`${left >= 0 ? c.up : c.down} text-[8px] font-semibold`} style={{ fontVariantNumeric: "tabular-nums" }} data-testid="since-you-left">
+            <rect x={chip.x} y={chip.y} width={chip.w} height={19} rx={4} className={c.surface} />
+            <rect x={chip.x} y={chip.y} width={chip.w} height={19} rx={4} strokeWidth={0.75} className={left >= 0 ? "fill-emerald-500/15 stroke-emerald-500/60" : "fill-red-500/15 stroke-red-500/60"} />
+            <text x={chip.x + chip.w / 2} y={chip.y + 13.4} textAnchor="middle" className={`${left >= 0 ? c.up : c.down} text-[12px] font-semibold`} style={{ fontVariantNumeric: "tabular-nums" }} data-testid="since-you-left">
               {leftText}
             </text>
           </g>
@@ -506,7 +528,7 @@ export function ReplayChart({ chart, tone = "auto", autoPlay = true }: { chart: 
         {placedTags.map((t) => (
           <g key={t.key} opacity={t.a} data-testid={`tag-${t.key}`}>
             <rect x={RIGHT + 1} y={t.ty - TAG_H / 2} width={PAD.r - 2} height={TAG_H} rx={2} className={t.fill} />
-            <text x={RIGHT + 4} y={t.ty + 2.6} className="fill-white text-[7px] font-medium" style={{ fontVariantNumeric: "tabular-nums" }}>
+            <text x={RIGHT + 5} y={t.ty + 4} className="fill-white text-[11px] font-medium" style={{ fontVariantNumeric: "tabular-nums" }}>
               {t.text}
             </text>
           </g>
@@ -515,14 +537,14 @@ export function ReplayChart({ chart, tone = "auto", autoPlay = true }: { chart: 
         {/* Crosshair */}
         {cross && (
           <g pointerEvents="none">
-            <line x1={cross.x} x2={cross.x} y1={PAD.t - 14} y2={BOTTOM} className={c.level} strokeWidth={0.6} strokeDasharray="3 3" />
+            <line x1={cross.x} x2={cross.x} y1={PAD.t - 20} y2={BOTTOM} className={c.level} strokeWidth={0.6} strokeDasharray="3 3" />
             <line x1={PAD.l} x2={RIGHT} y1={cross.y} y2={cross.y} className={c.level} strokeWidth={0.6} strokeDasharray="3 3" />
             <rect x={RIGHT + 1} y={cross.y - TAG_H / 2} width={PAD.r - 2} height={TAG_H} rx={2} className={c.tag} />
-            <text x={RIGHT + 4} y={cross.y + 2.6} className="fill-white text-[7px]" style={{ fontVariantNumeric: "tabular-nums" }}>
+            <text x={RIGHT + 4} y={cross.y + 4} className="fill-white text-[11px]" style={{ fontVariantNumeric: "tabular-nums" }}>
               {num(cross.p)}
             </text>
-            <rect x={Math.min(Math.max(cross.x, PAD.l + 30), RIGHT - 30) - 30} y={BOTTOM + 2} width={60} height={TAG_H} rx={2} className={c.tag} />
-            <text x={Math.min(Math.max(cross.x, PAD.l + 30), RIGHT - 30)} y={BOTTOM + 9.6} textAnchor="middle" className="fill-white text-[7px]">
+            <rect x={Math.min(Math.max(cross.x, PAD.l + 46), RIGHT - 46) - 46} y={BOTTOM + 3} width={92} height={TAG_H} rx={3} className={c.tag} />
+            <text x={Math.min(Math.max(cross.x, PAD.l + 46), RIGHT - 46)} y={BOTTOM + 3 + TAG_H / 2 + 4} textAnchor="middle" className="fill-white text-[11px]">
               {day(cross.t)}
             </text>
           </g>
