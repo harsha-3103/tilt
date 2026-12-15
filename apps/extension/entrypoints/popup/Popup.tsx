@@ -98,7 +98,7 @@ export function Popup() {
       <label className="mt-4 flex items-center justify-between border-t border-zinc-200 pt-3 text-sm dark:border-zinc-800">
         <span>
           Demo mode
-          <span className="block text-xs text-zinc-500">Made-up account and rules, nothing sent to the server.</span>
+          <span className="block text-xs text-zinc-500">Made-up account and rules; nothing about you is sent.</span>
         </span>
         <input
           type="checkbox"
