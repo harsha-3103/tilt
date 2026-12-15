@@ -322,7 +322,7 @@ Try it: add `"us_market_open"` to `BACKTEST_FACTS` (with a value in `pastTradeOf
 
 ## Trade replay: one trade on a price chart
 
-"Replay" on a trade draws its hourly price from 24 h before the entry to 24 h after the exit: the price line, Entry and Exit (or Liquidated) markers with text, the stop as dashed steps (set, then each move), and the time after the exit shaded. Below it: "Data by Coingecko API" and the list of events (a text version of the chart).
+"Replay" on a trade draws its hourly price from 24 h before the entry to 72 h after the exit (see "The replay chart" below for what it shows). Below it: "Data by Coingecko API" and the list of events (a text version of the chart).
 
 - **Prices:** `price_hours` table (asset, hour, price). The server reads what's stored, asks CoinGecko ONCE for any missing hours (the existing CoinGecko client: retries, 429 back-off), and stores them, including "no point near this hour" as null. A stored hour is never fetched again. Hours from the last 2 h aren't stored (CoinGecko's newest point can still move).
 - **Fails open:** CoinGecko down or no data = "No price data for this period", never an error.
@@ -331,20 +331,22 @@ Try it: add `"us_market_open"` to `BACKTEST_FACTS` (with a value in `pastTradeOf
 - **Data flow:** `GET /v1/record/trades/:id/replay` → stored trade events + `priceHours.series()` → `buildReplay()` (core) → `<ReplayChart>`.
 
 Read first: `packages/core/src/engine/trade-replay.ts`, then `apps/server/src/services/priceHours.ts`.
-Try it: change `REPLAY_PAD_MS` in `trade-replay.ts` from 24 h to 12 h. The window test in `packages/core/test/backtest.test.ts` fails, and the charts get tighter.
+Try it: change `REPLAY_BEFORE_MS` in `trade-replay.ts` from 24 h to 12 h. The window test in `packages/core/test/backtest.test.ts` fails, and the charts start closer to the entry.
 
-### The replay, animated
+### The replay chart
 
-The chart plays itself once when it first comes on screen: the price line draws left to right, Entry fades in, the stop appears as a dashed step and glides to its new level when it's moved, Exit appears, and the rest of the line continues in grey. Controls: play/pause, a scrubber, 1x/2x/4x, restart.
+It looks like a trading app's line chart: price axis on the right, time axis at the bottom, faint gridlines, one 1.5 px line with a soft fill under it. Entry and Exit are horizontal price lines with tags on the price axis. The stop is a dashed red line with its own tag, and it glides to its new level when it's moved. During the trade, the area between the entry line and the price is green while in profit and red while losing. The trade's period is a faint band, marked "zoomed" when a short trade was stretched so it can be seen.
 
-- **One number drives everything:** `progress` (0 to 1). The playhead's chart time, which markers are visible and how far a stop has glided are all worked out from it, so playing, pausing and scrubbing always agree. One `requestAnimationFrame` loop moves it; nothing else animates.
-- **Short trades are zoomed:** a 30-minute trade inside a 2-day window would be 3 pixels wide. When the trade is short, its period gets 40% of the width (smooth edges), and the band says "In the trade · 30 min (zoomed)". Long trades stay linear. Inside the trade, the line passes through the real fill prices.
-- **Labels only at events,** placed so they never overlap (entry and exit first, then the last stop label of a burst). One that doesn't fit is left out; "Events" below the chart lists every event.
-- **Light, dark, demo:** `tone="auto"` follows the system; the demo page uses `tone="dark"`. With "reduce motion" switched on in the OS, the chart shows its final state and the Play button is off.
-- **Speed:** measured in headless Chrome on the demo page: a full 1x playback ran at 60 fps with every frame within 16.8 ms and about 3 ms of main-thread work per frame.
+**After you exited is the point of the chart.** A "You exited here" line, then the price as a brighter dashed "ghost" line for 72 h, with a live tag ("+8.4% since you left"). Under the chart: "After you exited: price went +X% in 24h, +Y% in 72h." and "Hindsight, not a verdict."
 
-Read first: `apps/extension/ui/record/ReplayChart.tsx` (the top comment explains the parts).
-Try it: change `PLAY_MS` from 6000 to 3000. Every replay plays twice as fast at 1x.
+- **The numbers come from core, not the chart:** `afterExit()` in `packages/core/src/engine/trade-replay.ts` works out the move at 24 h and 72 h, the peak (best for you) and the trough (worst). "For you" is side-adjusted: up is good for a long, down is good for a short. The summary sentence gives plain price changes ("price went"), and for a short it adds "For a short, a fall is in your favour." The chart marks the peak, and the trough too when it's bigger. Tested in `packages/core/test/after-exit.test.ts`.
+- **72 h of data:** the server's price-hours store fetches any missing hours once (as before, just a longer window). Recent trades show what exists so far ("in the 30h since"). The demo uses its own made-up prices up to the end of the demo history (27 Nov), and the panel picks trades with the full 72 h.
+- **Playback** (`apps/extension/ui/record/playback.ts`, plain functions with tests): it plays once when it first appears, in 3 s at 1x, and stops on the last frame without looping. "1x" and "2x" restart it at that speed. Clicking the chart while it plays switches to 2x from where it is. With "reduce motion" on, it shows the last frame.
+- **One number drives the picture:** `progress` (0 to 1). Everything drawn is worked out from it each frame, so the price tags and "since you left" move smoothly. One `requestAnimationFrame` loop; no chart library.
+- **Speed:** measured on the demo page in headless Chrome: 60 fps at 1x and 2x, frames within 16.8 ms after the first, about 2.8 ms of main-thread work per frame.
+
+Read first: `apps/extension/ui/record/ReplayChart.tsx` (the top comment lists the parts), then `afterExit` in core.
+Try it: change `BASE_MS` in `playback.ts` from 3000 to 5000. The replay slows down, and the "1x takes BASE_MS" test still passes because it reads the constant.
 
 ### The coach can show a trade: show_replay
 
@@ -364,5 +366,7 @@ Reloading the extension empties `storage.session`, where the background keeps th
 Now the background syncs when the worker starts, and again when the popup asks for status with nothing fresh. A failed sync stores its reason on its own (`syncError`), so the popup shows "Last sync failed: …". The alarm is only created when it's missing.
 
 The sync needs only `/v1/context`. Newer endpoints (the coach, `/v1/record/*`) are called by their own tab when it's opened, so an older server without them can't stop rules or market data from syncing. `apps/extension/test/background-sync.test.ts` runs the real background against such a server.
+
+In Demo mode there's no sync at all: the background serves the made-up demo context. The Status tab used to show "…" for Active rules and Synced anyway, which looked like a stall. It now says "Demo mode: using made-up data, not synced" (`DEMO_STATUS` in `entrypoints/popup/Popup.tsx`).
 
 Read first: `doRefresh` and `status` in `apps/extension/entrypoints/background.ts`.
