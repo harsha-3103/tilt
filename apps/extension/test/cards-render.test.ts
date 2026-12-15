@@ -122,7 +122,7 @@ describe("Paused modal", () => {
     expect(host.textContent).toContain(ITEM.fact!);
   });
 
-  // A real reason: 120+ characters, many different words.
+  // A real reason: 60+ characters, many different words (this one is longer than needed).
   const GOOD = "I planned this entry last night, the level held twice and my stop sits under the range low, so the size is half my usual on purpose.";
 
   it("'Proceed with this trade' unlocks after a real reason AND 10 seconds, with a visible countdown", () => {
@@ -143,6 +143,23 @@ describe("Paused modal", () => {
       expect(button(PROCEED_LABEL).textContent).toBe(PROCEED_LABEL);
       act(() => button(PROCEED_LABEL).click());
       expect(onProceed).toHaveBeenCalledWith(GOOD);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a 60-character reason is enough; 59 is not", () => {
+    expect(PROCEED_REASON_CHARS).toBe(60);
+    vi.useFakeTimers();
+    try {
+      render(pause([ITEM]));
+      for (let i = 0; i < PROCEED_WAIT_SECONDS; i++) act(() => vi.advanceTimersByTime(1000));
+      const box = host.querySelector("textarea")!;
+      const sixty = "Planned last night: level held twice, stop under the range low.".slice(0, PROCEED_REASON_CHARS);
+      act(() => type(box, sixty.slice(0, -1)));
+      expect(button(PROCEED_LABEL).disabled).toBe(true);
+      act(() => type(box, sixty));
+      expect(button(PROCEED_LABEL).disabled).toBe(false);
     } finally {
       vi.useRealTimers();
     }

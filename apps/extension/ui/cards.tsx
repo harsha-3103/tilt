@@ -74,7 +74,7 @@ export type CardSpec =
   | { kind: "toast"; text: string; tone?: "ok" | "info"; ms?: number };
 
 /** Characters the trader must write before Proceed unlocks. */
-export const PROCEED_REASON_CHARS = 120;
+export const PROCEED_REASON_CHARS = 60;
 /** Seconds the Paused card must be open before Proceed unlocks, on top of the reason. */
 export const PROCEED_WAIT_SECONDS = 10;
 
