@@ -2,6 +2,7 @@
 // the background can't reach the page. The bridge just relays between them.
 import { defineContentScript } from "wxt/utils/define-content-script";
 import { browser } from "wxt/browser";
+import { EXIT_NOTE_KEY, exitNoteDue } from "../lib/exit-note";
 import {
   FROM_BRIDGE,
   FROM_DOORWAY,
@@ -44,6 +45,14 @@ export default defineContentScript({
         case "verdict":
           // The background adds the session token and POSTs it; the page never sees the token.
           void browser.runtime.sendMessage({ type: "verdict", report: msg.report } satisfies RuntimeMessage);
+          break;
+        case "exit-note":
+          // Remember the day BEFORE answering, so two quick closes can't both get the note.
+          void browser.storage.local.get(EXIT_NOTE_KEY).then(async (s) => {
+            if (typeof msg.day !== "string" || !exitNoteDue(s[EXIT_NOTE_KEY], msg.day)) return;
+            await browser.storage.local.set({ [EXIT_NOTE_KEY]: msg.day });
+            window.postMessage({ source: FROM_BRIDGE, type: "exit-note-show" } satisfies BridgeMessage, location.origin);
+          }).catch(() => {}); // storage unavailable: skip the note, it's only a courtesy
           break;
       }
     });

@@ -232,7 +232,12 @@ async function signOut() {
 }
 
 // ---- the coach and the Record tab: the popup asks, the background adds the token ----
-const coach = (c: CoachCall) => authed("Connect your wallet to use the coach.", (token) => coachCall(token, c, timeZone()));
+const coach = async (c: CoachCall) => {
+  const r = await authed("Connect your wallet to use the coach.", (token) => coachCall(token, c, timeZone()));
+  // A rule was just saved: sync now, so jup.ag checks it on the very next trade (and the popup's count updates).
+  if (r.ok && (c.kind === "confirm" || c.kind === "starter-pack-add")) void refresh();
+  return r;
+};
 const record = (c: RecordCall) => authed("Connect your wallet to see your record.", (token) => recordCall(token, c));
 
 async function authed(signedOut: string, run: (token: string) => Promise<unknown>): Promise<CoachAnswer> {

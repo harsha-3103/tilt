@@ -1,10 +1,12 @@
 // What the coach is allowed to know: its ONLY source of truth. Nothing else reaches the AI:
 // no wallet address, no transactions, no prices beyond the weather summary.
+// Times reach the coach RELATIVE, worked out here by code ("about 5 days ago", "in under an hour"):
+// never a timestamp it could do sums on, never a minute count it would quote back.
 //
 // Two parts, so the prompt cache works:
 //   catalogBlock()  fixed for every user (fact ids, units, ranges, categories, strength ceilings)
 //   buildContext()  this trader, this turn (findings, active rules, weather, counts, starter answers)
-import { FACTS, findingBadge, readback, type Action, type FactId, type Findings, type FiredRule, type Rule } from "@tilt/core";
+import { FACTS, findingBadge, readback, relativeAgo, relativeIn, type Action, type FactId, type Findings, type FiredRule, type Rule } from "@tilt/core";
 import { factCeiling, OFFERED_FACTS } from "./policy";
 import { ACTIVITY_DAYS, ACTIVITY_MAX } from "../config";
 export { ACTIVITY_DAYS, ACTIVITY_MAX };
@@ -26,6 +28,8 @@ export interface ContextInput {
   activity?: ActivityInput;
   /** Past trades the coach may show with show_replay, per record test, clearest first. */
   replayable?: ReplayableGroup[];
+  /** "Now" for relative times. Defaults to the activity's clock, then the system clock. */
+  now?: number;
 }
 
 export interface ReplayableGroup {
@@ -34,7 +38,7 @@ export interface ReplayableGroup {
 }
 
 /** The replayable trades in the shape the coach reads. Empty = no chart can be shown. */
-export function replayableBlock(groups: readonly ReplayableGroup[] | undefined) {
+export function replayableBlock(groups: readonly ReplayableGroup[] | undefined, now: number) {
   const byTest = (groups ?? []).filter((g) => g.trades.length);
   return {
     note: byTest.length
@@ -42,7 +46,7 @@ export function replayableBlock(groups: readonly ReplayableGroup[] | undefined) 
       : "No trade can be shown on a chart yet.",
     byTest: byTest.map((g) => ({
       test: g.test,
-      trades: g.trades.map((t) => ({ episodeId: t.episodeId, market: t.market, side: t.side, opened: isoMin(t.opened), severeLoss: t.severeLoss })),
+      trades: g.trades.map((t) => ({ episodeId: t.episodeId, market: t.market, side: t.side, opened: relativeAgo(t.opened, now), severeLoss: t.severeLoss })),
     })),
   };
 }
@@ -70,7 +74,6 @@ export const NOT_AVAILABLE = [
   "the result of a trade after a pause or override: verdicts are not linked to how the trade ended",
 ];
 
-const isoMin = (t: number) => new Date(t).toISOString().slice(0, 16).replace("T", " ") + " UTC";
 const minutes = (ms: number) => Math.floor(ms / 60_000);
 
 /**
@@ -83,7 +86,7 @@ export function activeCooldowns(rules: readonly Rule[], lastLosingCloseAt: numbe
   return rules.flatMap((r) =>
     r.if
       .filter((c) => c.fact === "cooldown_min" && (c.op === "<" || c.op === "<=") && typeof c.value === "number" && since < (c.value as number))
-      .map((c) => ({ ruleId: r.id, readback: readback(r), minutesLeft: (c.value as number) - since })),
+      .map((c) => ({ ruleId: r.id, readback: readback(r), ends: relativeIn(lastLosingCloseAt + (c.value as number) * 60_000, now) })),
   );
 }
 
@@ -91,10 +94,9 @@ export function activityBlock(a: ActivityInput, rules: readonly Rule[]) {
   const known = new Map(rules.map((r) => [r.id, r]));
   for (const ch of a.ruleChanges) for (const r of [ch.oldRule, ch.newRule]) if (r && !known.has(r.id)) known.set(r.id, r);
   const ruleText = (f: FiredRule) => (known.has(f.ruleId) ? readback(known.get(f.ruleId)!) : f.traderWords || f.ruleId);
-  const since = a.lastLosingCloseAt === null ? null : minutes(a.now - a.lastLosingCloseAt);
 
   const flagged = a.verdicts.slice(0, ACTIVITY_MAX).map((v) => ({
-    at: isoMin(v.decidedAt),
+    when: relativeAgo(v.decidedAt, a.now),
     verdict: v.verdict,
     rules: v.fired.map((f) => ({ rule: ruleText(f), why: f.reason })),
     market: [...new Set(v.actions.map((x) => x.asset).filter(Boolean))],
@@ -116,7 +118,7 @@ export function activityBlock(a: ActivityInput, rules: readonly Rule[]) {
       recent: flagged,
     },
     ruleActivity: a.ruleChanges.slice(0, ACTIVITY_MAX).map((c) => ({
-      at: isoMin(c.at),
+      when: relativeAgo(c.at, a.now),
       change: c.kind,
       before: c.oldRule ? readback(c.oldRule) : null,
       after: c.newRule ? readback(c.newRule) : null,
@@ -124,9 +126,9 @@ export function activityBlock(a: ActivityInput, rules: readonly Rule[]) {
       overridesSinceChange: overrides.filter((v) => v.decidedAt >= c.at && v.fired.some((f) => f.ruleId === c.ruleId)).length,
     })),
     liveState: {
-      minutesSinceLastLosingClose: since,
+      lastLosingClose: a.lastLosingCloseAt === null ? null : relativeAgo(a.lastLosingCloseAt, a.now),
       lastLosingCloseSource:
-        a.recordComputedAt === null ? "no record yet" : `the stored record (computed ${isoMin(a.recordComputedAt)}); a loss after that isn't seen here`,
+        a.recordComputedAt === null ? "no record yet" : `the stored record (computed ${relativeAgo(a.recordComputedAt, a.now)}); a loss after that isn't seen here`,
       activeCooldowns: activeCooldowns(rules, a.lastLosingCloseAt, a.now),
     },
     notAvailable: NOT_AVAILABLE,
@@ -200,6 +202,7 @@ export function dataSufficiency(f: Findings | null) {
 }
 
 export function buildContext(i: ContextInput) {
+  const now = i.now ?? i.activity?.now ?? Date.now();
   return {
     tradeCounts: dataSufficiency(i.findings),
     findings: i.findings ? slimFindings(i.findings) : null,
@@ -208,13 +211,13 @@ export function buildContext(i: ContextInput) {
       ? {
           source: "Data by Coingecko API",
           assets: Object.fromEntries(
-            Object.entries(i.weather).map(([sym, w]) => [sym, { price: Math.round(w.price * 100) / 100, volatility: w.volatility, trend: w.trend, mood: w.mood, hour: new Date(w.hourAt).toISOString() }]),
+            Object.entries(i.weather).map(([sym, w]) => [sym, { price: Math.round(w.price * 100) / 100, volatility: w.volatility, trend: w.trend, mood: w.mood, asOf: relativeAgo(w.hourAt, now) }]),
           ),
         }
       : null,
     starterAnswers: i.declarations,
     recentActivity: i.activity ? activityBlock(i.activity, i.rules) : { note: "demo trader: no recorded pauses, overrides or rule changes" },
-    replayableTrades: replayableBlock(i.replayable),
+    replayableTrades: replayableBlock(i.replayable, now),
   };
 }
 

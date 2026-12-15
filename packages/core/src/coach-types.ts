@@ -4,6 +4,8 @@ import type { Outcome, Rule } from "./rules/schema";
 import type { Backtest } from "./rules/backtest";
 import type { ReplayChart } from "./engine/trade-replay";
 import { STARTER_LIMITS } from "./limits";
+import { APP_NAME } from "./name";
+import type { FindingBadge } from "./engine/findings";
 
 export type { Outcome };
 
@@ -47,6 +49,8 @@ export interface CoachTurn {
   cards: CoachCard[];
   /** One past trade the coach chose to show (show_replay). The chart is built by code from stored data. */
   replay?: ReplayChart;
+  /** Visual blocks the coach chose, filled by code. Shown after the text, in order. */
+  blocks?: CoachBlock[];
   /** Coach messages left today (absent in the demo). */
   left?: number;
   /** True when the coach couldn't answer (no key, API down, out of credit, refusal, limit). */
@@ -58,6 +62,7 @@ export interface CoachMessage {
   text: string;
   cards: CoachCard[];
   replay?: ReplayChart;
+  blocks?: CoachBlock[];
   at: number;
 }
 
@@ -77,8 +82,76 @@ export type StarterAnswers = Partial<Record<StarterKey, string | number>>;
 /** Suggested-question chips (demo page and popup). */
 export const COACH_CHIPS = [
   "Explain my record",
-  "Why does Tilt flag my cooldown?",
+  `Why does ${APP_NAME} flag my cooldown?`,
   "Make me a rule: no new trade within 15 minutes of a loss",
   "Block me above 10x leverage",
   "Stop me trading on Fridays",
 ] as const;
+
+// ---------- Visual blocks ----------
+// "The AI chooses, the code renders": the coach picks a block with a tool call and at most names a
+// focus; every number, label and sentence inside a block is filled by CODE from stored data. So a
+// block can never carry an invented number, and the honesty guard (which reads the AI's text) skips it.
+
+/** The record in 3-4 big numbers. From the stored findings. */
+export interface SnapshotBlock {
+  type: "snapshot";
+  closedTrades: number;
+  severeLosses: number;
+  liquidations: number;
+  sessions: number;
+  /** Date range of the history the record is built from (ms), null when unknown. */
+  from: number | null;
+  to: number | null;
+}
+
+/** One record test as a tile. Counts straight from the findings; `badge` is findingBadge(). */
+export interface FindingTile {
+  id: string;
+  name: string;
+  badge: FindingBadge;
+  severeIn: number;
+  nIn: number;
+  severeOut: number;
+  nOut: number;
+  /** The engine's own sentence, shown when the tile is opened. */
+  sentence: string;
+}
+
+export interface FindingsBlock {
+  type: "findings";
+  /** The tile the coach is talking about (highlighted), if any. */
+  focus: string | null;
+  tiles: FindingTile[];
+}
+
+/** One thing a rule did in the activity window, or one change to a rule. `at` in ms: shown relatively. */
+export type ActivityItem =
+  | { kind: "verdict"; at: number; verdict: "remind" | "pause" | "block"; rule: string; choice: "released" | "cancelled" | "proceeded" }
+  | { kind: "change"; at: number; change: "create" | "tighten" | "loosen" | "disable"; rule: string };
+
+export interface RuleActivityBlock {
+  type: "rule_activity";
+  days: number;
+  items: ActivityItem[];
+}
+
+/** One suggestion flashcard. Title and reason are written by code from the findings. */
+export interface Suggestion {
+  id: string;
+  kind: "add_rule" | "keep_rule";
+  title: string;
+  reason: string;
+  /** "Make this a rule": the ready rule card (validated, capped, backtested). Absent for keep_rule. */
+  card?: CoachCard;
+  /** "Show example": a past trade from the same record test, drawn by code. */
+  exampleId?: string;
+  example?: ReplayChart;
+}
+
+export interface SuggestionsBlock {
+  type: "suggestions";
+  items: Suggestion[];
+}
+
+export type CoachBlock = SnapshotBlock | FindingsBlock | RuleActivityBlock | SuggestionsBlock;

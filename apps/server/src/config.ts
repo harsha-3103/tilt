@@ -63,6 +63,8 @@ export const COACH_MAX_TOKENS = 4_000;
 export const COACH_EFFORT = "medium" as const;
 /** Model rounds per attempt: the first answer, plus up to 2 rounds after tool results. */
 export const COACH_MAX_ROUNDS = 3;
+/** Most sentences of text in one coach reply: the visual blocks carry the rest. Extra ones are cut and logged. */
+export const COACH_MAX_SENTENCES = 2;
 /** A proposed rule card can be confirmed for this long. */
 export const PROPOSAL_TTL_MS = 24 * H;
 /** Longest message a trader may send the coach, characters. */

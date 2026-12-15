@@ -8,7 +8,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { CoachCard, CoachMessage, CoachTurn } from "@tilt/core/coach-types";
+import { COACH_CHIPS, COACH_RESTING, type CoachCard, type CoachMessage, type CoachTurn } from "@tilt/core/coach-types";
 import { backtestRule, type PastTrade, type ReplayChart } from "@tilt/core";
 import { DEMO_PAGE_RULES } from "@tilt/core/demo-rules";
 import HISTORY from "@tilt/core/demo/history.json";
@@ -38,7 +38,7 @@ const CARD: CoachCard = {
   backtest: backtestRule(cooldown, HISTORY.trades as PastTrade[], { marketSource: "synthetic" }),
 };
 const PAST: CoachMessage[] = [
-  { role: "user", text: "Why does Tilt flag my cooldown?", cards: [], at: 1 },
+  { role: "user", text: COACH_CHIPS[1]!, cards: [], at: 1 },
   { role: "coach", text: "Here is your clearest example.", cards: [], replay: REPLAY, at: 2 },
   { role: "coach", text: "A rule for it:", cards: [CARD], at: 3 },
 ];
@@ -92,7 +92,7 @@ describe("CoachChat renders without errors in both homes", () => {
     expect(host.textContent).toContain("Remind me if I open a trade within 15 minutes of a loss.");
     expect(host.textContent).toContain("Would have fired on 17"); // the card's backtest
 
-    await sendChip(/cooldown/i);
+    await sendChip(/Explain my record/i); // a follow-up chip: the chat already has messages
     expect(host.textContent).toContain("Here it is again.");
     expect(host.querySelectorAll("figure")).toHaveLength(2);
 
@@ -113,5 +113,209 @@ describe("CoachChat renders without errors in both homes", () => {
     await act(async () => root.unmount());
     vi.unstubAllGlobals();
     expect(errors).toEqual([]);
+  });
+});
+
+describe("CoachChat states", () => {
+  it("shows a calm status line while waiting, gone when the reply lands", async () => {
+    let answer!: (r: Response) => void;
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((r) => (answer = r))));
+    await act(async () => root.render(createElement(DemoCoach, { coachUrl: "http://demo.invalid/v1/demo/coach" })));
+    await sendChip(/cooldown/i);
+    const thinking = host.querySelector("[data-testid=coach-thinking]");
+    expect(thinking?.getAttribute("role")).toBe("status");
+    expect(thinking?.textContent).toContain("Reading your record…");
+    await act(async () => answer(new Response(JSON.stringify(TURN), { status: 200 })));
+    await settle();
+    expect(host.querySelector("[data-testid=coach-thinking]")).toBeNull();
+    expect(host.textContent).toContain("Here it is again.");
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  });
+
+  it("server down: a calm 'Coach is resting' note, never an error", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 503 })));
+    await act(async () => root.render(createElement(DemoCoach, { coachUrl: "http://demo.invalid/v1/demo/coach" })));
+    await sendChip(/cooldown/i);
+    expect(host.querySelector("[data-testid=coach-resting]")?.textContent).toContain(COACH_RESTING);
+    expect(host.textContent).not.toMatch(/error|503/i);
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+    expect(errors).toEqual([]);
+  });
+});
+
+// --- The chat window's behaviour: keys, thinking line, reveal, follow-ups ---------------------------
+
+const DEMO_URL = "http://demo.invalid/v1/demo/coach";
+const okFetch = () => vi.fn(async () => new Response(JSON.stringify(TURN), { status: 200, headers: { "content-type": "application/json" } }));
+const field = () => host.querySelector("textarea") as HTMLTextAreaElement;
+function type(value: string) {
+  // React tracks the value itself, so set it through the native setter, then fire "input".
+  const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
+  set.call(field(), value);
+  field().dispatchEvent(new Event("input", { bubbles: true }));
+}
+const press = (key: string, shiftKey = false) => {
+  const e = new KeyboardEvent("keydown", { key, shiftKey, bubbles: true, cancelable: true });
+  field().dispatchEvent(e);
+  return e;
+};
+const mountDemo = async () => {
+  await act(async () => root.render(createElement(DemoCoach, { coachUrl: DEMO_URL })));
+  await settle();
+};
+
+describe("CoachChat input", () => {
+  it("Enter sends; Shift+Enter makes a new line and sends nothing", async () => {
+    const f = okFetch();
+    vi.stubGlobal("fetch", f);
+    await mountDemo();
+    await act(async () => type("hello coach"));
+
+    let e!: KeyboardEvent;
+    await act(async () => void (e = press("Enter", true)));
+    expect(e.defaultPrevented).toBe(false); // the browser inserts the line break
+    expect(f).not.toHaveBeenCalled();
+
+    await act(async () => void (e = press("Enter")));
+    await settle();
+    expect(e.defaultPrevented).toBe(true);
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(field().value).toBe(""); // cleared after sending
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  });
+
+  it("send button is disabled while the coach is thinking, and Enter does nothing then", async () => {
+    let answer!: (r: Response) => void;
+    const f = vi.fn(() => new Promise<Response>((r) => (answer = r)));
+    vi.stubGlobal("fetch", f);
+    await mountDemo();
+    await act(async () => type("first"));
+    await act(async () => void press("Enter"));
+    expect(host.querySelector("[data-testid=coach-thinking]")).toBeTruthy();
+    await act(async () => type("second"));
+    expect((host.querySelector("button[aria-label=Send]") as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => void press("Enter"));
+    expect(f).toHaveBeenCalledTimes(1);
+    await act(async () => answer(new Response(JSON.stringify(TURN), { status: 200 })));
+    await settle();
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("CoachChat thinking line", () => {
+  afterEach(() => vi.useRealTimers());
+  const status = () => host.querySelector("[data-testid=coach-thinking]")?.textContent ?? "";
+  async function start(question: string) {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
+    await mountDemo();
+    vi.useFakeTimers(); // after mounting: settle() needs real timers
+    await act(async () => type(question));
+    await act(async () => void press("Enter"));
+  }
+
+  it("moves calmly from 'Reading your record…' to 'Checking the numbers…' and stays there when no rule was asked for", async () => {
+    await start("Explain my record");
+    expect(status()).toBe("Reading your record…");
+    await act(async () => void vi.advanceTimersByTime(2700));
+    expect(status()).toBe("Checking the numbers…");
+    await act(async () => void vi.advanceTimersByTime(10_000));
+    expect(status()).toBe("Checking the numbers…"); // never promises a card that isn't coming
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  });
+
+  it("reaches 'Drafting a rule card…' when a rule was asked for", async () => {
+    await start("Block me above 10x leverage");
+    await act(async () => void vi.advanceTimersByTime(6000));
+    expect(status()).toBe("Drafting a rule card…");
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("CoachChat reveal and reduced motion", () => {
+  const motion = (reduce: boolean) =>
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: reduce && q.includes("reduce"), media: q, addEventListener() {}, removeEventListener() {} }));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("a fresh reply is revealed word by word (a growing delay per word), capped at 1.5 s", async () => {
+    motion(false);
+    const long = Array.from({ length: 400 }, (_, i) => `w${i}`).join(" ");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ reply: long, cards: [] }), { status: 200 })));
+    await mountDemo();
+    await sendChip(/cooldown/i);
+    const words = [...host.querySelectorAll(".tilt-word")] as HTMLElement[];
+    expect(words).toHaveLength(400);
+    expect(parseFloat(words[1]!.style.animationDelay)).toBeGreaterThan(0);
+    expect(parseFloat(words[399]!.style.animationDelay)).toBeLessThanOrEqual(1500);
+    await act(async () => root.unmount());
+  });
+
+  it("cards fade in after the words", async () => {
+    motion(false);
+    vi.stubGlobal("fetch", okFetch());
+    await mountDemo();
+    await sendChip(/cooldown/i);
+    const wrap = host.querySelector(".tilt-fade") as HTMLElement;
+    expect(wrap).toBeTruthy();
+    expect(parseFloat(wrap.style.animationDelay)).toBeGreaterThan(0);
+    await act(async () => root.unmount());
+  });
+
+  it("reduced motion: the reply is there at once, with no animation classes at all", async () => {
+    motion(true);
+    vi.stubGlobal("fetch", okFetch());
+    await mountDemo();
+    await sendChip(/cooldown/i);
+    expect(host.textContent).toContain("Here it is again.");
+    expect(host.querySelector(".tilt-word, .tilt-fade, .tilt-pulse, .tilt-shimmer")).toBeNull();
+    await act(async () => root.unmount());
+  });
+});
+
+describe("CoachChat chips", () => {
+  it("starter chips only while the chat is empty; after a reply, at most 2 follow-ups that fit", async () => {
+    vi.stubGlobal("fetch", okFetch()); // TURN has a rule card and a replay
+    await mountDemo();
+    const chipTexts = () => [...host.querySelectorAll("button")].map((b) => b.textContent ?? "").filter((x) => !/Send|Confirm|Not now|Jump/.test(x) && x.length > 3 && !/^(Remind|Pause|Block)$/.test(x));
+    expect(chipTexts().length).toBeGreaterThanOrEqual(4); // the starter chips
+
+    await sendChip(/cooldown/i);
+    const after = chipTexts();
+    expect(after.length).toBeLessThanOrEqual(2);
+    expect(after.length).toBeGreaterThan(0);
+    expect(after).not.toContain(COACH_CHIPS[1]); // already asked
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  });
+
+  it("no follow-up chips after 'Coach is resting'", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 503 })));
+    await mountDemo();
+    await sendChip(/cooldown/i);
+    expect(host.querySelector("[data-testid=coach-resting]")).toBeTruthy();
+    expect([...host.querySelectorAll("button")].some((b) => /rule|record|leverage|Friday/i.test(b.textContent ?? ""))).toBe(false);
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("markdown", () => {
+  it("renders bold and lists as elements, and never as HTML", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ reply: "You **lose more** on *Fridays*:\n- one\n- two <b>x</b>\n\n1. first\n2. second", cards: [] }), { status: 200 })));
+    await mountDemo();
+    await sendChip(/cooldown/i);
+    expect(host.querySelector("strong")?.textContent).toBe("lose more");
+    expect(host.querySelector("em")?.textContent).toBe("Fridays");
+    expect(host.querySelectorAll("ul li")).toHaveLength(2);
+    expect(host.querySelectorAll("ol li")).toHaveLength(2);
+    expect(host.querySelector("li b")).toBeNull(); // the <b> stays literal text
+    expect(host.textContent).toContain("<b>x</b>");
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
   });
 });

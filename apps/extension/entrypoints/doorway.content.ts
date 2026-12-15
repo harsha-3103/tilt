@@ -6,13 +6,14 @@ import { defineContentScript } from "wxt/utils/define-content-script";
 import { APP_NAME, type Action, type FactPosition } from "@tilt/core";
 import { decide, pauseRuleIds, releases, type ActionResult, type Decision } from "../lib/decide";
 import { FROM_BRIDGE, FROM_DOORWAY, JUP_MATCHES, type BridgeMessage, type DoorwayContext, type DoorwayMessage } from "../lib/messages";
+import { localDay } from "../lib/exit-note";
 import { cardReceipt, firedViews } from "../lib/fired";
-import { passReadyText } from "../lib/labels";
+import { unlockedText } from "../lib/labels";
 import { PassBook } from "../lib/pass";
 import { applySigned } from "../lib/positions";
 import { verdictReport, worthReporting, type Choice } from "../lib/verdict-report";
 import { installWalletHooks, log } from "../lib/wallet-hooks";
-import type { FiredView } from "../ui/cards";
+import { EXIT_NOTE, type FiredView } from "../ui/cards";
 import { hideCard, showCard } from "../ui/mount";
 
 export default defineContentScript({
@@ -32,9 +33,19 @@ export default defineContentScript({
     window.addEventListener("message", (ev) => {
       if (ev.source !== window) return;
       const msg = ev.data as BridgeMessage | undefined;
-      if (msg?.source !== FROM_BRIDGE || msg.type !== "context") return;
-      ctx = msg.context;
+      if (msg?.source !== FROM_BRIDGE) return;
+      if (msg.type === "context") ctx = msg.context;
+      // The bridge says the note hasn't been shown today (it keeps that in extension storage).
+      else if (msg.type === "exit-note-show") showCard({ kind: "toast", text: EXIT_NOTE, tone: "ok" });
     });
+    // Ask at most once per page load and day; the bridge makes the real once-a-day decision.
+    let askedDay = "";
+    const maybeExitNote = () => {
+      const day = localDay();
+      if (day === askedDay) return;
+      askedDay = day;
+      post({ source: FROM_DOORWAY, type: "exit-note", day });
+    };
     post({ source: FROM_DOORWAY, type: "hello" });
 
     // ---- verdict reports (the background POSTs them to /v1/verdicts) ----
@@ -64,7 +75,7 @@ export default defineContentScript({
       // Why the transaction was allowed through or capped (risk-reducing, mixed, unknown, undecodable).
       for (const t of d.txs) if (t.class !== "adds" && t.class !== "no_perps") log(`tx ${t.class}: ${t.reason}`);
       for (const r of d.results) for (const why of r.passRefused ?? []) log(`pass refused: ${why}`);
-      settlePause("cancelled"); // a new request while a Slow down card was open: that one was dropped
+      settlePause("cancelled"); // a new request while a Paused card was open: that one was dropped
 
       if (!releases(d.kind)) {
         if (d.kind === "block") report(d, now, "cancelled"); // a block has no way through
@@ -78,7 +89,9 @@ export default defineContentScript({
         const items = fired(d.results, "remind");
         showCard({ kind: "remind", at: lastClick, items, receipt: receipt(items) });
       }
-      else if (d.kind === "unreadable") showCard({ kind: "toast", text: `${APP_NAME} couldn't read this trade.` });
+      else if (d.kind === "unreadable") showCard({ kind: "toast", text: `${APP_NAME} couldn't read this trade. It goes ahead unchecked.` });
+      // An exit or a tighter stop: a small friendly note, never a card, and only once a day.
+      else if (d.kind === "pass" && d.txs.length > 0 && d.txs.every((t) => t.class === "reduces_only")) maybeExitNote();
 
       const result = await run(); // throws if the trader rejects in the wallet: then nothing changed
       trackPositions(d.results.map((r) => r.action));
@@ -107,7 +120,7 @@ export default defineContentScript({
           );
           settlePause("proceeded", reason);
           hideCard();
-          showCard({ kind: "toast", text: passReadyText(paused.map((r) => r.action)) });
+          showCard({ kind: "toast", text: unlockedText(paused.map((r) => r.action)), tone: "ok" });
         },
         onCancel: () => settlePause("cancelled"),
       });

@@ -2,13 +2,14 @@
 // Pure of storage: the routes load history/context and save what comes back. Any failure of the
 // model (no key, timeout, no credit, refusal) becomes `resting`, never an exception.
 import type Anthropic from "@anthropic-ai/sdk";
-import { APP_NAME, type CoachCard, type Rule } from "@tilt/core";
+import { APP_NAME, type CoachBlock, type CoachCard, type Rule } from "@tilt/core";
 import { catalogBlock, type CoachContext } from "./context";
 import { systemBlocks, TOOLS } from "./prompt";
 import { buildCard, cardNumbers } from "./proposals";
-import { Allowed, collectNumbers, numbersIn, strip, unbacked } from "./guard";
+import { Allowed, collectNumbers, limitSentences, numbersIn, strip, unbacked } from "./guard";
+import { blockNumbers, findingsBlock, ruleActivityBlock, snapshotBlock, suggestBlock, type BlockSources } from "./blocks";
 import type { CoachModel } from "./model";
-import { CANT_TRACK_WISH_CHARS, COACH_MAX_ROUNDS as MAX_ROUNDS } from "../config";
+import { CANT_TRACK_WISH_CHARS, COACH_MAX_ROUNDS as MAX_ROUNDS, COACH_MAX_SENTENCES } from "../config";
 
 
 export interface TurnInput {
@@ -22,6 +23,8 @@ export interface TurnInput {
   newId: () => string;
   /** Trades show_replay may name: this trader's own (or the demo trader's consistent ones). Absent = none. */
   replayable?: ReadonlySet<string>;
+  /** Stored data the visual blocks are filled from. Absent = every block tool answers "not shown". */
+  sources?: BlockSources;
 }
 
 export interface TurnResult {
@@ -30,8 +33,12 @@ export interface TurnResult {
   cantTrack: { wish: string; closestFact: string | null }[];
   /** The one trade the coach chose to show (checked against `replayable`), or null. The route builds its chart. */
   replayId: string | null;
+  /** Visual blocks the coach chose, filled by code. The guard doesn't read them: they hold no AI text. */
+  blocks: CoachBlock[];
   /** What the honesty guard did. */
   guard: { retried: boolean; removed: { numbers: string[]; sentence: string }[] };
+  /** Sentences cut because the reply ran past COACH_MAX_SENTENCES (logged). */
+  trimmed: number;
   resting: boolean;
 }
 
@@ -40,6 +47,7 @@ interface Attempt {
   cards: CoachCard[];
   cantTrack: TurnResult["cantTrack"];
   replayId: string | null;
+  blocks: CoachBlock[];
 }
 
 class Resting extends Error {}
@@ -49,7 +57,14 @@ async function attempt(i: TurnInput, model: CoachModel, correction?: string): Pr
   if (correction) userContent.push({ type: "text", text: correction });
   const messages: Anthropic.MessageParam[] = [...i.history.map((h) => ({ role: h.role, content: h.text })), { role: "user", content: userContent }];
   const system = systemBlocks(i.context);
-  const out: Attempt = { text: "", cards: [], cantTrack: [], replayId: null };
+  const out: Attempt = { text: "", cards: [], cantTrack: [], replayId: null, blocks: [] };
+  const sources: BlockSources = i.sources ?? { findings: null };
+  /** One block of each type per reply: a second call is refused, not stacked. */
+  const addBlock = (b: CoachBlock): string => {
+    if (out.blocks.some((x) => x.type === b.type)) return "Not shown: one of these per reply, and one is already attached.";
+    out.blocks.push(b);
+    return "Shown below your text, filled by code from stored data. Don't repeat its numbers in your text.";
+  };
   const texts: string[] = [];
 
   for (let round = 0; round < MAX_ROUNDS; round++) {
@@ -88,6 +103,16 @@ async function attempt(i: TurnInput, model: CoachModel, correction?: string): Pr
           content = "Replay attached below your reply (drawn by code from stored data). Don't describe prices from it.";
         }
         results.push({ type: "tool_result", tool_use_id: b.id, is_error: isError, content });
+      } else if (b.name === "show_snapshot" || b.name === "show_findings" || b.name === "show_rule_activity") {
+        const built =
+          b.name === "show_snapshot" ? snapshotBlock(b.input, sources) : b.name === "show_findings" ? findingsBlock(b.input, sources) : ruleActivityBlock(b.input, sources, i.activeRules);
+        const content = built.ok ? addBlock(built.block) : `Not shown: ${built.error}`;
+        results.push({ type: "tool_result", tool_use_id: b.id, is_error: !content.startsWith("Shown"), content });
+      } else if (b.name === "suggest") {
+        const made = suggestBlock(b.input, sources, i.activeRules, i.newId);
+        const added = made.block ? addBlock(made.block) : null;
+        const ok = added?.startsWith("Shown") ?? false;
+        results.push({ type: "tool_result", tool_use_id: b.id, is_error: !ok, content: [ok ? added : added ?? "Nothing shown.", ...made.notes].join("\n") });
       } else {
         results.push({ type: "tool_result", tool_use_id: b.id, is_error: true, content: "Unknown tool." });
       }
@@ -101,16 +126,24 @@ async function attempt(i: TurnInput, model: CoachModel, correction?: string): Pr
 }
 
 /** Where numbers may come from: context, catalog, the trader's own words, this turn's cards. */
-function allowedFor(i: TurnInput, cards: CoachCard[]): Allowed {
+function allowedFor(i: TurnInput, cards: CoachCard[], blocks: CoachBlock[]): Allowed {
   const sources = collectNumbers(i.context);
   collectNumbers(catalogBlock(), sources);
   for (const h of i.history) if (h.role === "user") for (const w of numbersIn(h.text)) sources.push(w.value);
   for (const w of numbersIn(i.userText)) sources.push(w.value);
   for (const c of cards) sources.push(...cardNumbers(c));
+  for (const b of blocks) sources.push(...blockNumbers(b));
   return new Allowed(sources);
 }
 
-const RESTING: TurnResult = { reply: "", cards: [], cantTrack: [], replayId: null, guard: { retried: false, removed: [] }, resting: true };
+const RESTING: TurnResult = { reply: "", cards: [], cantTrack: [], replayId: null, blocks: [], guard: { retried: false, removed: [] }, trimmed: 0, resting: true };
+
+/** The style rule, enforced by code: at most COACH_MAX_SENTENCES of text. Extra sentences are cut and logged (count only). */
+function short(i: TurnInput, text: string): { reply: string; trimmed: number } {
+  const r = limitSentences(text, COACH_MAX_SENTENCES);
+  if (r.dropped) console.log(JSON.stringify({ coach_trim: { route: i.route, dropped: r.dropped } }));
+  return { reply: r.text, trimmed: r.dropped };
+}
 
 export async function runTurn(i: TurnInput): Promise<TurnResult> {
   if (!i.model) return RESTING;
@@ -123,8 +156,8 @@ export async function runTurn(i: TurnInput): Promise<TurnResult> {
     return RESTING;
   }
 
-  const bad = unbacked(first.text, allowedFor(i, first.cards));
-  if (!bad.length) return { reply: first.text, ...pick(first), guard: { retried: false, removed: [] }, resting: false };
+  const bad = unbacked(first.text, allowedFor(i, first.cards, first.blocks));
+  if (!bad.length) return { ...short(i, first.text), ...pick(first), guard: { retried: false, removed: [] }, resting: false };
 
   // One retry, told exactly which numbers had no source.
   const correction = `[${APP_NAME} checker] Your previous answer used numbers that are not in CONTEXT or the trader's words: ${bad.join(", ")}. Answer again using only numbers from CONTEXT, or leave the number out.`;
@@ -134,11 +167,12 @@ export async function runTurn(i: TurnInput): Promise<TurnResult> {
   } catch {
     // The retry failed: fall back to the first answer, cleaned below.
   }
-  const allowed = allowedFor(i, final.cards);
+  const allowed = allowedFor(i, final.cards, final.blocks);
   const cleaned = strip(final.text, allowed);
   const removed = cleaned.removed.map((sentence) => ({ sentence, numbers: unbacked(sentence, allowed) }));
-  const reply = cleaned.text || "I couldn't say that with numbers I can check. Ask me again in other words.";
-  return { reply, ...pick(final), guard: { retried: true, removed }, resting: false };
+  // With blocks on screen, an empty text is fine: the blocks speak. Without any, say so plainly.
+  const reply = cleaned.text || (final.blocks.length ? "" : "I couldn't say that with numbers I can check. Ask me again in other words.");
+  return { ...short(i, reply), ...pick(final), guard: { retried: true, removed }, resting: false };
 }
 
 /**
@@ -154,4 +188,4 @@ export function relatedCards(cards: CoachCard[], cantTrack: TurnResult["cantTrac
   return cards.filter((c) => c.rule.if.some((cond) => closest.has(cond.fact)));
 }
 
-const pick = (a: Attempt) => ({ cards: relatedCards(a.cards, a.cantTrack), cantTrack: a.cantTrack, replayId: a.replayId });
+const pick = (a: Attempt) => ({ cards: relatedCards(a.cards, a.cantTrack), cantTrack: a.cantTrack, replayId: a.replayId, blocks: a.blocks });

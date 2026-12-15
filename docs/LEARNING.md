@@ -370,3 +370,66 @@ The sync needs only `/v1/context`. Newer endpoints (the coach, `/v1/record/*`) a
 In Demo mode there's no sync at all: the background serves the made-up demo context. The Status tab used to show "…" for Active rules and Synced anyway, which looked like a stall. It now says "Demo mode: using made-up data, not synced" (`DEMO_STATUS` in `entrypoints/popup/Popup.tsx`). The Market data rows still show REAL prices in Demo mode. The background asks the public `GET /v1/weather` (no sign-in, no user data) at most once a minute (`DEMO_MARKET_REFRESH_MS`), and each row shows the latest hourly close, its age and whether it's usable. If the server can't be reached, the rows stay at "never".
 
 Read first: `doRefresh` and `status` in `apps/extension/entrypoints/background.ts`.
+
+## The look: one identity, calm cards (ui-polish)
+**What it does.** Every screen shares one look, set in `apps/extension/ui/theme.css`: one accent colour (indigo, `accent-*` classes), Tailwind's zinc greys, the system font, and a visible focus ring for keyboard users. Status colours each keep one meaning: Paused = amber, Blocked = red, Reminder = sky, Allowed = emerald (`OUTCOME` in `ui/cards.tsx`). The mark (a tilted bar on a pivot) and the small wordmark live in `ui/brand.tsx`.
+
+**The cards.** On jup.ag and the demo page, a Paused or Blocked card is a 360 px panel in the top-right corner, with no dark overlay over the page. It reads top to bottom: the rule → "Now: <fact>" → the receipt line → (Paused only) "Why take this trade anyway?" → buttons. "Don't trade" is the filled button, so the calm choice is the obvious one. "Proceed with this trade" unlocks after 120 characters. Then a short line says "Unlocked for this trade for 60 seconds. Click Long again on Jupiter to continue." (`unlockedText` in `lib/labels.ts`; the 60 comes from `PASS_TTL_MS`, never typed twice). Exits and tighter stops get a small "Tilt never stops an exit or a tighter stop." line in the corner, not a card. The word "pass" stays inside the code; the trader never sees it.
+
+**Read first:** `ui/cards.tsx`. **Change it yourself:** swap the accent by editing the `--color-accent-*` values in `ui/theme.css` (and `ACCENT_HEX` in `ui/brand.tsx` for the icon).
+
+**The demo page (ui-polish).** `ui/demo/DemoApp.tsx` is built for a judge with ten seconds: one line (`DEMO_HERO`), one big button ("Try a revenge trade", which runs scenario a and shows the Paused card without scrolling away), then a 3-step strip (Try a trade → See your record → Ask the coach) that scrolls to each section. Every scenario shows its outcome badge (Paused / Blocked / Reminder / Allowed) before you click, taken from the scenario's `expected` field. Market weather is one slim strip with the CoinGecko credit. Long explanations sit behind "Why?" (a plain `<details>`). **Change it yourself:** the hero words are the `DEMO_HERO` constants at the top of the file.
+
+**The coach chat (ui-polish).** `ui/coach/CoachChat.tsx`: your messages are accent bubbles on the right, the coach's are grey on the left. While a reply is on its way (5 to 15 s), a "Thinking…" bubble with three bouncing dots shows (`COACH_THINKING`; the dots stand still for people who turn motion off). When the coach can't answer, its "Coach is resting. Your rules still protect you." line gets its own quiet bubble with a moon, never an error. Rule cards and replays use the chat's full width.
+
+**The popup (ui-polish).** `entrypoints/popup/Popup.tsx` is one width (360 px) on every tab, so it never jumps. While the background hasn't answered, grey skeleton bars (`ui/Skeleton.tsx`) stand in for numbers; "…" is gone. Signed out, it shows one line, "Connect wallet" and "Try the demo". With no rules yet it says "No rules yet: ask the coach or try the starter plan." with an "Open coach" link (`NO_RULES` in `Record.tsx`). A failed sync is a red box that says your saved rules still protect you. The Record tab has the same empty states, and "Try again" when the server can't be reached. Buttons come in three kinds only (`BTN`: primary, secondary, quiet).
+
+**The icon (ui-polish).** The mark is one SVG: `apps/extension/public/icon.svg` (a white tilted bar on a pivot, on the accent square). `node scripts/icons.mjs` (run from `apps/extension`) draws it into `public/icon/16.png`, `32`, `48` and `128` with the Chrome already on your Mac; WXT puts those in the manifest. The demo page and the Connect page use the same SVG as their tab icon. **Change it yourself:** edit the SVG (and `Mark` in `ui/brand.tsx` to match), then rerun the script.
+
+**Accessibility (ui-polish).** Keyboard users see an accent focus ring on everything (`:focus-visible` in `ui/theme.css`; nothing switches it off). Escape closes a Paused or Blocked card, and a Blocked card puts focus on its OK button. Grey text on dark surfaces is `zinc-400` (6.9:1), not `zinc-500` (3.7:1, too faint), and green text on white is `emerald-700`. Tabs, the chat log and alerts carry screen-reader roles and labels.
+
+## Coach chat, chat-app style (ui-polish 9)
+
+**What it does.** The coach window now reads like Claude or ChatGPT. Coach replies are plain full-width text with a small Tilt mark (no bubble); your messages are a quiet grey pill on the right. While the coach works you see a pulsing mark and one shimmering line ("Reading your record…" → "Checking the numbers…", and "Drafting a rule card…" only if you asked for a rule). When the reply lands it fades in word by word (about 17 ms a word, 1.5 s at most), then any rule card or replay fades in. If you turned on "reduce motion" in your system, everything appears instantly.
+
+**How data flows.** Unchanged: `CoachChat` calls `api.send`, the server answers (already honesty-checked), and the reply is shown. The reveal is pure CSS: `ui/coach/markdown.tsx` gives each word a fade with a growing `animation-delay`, so the whole text is in the page from the first moment and no timers run. Reply text is turned into elements by our small markdown reader (bold, lists, `code`), never as HTML.
+
+**Read first.** `ui/coach/CoachChat.tsx` (the window, `Thinking`, `followUps`), then `ui/coach/markdown.tsx`. The keyframes are at the bottom of `ui/theme.css`.
+
+**Change it yourself.** The follow-up chips come from the fixed lists in `followUps()` in `CoachChat.tsx`; the three status lines are `COACH_STAGES`.
+
+## The exit note, once a day (ui-polish 10)
+
+**What it does.** "Tilt never stops an exit or a tighter stop." used to pop up on every close on jup.ag. Now it shows at most once per day, where a day runs from midnight to midnight in the trader's own browser time zone (nothing is hard-coded to one zone).
+
+**How data flows.** The doorway (in the page) can't use extension storage, so after an exit goes through it posts `exit-note` with today's local date. The bridge (`entrypoints/bridge.content.ts`) compares it with the date it saved in `chrome.storage.local`; if it's new, it saves it and replies `exit-note-show`, and the doorway shows the small toast. The trade itself never waits for any of this.
+
+**Read first.** `lib/exit-note.ts` (two tiny functions, with tests), then the `exit-note` case in the bridge.
+
+**Change it yourself.** To make it once a week instead of once a day, change what `localDay()` returns (for example the date of that week's Monday).
+
+## The coach shows, not tells: visual blocks (coach-visual)
+
+**What it does.** Coach replies are now at most two short sentences plus pictures. Ask "Explain my record" and you get one line of text, then a **snapshot** (closed trades, severe losses, liquidations, sessions, date range), a **grid of the 8 record tests** (each tile: name, a coloured badge, "13 of 17 vs 25 of 217"; tap a tile to read its sentence; the one the coach is talking about is outlined and already open), and **suggestion cards** like "Keep your cooldown rule" with "Show example" (a replay) or, for a new rule, "Make this a rule" (the usual rule card with its backtest) and "Not now". There is also a **rule activity** timeline (what each rule did in the last 30 days and what you chose), always in relative time ("about 2 days ago").
+
+**The principle: the AI chooses, the code renders.** The AI only calls a tool (`show_snapshot`, `show_findings {focus?}`, `show_rule_activity`, `suggest {items}`) and at most names a test, a fact or a value. The server then fills every number, label, title and reason from stored data (`apps/server/src/coach/blocks.ts`). The tool schemas have no free-text field, so the AI has nowhere to put a number. That's why the honesty guard only reads the AI's text: blocks can't hold an invented number. The prompt tells the AI not to repeat a block's numbers, and code cuts any reply longer than two sentences (`limitSentences` in `guard.ts`, `COACH_MAX_SENTENCES` in `config.ts`) and logs only how many it cut.
+
+**Time.** The coach's CONTEXT no longer has timestamps or minute counts for recent events. Code turns them into words first (`packages/core/src/relative-time.ts`: "within the last hour", "about 5 hours ago", "yesterday", "about 3 weeks ago"). The chat uses the same function, so the coach and the screen agree.
+
+**How data flows.** The AI calls `suggest` → `blocks.ts` builds the rule from a fixed template per fact (for example, a cooldown uses the record test's own 15 minutes), runs it through the same `buildCard` checks as `propose_rule`, and writes the reason from the matching finding → the route adds the backtest and the example chart → signed in, the card is stored as a normal proposal (so Confirm saves the STORED copy) and the blocks are stored on the message (`coach_messages.blocks`, migration 0006; example charts are rebuilt when the history loads, not stored).
+
+**Read first.** `apps/server/src/coach/blocks.ts` (one builder per block), then `apps/extension/ui/coach/Blocks.tsx` (how each block is drawn). Badge colours live in one place: `ui/record/badges.ts` (pattern = amber like a pause, early sign = sky like a reminder, the rest grey). Tests: `apps/server/test/coach-visual.test.ts` and `apps/extension/test/coach-blocks-render.test.ts`.
+
+**Change it yourself.** To add a suggestion for another fact, add it to `SUGGEST_FACTS` and give it a case in `template()` in `blocks.ts` (its rule and its title). To allow three sentences instead of two, change `COACH_MAX_SENTENCES`.
+
+## New-trader starter pack (coach-visual)
+
+**What it does.** A signed-in trader with no active rules sees "Start with 5 safe rules" on the popup's Status tab and above the coach's empty chat: stop me if I move my stop further away while losing (block), stop me if I add to a losing position (block), pause me if I open within 15 min of a losing close (pause), remind me if I open without a stop (remind), remind me if I risk more than 2% (remind). Each card shows its sentence, its strength and one line of why; you can remove a card or change its strength. "Add these N rules" saves them; "Customise with the coach" opens the starter-plan questions instead. Once you have any rule, the pack is gone. The demo page has the same pack under Ask the coach → "New trader" (it saves nothing there).
+
+**How data flows.** The list lives on the server (`apps/server/src/coach/starter-pack.ts`). Each entry goes through the same `buildCard()` as a coach proposal, so the sentence is `readback()` and the strength policy still applies (a market fact could never be offered above pause). `GET /v1/coach/starter-pack` returns the cards only while you have 0 active rules. "Add these rules" sends just `[{key, outcome}]`; the server rebuilds each card from its own list, stores it as a proposal and saves it with `confirmStored()`, the exact function behind every coach card's Confirm. Then the background syncs right away, so jup.ag checks the new rules on the next trade.
+
+**One difference from coach cards.** A coach card always opens on "remind". A starter card opens on the strength the pack suggests (block, block, pause, remind, remind), still capped by the policy. Nothing is saved until you tap Add.
+
+**Read first.** `apps/server/src/coach/starter-pack.ts`, then `apps/extension/ui/coach/StarterPack.tsx`. Tests: `apps/server/test/starter-pack.test.ts`, `apps/extension/test/starter-pack-render.test.ts`.
+
+**Change it yourself.** Edit an entry in `STARTER_PACK` (its rule, strength or why line), for example the 2% in `risk-2pct`. The tests check every entry still builds.

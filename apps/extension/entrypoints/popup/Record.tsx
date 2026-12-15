@@ -9,6 +9,10 @@ import type { ReplayChart as Chart } from "@tilt/core/trade-replay";
 import type { CoachAnswer, RecordCall, RuntimeMessage } from "../../lib/messages";
 import { BacktestView } from "../../ui/record/BacktestView";
 import { ReplayChart } from "../../ui/record/ReplayChart";
+import { Skeleton } from "../../ui/Skeleton";
+
+/** No active rules yet: where to get some (the Status tab says the same). */
+export const NO_RULES = "No rules yet: ask the coach or try the starter plan.";
 
 async function ask<T>(call: RecordCall): Promise<T> {
   const r = (await browser.runtime.sendMessage({ type: "record", call } satisfies RuntimeMessage)) as CoachAnswer;
@@ -33,38 +37,69 @@ interface TradeRow {
 }
 
 const when = (t: number) => new Date(t).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-const pnl = (v: number | null) => (v === null ? "" : `${v < 0 ? "−" : "+"}$${Math.abs(v).toLocaleString(undefined, { maximumFractionDigits: 2 })}`);
-const UNREACHABLE = "Couldn't load your record right now. Your rules still protect you.";
+const pnl = (v: number | null) => (v === null ? "" : `${v < 0 ? "−" : "+"}$${Math.abs(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+export const UNREACHABLE = "Couldn't load your record right now. Your rules still protect you.";
+const HEADING = "mb-1.5 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400";
+const BOX = "rounded-xl border border-zinc-200 p-3 dark:border-zinc-800";
 
-export function Record() {
+export function Record({ onAskCoach }: { onAskCoach?: () => void }) {
   const [rules, setRules] = useState<{ note: string | null; rules: RuleRow[] }>();
   const [trades, setTrades] = useState<{ note: string | null; trades: TradeRow[] }>();
   const [error, setError] = useState<string>();
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    setError(undefined);
     ask<{ note: string | null; rules: RuleRow[] }>({ kind: "rules" }).then(setRules, () => setError(UNREACHABLE));
     ask<{ note: string | null; trades: TradeRow[] }>({ kind: "trades" }).then(setTrades, () => setError(UNREACHABLE));
-  }, []);
+  }, [attempt]);
 
-  if (error) return <p className="text-xs text-zinc-500">{error}</p>;
+  if (error)
+    return (
+      <div role="alert" className={`${BOX} text-sm`}>
+        <p>{error}</p>
+        <button onClick={() => setAttempt((a) => a + 1)} className="mt-2 rounded-md border border-zinc-300 px-2.5 py-1 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">
+          Try again
+        </button>
+      </div>
+    );
   return (
-    <div className="flex max-h-[520px] flex-col gap-3 overflow-y-auto pr-1 text-sm">
+    <div role="tabpanel" aria-label="Record" className="flex max-h-[520px] flex-col gap-4 overflow-y-auto pr-1 text-sm">
       <section>
-        <p className="mb-1 text-xs font-semibold text-zinc-500">Your rules</p>
-        {!rules && <p className="text-xs text-zinc-500">Loading…</p>}
-        {rules?.rules.length === 0 && <p className="text-xs text-zinc-500">No active rules yet. Ask the coach for one.</p>}
-        {rules?.rules.map((r) => (
-          <div key={r.id} className="mb-2 rounded-lg border border-zinc-200 p-2 dark:border-zinc-800">
-            <p>{r.readback}</p>
-            {r.backtest ? <BacktestView backtest={r.backtest} /> : rules.note && <p className="mt-1 text-xs text-zinc-500">{rules.note}</p>}
+        <p className={HEADING}>Your rules</p>
+        {!rules && <Skeleton className="h-16" />}
+        {rules?.rules.length === 0 && (
+          <div className={`${BOX} border-dashed text-xs text-zinc-600 dark:text-zinc-400`}>
+            <p>{NO_RULES}</p>
+            {onAskCoach && (
+              <button onClick={onAskCoach} className="mt-2 font-medium text-accent-600 hover:underline dark:text-accent-400">
+                Open coach
+              </button>
+            )}
           </div>
-        ))}
+        )}
+        <div className="flex flex-col gap-2">
+          {rules?.rules.map((r) => (
+            <div key={r.id} className={BOX}>
+              <p className="font-medium">{r.readback}</p>
+              {r.backtest ? <BacktestView backtest={r.backtest} /> : rules.note && <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{rules.note}</p>}
+            </div>
+          ))}
+        </div>
       </section>
       <section>
-        <p className="mb-1 text-xs font-semibold text-zinc-500">Your trades</p>
-        {!trades && <p className="text-xs text-zinc-500">Loading…</p>}
-        {trades?.note && <p className="text-xs text-zinc-500">{trades.note}</p>}
-        {trades?.trades.map((t) => <TradeItem key={t.id} t={t} />)}
+        <p className={HEADING}>Your trades</p>
+        {!trades && (
+          <div className="flex flex-col gap-2">
+            <Skeleton className="h-9" />
+            <Skeleton className="h-9" />
+          </div>
+        )}
+        {trades?.note && <p className={`${BOX} border-dashed text-xs text-zinc-600 dark:text-zinc-400`}>{trades.note}</p>}
+        {trades && !trades.note && trades.trades.length === 0 && <p className={`${BOX} border-dashed text-xs text-zinc-600 dark:text-zinc-400`}>No closed trades yet.</p>}
+        <div className="flex flex-col gap-2">
+          {trades?.trades.map((t) => <TradeItem key={t.id} t={t} />)}
+        </div>
       </section>
     </div>
   );
@@ -80,18 +115,22 @@ function TradeItem({ t }: { t: TradeRow }) {
     ask<Chart>({ kind: "replay", id: t.id }).then(setChart, () => setChart("none"));
   }
   return (
-    <div className="mb-2 rounded-lg border border-zinc-200 p-2 text-xs dark:border-zinc-800">
+    <div className={`${BOX} text-xs`}>
       <div className="flex items-center justify-between gap-2">
         <span>
-          {t.asset} {t.side} · {when(t.openAt)} · {t.liquidated ? "liquidated" : pnl(t.netPnl)}
-          {t.severeLoss && !t.liquidated && <span className="text-zinc-500"> · severe loss</span>}
+          <span className="font-medium">
+            {t.asset} <span className="capitalize">{t.side}</span>
+          </span>{" "}
+          · {when(t.openAt)} ·{" "}
+          <span className={`tabular-nums ${t.liquidated || (t.netPnl ?? 0) < 0 ? "text-red-600 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}>{t.liquidated ? "liquidated" : pnl(t.netPnl)}</span>
+          {t.severeLoss && !t.liquidated && <span className="text-zinc-500 dark:text-zinc-400"> · severe loss</span>}
         </span>
-        <button onClick={toggle} className="rounded-md border border-zinc-300 px-2 py-0.5 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">
+        <button onClick={toggle} aria-expanded={open} className="shrink-0 rounded-md border border-zinc-300 px-2.5 py-1 font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">
           {open ? "Hide" : "Replay"}
         </button>
       </div>
-      {chart === "loading" && <p className="mt-1 text-zinc-500">Loading…</p>}
-      {chart === "none" && <p className="mt-1 text-zinc-500">No price data for this period</p>}
+      {chart === "loading" && <Skeleton className="mt-2 h-32" />}
+      {chart === "none" && <p className="mt-2 text-zinc-500 dark:text-zinc-400">No price data for this period.</p>}
       {chart && typeof chart === "object" && (
         <div className="mt-2">
           <ReplayChart chart={chart} />

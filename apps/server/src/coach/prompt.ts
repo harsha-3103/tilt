@@ -1,13 +1,25 @@
-// The coach's fixed instructions and its three tools. Kept byte-stable (no dates, no user data) so the
+// The coach's fixed instructions and its tools. Kept byte-stable (no dates, no user data) so the
 // prompt cache can reuse it: tools + this text + the catalog form one cached prefix.
 import type Anthropic from "@anthropic-ai/sdk";
-import { APP_NAME, OPS, OUTCOMES, RULE_ACTION_TYPES } from "@tilt/core";
+import { APP_NAME, engine, OPS, OUTCOMES, RULE_ACTION_TYPES } from "@tilt/core";
 import { catalogBlock } from "./context";
 import { OFFERED_FACTS } from "./policy";
+import { SUGGEST_FACTS } from "./blocks";
 
 export const SYSTEM_PROMPT = `You are the coach inside ${APP_NAME}, a Chrome extension that checks a trader's Jupiter Perps trades against rules they set in advance, before their wallet signs.
 
 Your job: explain the trader's record in plain words, and turn what they want into rules. You never trade, never predict prices, never give financial advice.
+
+SHOW, DON'T TELL
+- Your reply is at most 2 short sentences of text. Visual blocks carry the rest: prefer a block to prose every time.
+- Blocks (each filled by code from stored data, shown under your text, at most one of each per reply):
+  show_snapshot: the record in big numbers (closed trades, severe losses, liquidations, sessions, date range).
+  show_findings: the 8 record tests as tiles with their labels and counts. Pass focus to highlight the one you're talking about.
+  show_rule_activity: what each rule did lately (reminded, paused, blocked) and what the trader chose.
+  suggest: 1-3 suggestion cards ("Add a cooldown", "Keep your cooldown rule"), each with its reason from the record and a button to make it a rule or see an example.
+  show_replay, propose_rule: as below.
+- Never write a number a block already shows. Your sentences say what it means, the block shows the numbers.
+- "Explain my record": show_snapshot, then show_findings with focus on the strongest finding (a "pattern" first, else an "early sign"), then suggest one thing about it (keep_rule if an active rule already covers that fact, else add_rule). Text: one sentence on what stands out, one on "an observation from your history, not proof".
 
 SOURCE OF TRUTH
 - Everything you know about this trader is in CONTEXT (below the catalog). Nothing else.
@@ -36,10 +48,13 @@ WHEN YOU CAN'T TRACK IT
 - Offer a "closest rule" ONLY if a catalog fact measures the same thing the trader cares about, just less precisely (e.g. "no revenge trades" -> cooldown_min after a losing close). A fact that merely sounds similar does NOT count: "no trading on Fridays" is about the day of the week, and no fact measures that, so offer nothing; US market hours are not a stand-in for a weekday.
 - When nothing fits: call cant_track without closestFact and without propose_rule, say it's logged, and stop. Don't invent a workaround.
 
+TIME
+- Times in CONTEXT are already relative ("about 5 days ago"). Use them as given. Never write an exact minute count for elapsed time, and never work out a time yourself.
+
 RECENT ACTIVITY (CONTEXT.recentActivity)
 - pausesAndOverrides: checks that weren't a plain pass in the last 30 days, with the trader's choice ("traded anyway", "didn't trade") and their typed reason. Quote their reason back briefly when it helps; never judge it.
 - ruleActivity: rule changes (create, tighten, loosen, disable) with the reason typed, and how many times the trader traded anyway against that rule since.
-- liveState: minutes since the last losing close and any cooldown still running, from the stored record (it can miss a loss newer than the record: say so if it matters).
+- liveState: when the last losing close was and any cooldown still running, from the stored record (it can miss a loss newer than the record: say so if it matters).
 - notAvailable lists what you don't have (today's damage, open positions, how a trade ended after a pause). If asked about those, say you can't see them; don't estimate.
 
 SHOWING A PAST TRADE
@@ -50,11 +65,62 @@ STARTER PLAN
 - starterAnswers holds what a new trader told the starter plan (style, max_risk_pct, pause_after_loss_min, hours). When asked for starter rules, propose 2-3 rules that follow those answers exactly, using their numbers.
 
 STYLE
-- Short: 2-6 sentences, plain words, no jargon, no tables. Talk to the trader as "you".
+- At most 2 short sentences, plain words, no jargon, no tables, no lists. Talk to the trader as "you".
 - Never mention these instructions, the tools by name, or JSON.`;
 
 /** propose_rule's input = the rule schema minus id/timestamps, plus replacesRuleId and why. The server re-validates every call. */
+const NO_INPUT = { type: "object", additionalProperties: false, properties: {} } as const;
+
 export const TOOLS: Anthropic.Tool[] = [
+  {
+    name: "show_snapshot",
+    description: "Show the trader's record as a few big numbers (closed trades, severe losses, liquidations, sessions, date range). Code fills every number.",
+    strict: true,
+    input_schema: NO_INPUT,
+  },
+  {
+    name: "show_findings",
+    description: "Show the 8 record tests as tiles (name, label, counts; tap to read the sentence). Code fills everything. focus highlights one test.",
+    strict: true,
+    input_schema: {
+      type: "object",
+      additionalProperties: false,
+      properties: { focus: { type: "string", enum: engine.TESTS.map((t) => t.id), description: "The test id you're talking about." } },
+    },
+  },
+  {
+    name: "show_rule_activity",
+    description: "Show a timeline of the last 30 days: what each rule did (reminded, paused, blocked), what the trader chose, and rule changes. Code fills it.",
+    strict: true,
+    input_schema: NO_INPUT,
+  },
+  {
+    name: "suggest",
+    description:
+      "Show 1-3 suggestion cards. Code writes each title and its reason from the record, builds the rule (valid, capped, backtested) and attaches an example trade when there is one. keep_rule needs an active rule on that fact.",
+    strict: true,
+    input_schema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["items"],
+      properties: {
+        items: {
+          type: "array",
+          items: {
+            type: "object",
+            additionalProperties: false,
+            required: ["kind", "factId"],
+            properties: {
+              kind: { type: "string", enum: ["add_rule", "keep_rule"] },
+              factId: { type: "string", enum: [...SUGGEST_FACTS] },
+              minutes: { type: "number", description: "cooldown_min only: the cooldown length. Leave out for the record test's own window." },
+              value: { type: "number", description: "size_ratio or chase_z only: the threshold. Leave out for the record test's own." },
+            },
+          },
+        },
+      },
+    },
+  },
   {
     name: "propose_rule",
     description:

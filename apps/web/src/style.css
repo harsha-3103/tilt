@@ -1,2 +1,5 @@
 @import "tailwindcss";
+@import "../../extension/ui/theme.css";
+/* The wordmark lives with the extension's UI. */
+@source "../../extension/ui/brand.tsx";
 /* Light/dark follows the system setting (Tailwind's default `dark:` uses prefers-color-scheme). */

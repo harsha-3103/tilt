@@ -4,13 +4,15 @@
 //   POST /v1/coach/starter {answers, tz?}  store the starter answers, then ask for starter rules
 //   POST /v1/coach/proposals/:id/confirm {outcome}   save the STORED card (never the client's copy)
 //   POST /v1/coach/proposals/:id/dismiss
+//   GET  /v1/coach/starter-pack            the 5 safe rules for a trader with no active rules ([] otherwise)
+//   POST /v1/coach/starter-pack {items: [{key, outcome}]}   save the chosen ones (rebuilt here, then confirmed like any card)
 // Limits: 30 messages per user per day ("today" in their time zone if sent, else UTC).
 // Coach trouble of any kind answers 200 with COACH_RESTING: never an error page, never a block.
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { COACH_RESTING, STARTER_LIMITS, STARTER_QUESTIONS, type CoachCard, type CoachMessage, type CoachTurn, type Findings, type RecordTrade, type ReplayChart, type Rule } from "@tilt/core";
+import { COACH_RESTING, STARTER_LIMITS, STARTER_QUESTIONS, type CoachBlock, type CoachCard, type CoachMessage, type CoachTurn, type Findings, type Outcome, type RecordTrade, type ReplayChart, type Rule } from "@tilt/core";
 import type { AuthVars } from "../auth";
 import type { Db } from "../db/client";
 import { coachGuardLog, coachMessages, coachProposals, missingFactRequests, recordFindings, ruleChanges, rules, userDeclarations, verdicts } from "../db/schema";
@@ -19,11 +21,13 @@ import { weatherInput } from "../jobs/marketWeather";
 import { startOfDay } from "../services/today";
 import { runTurn, type TurnResult } from "../coach/coach";
 import { withBacktests } from "../coach/backtest";
+import { blocksForModel, finishBlocks, storableBlocks, suggestionCards } from "../coach/blocks";
 import { ACTIVITY_DAYS, ACTIVITY_MAX, buildContext, type ActivityInput, type ReplayableGroup, type WeatherSummary } from "../coach/context";
 import type { PriceHours } from "../services/priceHours";
 import { chartFor } from "../services/replay";
 import type { CoachModel } from "../coach/model";
 import { changeRule, createRule } from "./rules";
+import { STARTER_PACK, starterCard, starterCards } from "../coach/starter-pack";
 
 import { COACH_DAILY_LIMIT, MAX_MESSAGE_CHARS, PROPOSAL_TTL_MS, coachLimits } from "../config";
 export { COACH_DAILY_LIMIT, MAX_MESSAGE_CHARS };
@@ -50,6 +54,13 @@ export function replayableFrom(findings: Findings | null | undefined, trades: re
 
 const MessageBody = z.object({ text: z.string().trim().min(1).max(MAX_MESSAGE_CHARS), tz: z.string().optional() });
 const ConfirmBody = z.object({ outcome: z.enum(["remind", "pause", "block"]) });
+const StarterPackBody = z.object({
+  items: z
+    .array(z.object({ key: z.string(), outcome: z.enum(["remind", "pause", "block"]) }))
+    .min(1)
+    .max(STARTER_PACK.length)
+    .refine((xs) => new Set(xs.map((x) => x.key)).size === xs.length, "each rule once"),
+});
 
 /** The starter answers, checked against STARTER_QUESTIONS' own limits. */
 const StarterBody = z.object({
@@ -91,11 +102,11 @@ export async function weatherSummary(weather: WeatherJob | undefined): Promise<R
   }
 }
 
-/** History line for the model: the coach's text plus what its cards said and what became of them. */
+/** History line for the model: the coach's text plus what its cards and blocks showed, and what became of the cards. */
 const forModel = (m: CoachMessage) =>
   m.role === "user"
     ? m.text
-    : [m.text, ...m.cards.map((c) => `(Card: ${c.oldReadback ? `${c.oldReadback} -> ` : ""}${c.readbacks[c.selected]} [${c.status ?? "pending"}])`)].join("\n");
+    : [m.text, ...m.cards.map((c) => `(Card: ${c.oldReadback ? `${c.oldReadback} -> ` : ""}${c.readbacks[c.selected]} [${c.status ?? "pending"}])`), ...blocksForModel(m.blocks)].join("\n");
 
 export function coachRoutes(db: Db, deps: CoachDeps, now: () => number) {
   const app = new Hono<AuthVars>();
@@ -115,16 +126,37 @@ export function coachRoutes(db: Db, deps: CoachDeps, now: () => number) {
   /** The last `historySize` messages (default 50), oldest first, each with its cards (status filled in). */
   async function history(userId: string): Promise<CoachMessage[]> {
     const rows = (await db.select().from(coachMessages).where(eq(coachMessages.userId, userId)).orderBy(desc(coachMessages.createdAt)).limit(historySize)).reverse();
-    const ids = rows.flatMap((r) => r.cardIds);
+    const ids = rows.flatMap((r) => [...r.cardIds, ...suggestionCards(r.blocks).map((c) => c.id)]);
     const props = ids.length ? await db.select().from(coachProposals).where(and(eq(coachProposals.userId, userId), inArray(coachProposals.id, ids))) : [];
     const byId = new Map(props.map((p) => [p.id, p]));
-    const charts = await replayCharts(userId, rows.flatMap((r) => (r.replayId ? [r.replayId] : [])));
+    const exampleIds = rows.flatMap((r) => r.blocks.flatMap((b) => (b.type === "suggestions" ? b.items.flatMap((i) => (i.exampleId ? [i.exampleId] : [])) : [])));
+    const charts = await replayCharts(userId, [...rows.flatMap((r) => (r.replayId ? [r.replayId] : [])), ...exampleIds]);
     const t = now();
+    const statusOf = (id: string): CoachCard["status"] => {
+      const p = byId.get(id);
+      if (!p) return undefined;
+      return p.status === "pending" && p.expiresAt.getTime() < t ? "expired" : p.status;
+    };
+    /** Stored blocks, with each suggestion card's status now and its example chart rebuilt. */
+    const liveBlocks = (blocks: CoachBlock[]): CoachBlock[] =>
+      blocks.map((b) =>
+        b.type !== "suggestions"
+          ? b
+          : {
+              ...b,
+              items: b.items.map((i) => {
+                const status = i.card ? statusOf(i.card.id) : undefined;
+                const example = i.exampleId ? charts.get(i.exampleId) : undefined;
+                return { ...i, ...(i.card && status ? { card: { ...i.card, status } } : {}), ...(example ? { example } : {}) };
+              }),
+            },
+      );
     return rows.map((r) => ({
       role: r.role,
       text: r.text,
       at: r.createdAt.getTime(),
       ...(r.replayId && charts.has(r.replayId) ? { replay: charts.get(r.replayId)! } : {}),
+      ...(r.blocks.length ? { blocks: liveBlocks(r.blocks) } : {}),
       cards: r.cardIds.flatMap((id) => {
         const p = byId.get(id);
         if (!p) return [];
@@ -182,13 +214,16 @@ export function coachRoutes(db: Db, deps: CoachDeps, now: () => number) {
       recordComputedAt: rec ? rec.computedAt.getTime() : null,
     };
     const activeRules: Rule[] = active.map((r) => r.rule);
+    const findings = (rec?.json as Findings | undefined) ?? null;
+    const replayable = replayableFrom(findings, rec?.trades);
     const context = buildContext({
-      findings: (rec?.json as Findings | undefined) ?? null,
+      now: activity.now,
+      findings,
       rules: activeRules,
       weather,
       declarations: Object.fromEntries(decl.map((d) => [d.key, d.value])),
       activity,
-      replayable: replayableFrom(rec?.json as Findings | undefined, rec?.trades),
+      replayable,
     });
 
     const result: TurnResult = await runTurn({
@@ -202,6 +237,7 @@ export function coachRoutes(db: Db, deps: CoachDeps, now: () => number) {
       newId: randomUUID,
       // show_replay may only name this trader's own trades.
       replayable: new Set((rec?.trades ?? []).map((x) => x.id)),
+      sources: { findings, activity, replayable },
     });
 
     const at = now();
@@ -212,15 +248,23 @@ export function coachRoutes(db: Db, deps: CoachDeps, now: () => number) {
     }
     // The backtest line is code's, added after the AI is done and stored with the card.
     const cards = withBacktests(result.cards, rec?.trades);
-    if (cards.length)
-      await db.insert(coachProposals).values(cards.map((card) => ({ id: card.id, userId, card, expiresAt: new Date(at + PROPOSAL_TTL_MS) })));
+    // Suggestion cards: backtested the same way, example charts built from stored data.
+    const chartOf = async (id: string) => {
+      const x = rec?.trades?.find((tr) => tr.id === id);
+      return x ? chartFor(x, deps.priceHours) : undefined;
+    };
+    const blocks = await finishBlocks(result.blocks, (cs) => withBacktests(cs, rec?.trades), chartOf);
+    // Every card the trader can confirm is stored, so confirm works on the STORED copy (never the client's).
+    const confirmable = [...cards, ...suggestionCards(blocks)];
+    if (confirmable.length)
+      await db.insert(coachProposals).values(confirmable.map((card) => ({ id: card.id, userId, card, expiresAt: new Date(at + PROPOSAL_TTL_MS) })));
     // The chart is code's: stored events + stored hourly prices. The AI only named the trade.
     const trade = result.replayId ? rec?.trades?.find((x) => x.id === result.replayId) : undefined;
     const replay = trade ? await chartFor(trade, deps.priceHours) : undefined;
-    await db.insert(coachMessages).values({ userId, role: "coach", text: result.reply, cardIds: cards.map((c) => c.id), replayId: trade?.id ?? null, createdAt: new Date(at + 1) });
+    await db.insert(coachMessages).values({ userId, role: "coach", text: result.reply, cardIds: cards.map((c) => c.id), replayId: trade?.id ?? null, blocks: storableBlocks(blocks), createdAt: new Date(at + 1) });
     if (result.cantTrack.length) await db.insert(missingFactRequests).values(result.cantTrack.map((m) => ({ userId, wish: m.wish, closestFact: m.closestFact })));
     if (result.guard.removed.length) await db.insert(coachGuardLog).values(result.guard.removed.map((r) => ({ userId, numbers: r.numbers, removed: r.sentence })));
-    return { reply: result.reply, cards, ...(replay ? { replay } : {}), left: dailyLimit - used - 1 };
+    return { reply: result.reply, cards, ...(replay ? { replay } : {}), ...(blocks.length ? { blocks } : {}), left: dailyLimit - used - 1 };
   }
 
   app.get("/history", async (c) => c.json({ messages: await history(c.get("userId")), starter: STARTER_QUESTIONS }));
@@ -244,17 +288,19 @@ export function coachRoutes(db: Db, deps: CoachDeps, now: () => number) {
     return c.json(await turn(userId, "I just answered the starter plan. Suggest my starter rules from my answers.", safeTz(parsed.data.tz)));
   });
 
-  app.post("/proposals/:id/confirm", async (c) => {
-    const parsed = ConfirmBody.safeParse(await body(c));
-    if (!parsed.success) return c.json({ error: "outcome must be remind, pause or block" }, 400);
-    const userId = c.get("userId");
-    const id = c.req.param("id");
-    if (!z.uuid().safeParse(id).success) return c.json({ error: "no such card" }, 404);
+  type Confirmed = { ok: true; rule: { id: string; readback: string } } | { ok: false; status: 400 | 404 | 409 | 410; error: string };
+
+  /**
+   * Save a STORED card with the trader's chosen outcome. The one path every rule from the coach takes
+   * (a chat card, a suggestion, the starter pack): the card must be pending, unexpired, the outcome
+   * one it allows, and the rule passes the rules API's own checks.
+   */
+  async function confirmStored(userId: string, id: string, outcome: Outcome): Promise<Confirmed> {
     const [p] = await db.select().from(coachProposals).where(and(eq(coachProposals.id, id), eq(coachProposals.userId, userId))).limit(1);
-    if (!p) return c.json({ error: "no such card" }, 404);
-    if (p.status !== "pending") return c.json({ error: `this card was already ${p.status}` }, 409);
-    if (p.expiresAt.getTime() < now()) return c.json({ error: "this card expired: ask the coach again" }, 410);
-    if (!p.card.options.includes(parsed.data.outcome)) return c.json({ error: `this card allows: ${p.card.options.join(", ")}` }, 400);
+    if (!p) return { ok: false, status: 404, error: "no such card" };
+    if (p.status !== "pending") return { ok: false, status: 409, error: `this card was already ${p.status}` };
+    if (p.expiresAt.getTime() < now()) return { ok: false, status: 410, error: "this card expired: ask the coach again" };
+    if (!p.card.options.includes(outcome)) return { ok: false, status: 400, error: `this card allows: ${p.card.options.join(", ")}` };
 
     // Claim the card first, so a double tap can't save twice.
     const claimed = await db
@@ -262,9 +308,9 @@ export function coachRoutes(db: Db, deps: CoachDeps, now: () => number) {
       .set({ status: "confirmed", decidedAt: new Date(now()) })
       .where(and(eq(coachProposals.id, id), eq(coachProposals.status, "pending")))
       .returning({ id: coachProposals.id });
-    if (!claimed.length) return c.json({ error: "this card was already decided" }, 409);
+    if (!claimed.length) return { ok: false, status: 409, error: "this card was already decided" };
 
-    const draft = { ...p.card.rule, then: parsed.data.outcome };
+    const draft = { ...p.card.rule, then: outcome };
     let saved: { id: string; readback: string } | undefined;
     let error: { status: 400 | 404 | 409; error: string } | undefined;
     try {
@@ -280,10 +326,52 @@ export function coachRoutes(db: Db, deps: CoachDeps, now: () => number) {
     }
     if (!saved) {
       await db.update(coachProposals).set({ status: "pending", decidedAt: null }).where(eq(coachProposals.id, id));
-      return c.json({ error: error?.error ?? "not saved" }, error?.status ?? 400);
+      return { ok: false, status: error?.status ?? 400, error: error?.error ?? "not saved" };
     }
     await db.update(coachProposals).set({ savedRuleId: saved.id }).where(eq(coachProposals.id, id));
-    return c.json({ rule: saved });
+    return { ok: true, rule: saved };
+  }
+
+  app.post("/proposals/:id/confirm", async (c) => {
+    const parsed = ConfirmBody.safeParse(await body(c));
+    if (!parsed.success) return c.json({ error: "outcome must be remind, pause or block" }, 400);
+    const id = c.req.param("id");
+    if (!z.uuid().safeParse(id).success) return c.json({ error: "no such card" }, 404);
+    const r = await confirmStored(c.get("userId"), id, parsed.data.outcome);
+    return r.ok ? c.json({ rule: r.rule }) : c.json({ error: r.error }, r.status);
+  });
+
+  const activeCount = async (userId: string) =>
+    (await db.select({ id: rules.id }).from(rules).where(and(eq(rules.userId, userId), eq(rules.status, "active"))).limit(1)).length;
+
+  // The starter pack shows only while the trader has no active rule: once they have one, it's gone.
+  app.get("/starter-pack", async (c) => c.json({ cards: (await activeCount(c.get("userId"))) ? [] : starterCards() }));
+
+  app.post("/starter-pack", async (c) => {
+    const parsed = StarterPackBody.safeParse(await body(c));
+    if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? "invalid choice" }, 400);
+    const userId = c.get("userId");
+    if (await activeCount(userId)) return c.json({ error: "you already have rules: the starter pack is for a fresh start" }, 409);
+    // Rebuilt from the server's own list: the client only says WHICH entries and HOW strong.
+    const chosen = [];
+    for (const it of parsed.data.items) {
+      const entry = STARTER_PACK.find((e) => e.key === it.key);
+      if (!entry) return c.json({ error: `no starter rule "${it.key}"` }, 400);
+      const card = starterCard(entry);
+      if (!card.options.includes(it.outcome)) return c.json({ error: `${it.key} allows: ${card.options.join(", ")}` }, 400);
+      chosen.push({ card, outcome: it.outcome });
+    }
+    const at = now();
+    const saved: { key: string; rule: { id: string; readback: string } }[] = [];
+    const failed: { key: string; error: string }[] = [];
+    for (const { card, outcome } of chosen) {
+      const id = randomUUID();
+      await db.insert(coachProposals).values({ id, userId, card: { ...card, id }, expiresAt: new Date(at + PROPOSAL_TTL_MS) });
+      const r = await confirmStored(userId, id, outcome);
+      if (r.ok) saved.push({ key: card.id.replace(/^starter-/, ""), rule: r.rule });
+      else failed.push({ key: card.id.replace(/^starter-/, ""), error: r.error });
+    }
+    return c.json({ saved, failed });
   });
 
   app.post("/proposals/:id/dismiss", async (c) => {

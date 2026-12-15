@@ -177,12 +177,12 @@ describe("coach: logs, history, starter", () => {
     await s.db.insert(recordFindings).values({ userId, engineVersion: "v3-minimal", seed: 1, computedAt: at(5 * 60_000), json: DEMO.findings as never, inputs: { lastLosingCloseAt: s.clock.t - 6 * 60_000, previousOpenings: [], lastCloseAt: null } });
     await s.say("How have I been doing?");
     const sent = model.calls[0]!.system[1]!.text;
-    const ctx = JSON.parse(sent.slice(sent.indexOf("{"))) as { recentActivity: { pausesAndOverrides: { counts: Record<string, number>; recent: { typedReason: string }[] }; ruleActivity: { change: string }[]; liveState: { minutesSinceLastLosingClose: number; activeCooldowns: { minutesLeft: number }[] } } };
+    const ctx = JSON.parse(sent.slice(sent.indexOf("{"))) as { recentActivity: { pausesAndOverrides: { counts: Record<string, number>; recent: { typedReason: string }[] }; ruleActivity: { change: string }[]; liveState: { lastLosingClose: string; activeCooldowns: { ends: string }[] } } };
     const act = ctx.recentActivity;
     expect(act.pausesAndOverrides.counts).toMatchObject({ paused: 1, tradedAnyway: 1 });
     expect(act.pausesAndOverrides.recent.map((r) => r.typedReason)).toEqual(["FOMO, but I have a plan"]);
     expect(act.ruleActivity.map((r) => r.change)).toEqual(["create"]);
-    expect(act.liveState).toMatchObject({ minutesSinceLastLosingClose: 6, activeCooldowns: [{ minutesLeft: 9 }] });
+    expect(act.liveState).toMatchObject({ lastLosingClose: "within the last hour", activeCooldowns: [{ ends: "in under an hour" }] });
     expect(sent).not.toContain("5SigNotForTheCoach");
     expect(sent).not.toContain("an old reason");
   });
