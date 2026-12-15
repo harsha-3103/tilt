@@ -42,8 +42,8 @@ describe("popup states", () => {
   it("signed in, first sync not done: skeletons in the rows, not '…'", async () => {
     sendMessage.mockResolvedValue({ wallet: WALLET, demo: false });
     await render();
-    expect(host.textContent).toContain("Active rules");
-    expect(host.textContent).not.toMatch(/Active rules…|Synced…/);
+    expect(host.textContent).toContain("Checking your rules");
+    expect(host.textContent).not.toMatch(/rules active…|Synced…/);
     expect(host.querySelectorAll(".animate-pulse").length).toBeGreaterThanOrEqual(2);
   });
 

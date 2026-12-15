@@ -172,8 +172,7 @@ describe("popup Status tab", () => {
     sendMessage.mockResolvedValue({ wallet: "So11111111111111111111111111111111111111112", demo: false, activeRules: 3, lastSyncAt: Date.now() });
     await act(async () => root.render(createElement(Popup)));
     await act(async () => new Promise((r) => setTimeout(r, 10)));
-    expect(host.textContent).toContain("Active rules");
-    expect(host.textContent).toContain("3");
+    expect(host.textContent).toContain("3 rules active");
     expect(host.textContent).not.toContain(DEMO_STATUS);
   });
 });

@@ -26,6 +26,14 @@ function answer(m: { type: string; call?: { kind: string; id?: string } }): unkn
       activeRules: state === "norules" ? 0 : (DEMO_PAGE_RULES as Rule[]).length,
       lastSyncAt: now - 10_000,
       freshness: { SOL: fresh(1), ETH: fresh(2), BTC: fresh(1) },
+      conditions: {
+        fearGreed: "Extreme Fear",
+        assets: {
+          SOL: { volatility: "normal", trend: "down", mood: "fear" },
+          ETH: { volatility: "normal", trend: "ranging", mood: "fear" },
+          BTC: { volatility: "high", trend: "down", mood: "extreme_fear" },
+        },
+      },
     };
   }
   if (m.type === "record") {
@@ -41,7 +49,16 @@ function answer(m: { type: string; call?: { kind: string; id?: string } }): unkn
         },
       };
     if (c.kind === "replay") return { ok: true, data: replays.find((r) => r.tradeId === c.id) };
-    return { ok: true, data: (globalThis as { __activity?: unknown }).__activity ?? null };
+    if (c.kind === "activity")
+      return {
+        ok: true,
+        data: {
+          today: { checked: 4, remind: 1, pause: 1, block: 1 },
+          last: { verdict: "block", what: "a stop move on SOL", at: now - 2 * 24 * 3_600_000 },
+          fired: Object.fromEntries((DEMO_PAGE_RULES as Rule[]).map((r, i) => [r.id, [3, 1, 0, 2, 5, 0][i % 6]])),
+        },
+      };
+    return { ok: false, error: "unknown call" };
   }
   if (m.type === "coach") {
     const c = m.call!;

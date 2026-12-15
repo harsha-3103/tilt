@@ -461,3 +461,15 @@ Read first: `doRefresh` and `status` in `apps/extension/entrypoints/background.t
 **Read first.** `apps/extension/ui/app/Shell.tsx`.
 
 **Change it yourself.** The popup's size is the `frame` line in `Shell.tsx` (`w-[420px] max-h-[600px]`).
+
+## The Status tab, redesigned (ui-v2, item 2)
+
+**What it does.** Less to read, more at a glance. From the top: a hero ("Protected · 5 rules active" with a shield; with 0 rules the starter pack takes its place), a **Today** strip (trades checked today, and how many were reminded / paused / blocked), the **last action** ("Blocked a stop move on SOL · about 2 days ago"), **Market conditions** as one line ("Extreme fear · BTC volatility high") that opens to SOL / ETH / BTC with the CoinGecko credit, **What it checks**, and a footer with your wallet (tap to copy) and "Synced 10 s ago".
+
+**How data flows.** Two small, read-only additions:
+- `GET /v1/record/activity?tz=…` (`apps/server/src/routes/record.ts`) counts rows in the `verdicts` table: today (your time zone), the newest remind/pause/block, and per rule how often it fired in the last 30 days. The counting is a pure function, `summarizeActivity` in `apps/server/src/services/activity.ts`. Nothing is written. Popup → background (`{ type: "record", call: { kind: "activity" } }`) → server. In Demo mode the background answers with made-up numbers (`DEMO_ACTIVITY` in `lib/demo.ts`).
+- The market line comes from data the background already has after a sync (the CoinGecko weather per asset and fear & greed). `serverConditions()` in `background.ts` puts it on `Status.conditions`; `lib/conditions.ts` turns it into words.
+
+**Read first.** `apps/extension/entrypoints/popup/StatusTab.tsx`.
+
+**Change it yourself.** The verb on the last-action line is `LAST_VERB` in StatusTab.tsx. The 30-day window is `ACTIVITY_WINDOW_MS` in `services/activity.ts`.

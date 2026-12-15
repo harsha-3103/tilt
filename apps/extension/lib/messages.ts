@@ -13,6 +13,7 @@ import { APP_NAME } from "@tilt/core/name";
 import type { AssetFreshness, EngineInputs, FactId, FactPosition, MarketSnapshot, Outcome, Rule, TodaySummary } from "@tilt/core";
 import type { StarterAnswers } from "@tilt/core/coach-types";
 import type { VerdictReport } from "./verdict-report";
+import type { Conditions } from "./conditions";
 
 /** Where the extension runs. Kept narrow on purpose. */
 export const JUP_MATCHES = ["*://jup.ag/*", "*://*.jup.ag/*"];
@@ -76,7 +77,15 @@ export type RuntimeMessage =
   | { type: "record"; call: RecordCall };
 
 /** Record calls the popup asks the background to make. */
-export type RecordCall = { kind: "rules" } | { kind: "trades" } | { kind: "replay"; id: string };
+export type RecordCall = { kind: "rules" } | { kind: "trades" } | { kind: "replay"; id: string } | { kind: "activity" };
+
+/** GET /v1/record/activity: what Tilt did (counts from stored verdicts). In Demo mode: made-up. */
+export interface Activity {
+  today: { checked: number; remind: number; pause: number; block: number };
+  last: { verdict: "remind" | "pause" | "block"; what: string; at: number } | null;
+  /** ruleId -> times fired in the last 30 days. */
+  fired: Record<string, number>;
+}
 
 /** Coach calls the popup asks the background to make. */
 export type CoachCall =
@@ -106,6 +115,8 @@ export interface Status {
   freshness?: Record<string, AssetFreshness>;
   /** Demo mode: each asset's latest price from the public GET /v1/weather (real market data, no sign-in). */
   prices?: Record<string, number>;
+  /** Market conditions per asset (CoinGecko weather) and fear & greed, for the Status tab's one-line summary. */
+  conditions?: Conditions;
 }
 
 /** Connect page -> background (chrome.runtime.onMessageExternal). */

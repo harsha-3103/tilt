@@ -36,6 +36,18 @@ export function fetchWindows(missing: number[]): { from: number; to: number; hou
 
 export function createPriceHours(db: Db, cg: CoinGecko, now: () => number = Date.now, log: (m: string) => void = (m) => console.log(`[price-hours] ${m}`)) {
   return {
+    /** Stored hours only: never calls CoinGecko (the Record tab's sparklines). Missing hours are just absent. */
+    async cached(asset: string, from: number, to: number): Promise<PricePoint[]> {
+      if (!COIN_IDS[asset]) return [];
+      const last = Math.floor((now() - PRICE_HOURS_SETTLE_MS) / H) * H;
+      const want = hoursIn(from, Math.min(to, last));
+      if (!want.length) return [];
+      const rows = await db
+        .select()
+        .from(priceHours)
+        .where(and(eq(priceHours.asset, asset), between(priceHours.hourAt, want[0]!, want.at(-1)!)));
+      return rows.flatMap((r) => (r.price === null ? [] : [{ t: r.hourAt, p: r.price }])).sort((a, b) => a.t - b.t);
+    },
     /** Hourly prices for `asset` in [from, to]: stored ones, plus any missing hours fetched once and stored. */
     async series(asset: string, from: number, to: number): Promise<PricePoint[]> {
       const id = COIN_IDS[asset];

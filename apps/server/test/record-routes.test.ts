@@ -7,7 +7,9 @@ import { engine, recordTrades, REPLAY_COINGECKO, REPLAY_NO_DATA, replayWindow, t
 import { DEMO_PAGE_RULES } from "@tilt/core/demo-rules";
 import DEMO from "@tilt/core/demo/findings.json";
 import { contextOf, type WalletInput } from "../../../packages/core/test/helpers/engine";
-import { coachProposals, priceHours, recordFindings, rules, users } from "../src/db/schema";
+import { coachProposals, priceHours, recordFindings, rules, users, verdicts } from "../src/db/schema";
+import { sparkOf, SPARK_POINTS } from "../src/services/spark";
+import { describeAction } from "../src/services/activity";
 import { createPriceHours, fetchWindows } from "../src/services/priceHours";
 import type { CoinGecko } from "../src/services/coingecko";
 import type { LiveServices } from "../src/routes/context";
@@ -175,5 +177,73 @@ describe("coach cards carry the backtest, added by code", () => {
     const t = await testApp(undefined, { coach: { model: new FakeModel([{ text: "Here.", tools: [{ name: "propose_rule", input: cooldownProposal }] }, { text: "Tap Confirm." }]) } });
     const turn = (await (await post(t.app, DEMO_COACH_PATH, { text: "cooldown rule" })).json()) as CoachTurn;
     expect(turn.cards[0]!.backtest).toMatchObject({ ok: true, fired: { n: 17, severe: 13 } });
+  });
+});
+
+describe("GET /v1/record/activity: what Tilt did (read-only counts from stored verdicts)", () => {
+  const fired = (ruleId: string, then: "remind" | "pause" | "block") => ({ ruleId, then, reason: "r", traderWords: "" });
+  it("today's counts in the trader's time zone, the last warning in plain words, fires per rule over 30 days", async () => {
+    const s = await setup();
+    const t = s.clock.t;
+    const dayStart = (await import("../src/services/today")).startOfDay(t, "Asia/Kolkata");
+    await s.db.insert(verdicts).values([
+      { userId: s.userId, verdict: "pass", actions: [{ type: "open", asset: "SOL", side: "long" }], fired: [], choice: "released", decidedAt: new Date(dayStart + 60_000) },
+      { userId: s.userId, verdict: "block", actions: [{ type: "move_stop", asset: "SOL" }], fired: [fired("r1", "block")], choice: "cancelled", decidedAt: new Date(dayStart + 120_000) },
+      { userId: s.userId, verdict: "remind", actions: [{ type: "open", asset: "ETH", side: "short" }], fired: [fired("r2", "remind")], choice: "released", decidedAt: new Date(dayStart - 3_600_000) },
+      { userId: s.userId, verdict: "pause", actions: [{ type: "open", asset: "BTC" }], fired: [fired("r2", "pause")], choice: "cancelled", decidedAt: new Date(t - 40 * 24 * H) },
+    ] as never);
+    const { status, body } = await s.get<{ today: unknown; last: unknown; fired: Record<string, number> }>("/v1/record/activity?tz=Asia%2FKolkata");
+    expect(status).toBe(200);
+    expect(body.today).toEqual({ checked: 2, remind: 0, pause: 0, block: 1 });
+    expect(body.last).toEqual({ verdict: "block", what: "a stop move on SOL", at: dayStart + 120_000 });
+    expect(body.fired).toEqual({ r1: 1, r2: 1 }); // the 40-day-old pause is outside the 30 days
+  });
+
+  it("no verdicts: zeros and no last action; a bad time zone is refused", async () => {
+    const s = await setup();
+    expect((await s.get("/v1/record/activity?tz=UTC")).body).toEqual({ today: { checked: 0, remind: 0, pause: 0, block: 0 }, last: null, fired: {} });
+    expect((await s.get("/v1/record/activity?tz=Not%2FAZone")).status).toBe(400);
+  });
+});
+
+describe("trade sparklines: from stored price hours only", () => {
+  it("no stored hours: no spark and no CoinGecko call", async () => {
+    const s = await setup();
+    const { body } = await s.get<{ trades: { spark?: unknown }[] }>("/v1/record/trades");
+    expect(body.trades.every((t) => t.spark === undefined)).toBe(true);
+    expect(s.calls).toHaveLength(0);
+  });
+
+  it("after a replay stored the hours: the trade gets a spark (entry -> exit -> after), still no extra fetch", async () => {
+    const s = await setup();
+    const { body: list } = await s.get<{ trades: { id: string; closeAt: number }[] }>("/v1/record/trades");
+    const old = list.trades.find((t) => t.closeAt + 80 * H < s.clock.t)!;
+    await s.get(`/v1/record/trades/${encodeURIComponent(old.id)}/replay`);
+    const fetches = s.calls.length;
+    const { body } = await s.get<{ trades: { id: string; spark?: { points: unknown[]; sinceExitPct: number | null } }[] }>("/v1/record/trades");
+    const spark = body.trades.find((t) => t.id === old.id)!.spark!;
+    expect(spark.points.length).toBeGreaterThan(2);
+    expect(spark.points.length).toBeLessThanOrEqual(SPARK_POINTS + 1);
+    expect(typeof spark.sinceExitPct).toBe("number");
+    expect(s.calls.length).toBe(fetches);
+  });
+});
+
+describe("sparkOf (pure)", () => {
+  it("null when the stored hours miss the entry or the exit", () => {
+    expect(sparkOf([{ t: 10 * H, p: 1 }], 10 * H, 20 * H)).toBeNull();
+  });
+  it("since-exit % is the move from the exit hour to the last hour after it", () => {
+    const series = Array.from({ length: 30 }, (_, i) => ({ t: i * H, p: i < 10 ? 100 : 110 }));
+    const s = sparkOf(series, 2 * H, 9 * H)!;
+    expect(s.sinceExitPct).toBe(10);
+  });
+});
+
+describe("describeAction (pure)", () => {
+  it("plain words", () => {
+    expect(describeAction({ type: "open", asset: "SOL", side: "long" })).toBe("a new SOL long");
+    expect(describeAction({ type: "add", asset: "ETH" })).toBe("adding to ETH");
+    expect(describeAction(undefined)).toBe("a trade");
   });
 });

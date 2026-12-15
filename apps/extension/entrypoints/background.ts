@@ -16,6 +16,8 @@ import { JUP_MATCHES, type CoachAnswer, type CoachCall, type DoorwayContext, typ
 import { coachCall, recordCall, fetchContext, fetchMe, fetchWeather, postVerdict, ServerError, SignedOutError, signOutOnServer } from "../lib/server";
 import { timeZone, toDoorwayContext, withLocalPositions, type LocalPositions } from "../lib/sync";
 import type { VerdictReport } from "../lib/verdict-report";
+import type { Conditions } from "../lib/conditions";
+import { DEMO_ACTIVITY } from "../lib/demo";
 import { CONTEXT_ALARM_MINUTES, DEMO_MARKET_REFRESH_MS, DEMO_WEATHER_TIMEOUT_MS, MAX_CONTEXT_AGE_MS, MAX_QUEUED_VERDICTS, MIN_REFRESH_GAP_MS } from "../lib/config";
 
 const ALARM = "sync-context";
@@ -40,6 +42,7 @@ interface DemoMarketCache {
   askedAt: number;
   freshness?: Status["freshness"];
   prices?: Record<string, number>;
+  conditions?: Conditions;
 }
 interface DemoState {
   startedAt: number;
@@ -196,7 +199,12 @@ function demoMarket(): Promise<DemoMarketCache> {
     let next: DemoMarketCache = { ...cached, askedAt: Date.now() };
     try {
       const w = await fetchWeather(DEMO_WEATHER_TIMEOUT_MS);
-      next = { askedAt: next.askedAt, freshness: w.freshness, prices: Object.fromEntries(Object.entries(w.assets ?? {}).map(([a, v]) => [a, v.price])) };
+      next = {
+        askedAt: next.askedAt,
+        freshness: w.freshness,
+        prices: Object.fromEntries(Object.entries(w.assets ?? {}).map(([a, v]) => [a, v.price])),
+        conditions: { assets: Object.fromEntries(Object.entries(w.assets ?? {}).map(([a, v]) => [a, { volatility: v.volatility ?? null, trend: v.trend ?? null, mood: v.mood ?? null }])) },
+      };
     } catch (e) {
       console.warn(`[${APP_NAME}] demo market data: ${e instanceof Error ? e.message : "server unreachable"}`);
     }
@@ -221,6 +229,17 @@ async function status(): Promise<Status> {
     error: session ? syncError : undefined,
     freshness: demoMode ? market?.freshness : session ? server?.freshness : undefined,
     ...(demoMode && market?.prices ? { prices: market.prices } : {}),
+    conditions: demoMode ? market?.conditions : session ? serverConditions(server?.context) : undefined,
+  };
+}
+
+/** The Status tab's market line, from the weather and fear & greed the last sync brought. */
+function serverConditions(ctx: DoorwayContext | undefined): Conditions | undefined {
+  const weather = ctx?.engine?.weather;
+  if (!weather && !ctx?.market?.fearGreed) return undefined;
+  return {
+    fearGreed: ctx?.market?.fearGreed?.label,
+    assets: Object.fromEntries(Object.entries(weather ?? {}).map(([a, w]) => [a, { volatility: w.volatility, trend: w.trend, mood: w.mood }])),
   };
 }
 
@@ -238,7 +257,11 @@ const coach = async (c: CoachCall) => {
   if (r.ok && (c.kind === "confirm" || c.kind === "starter-pack-add")) void refresh();
   return r;
 };
-const record = (c: RecordCall) => authed("Connect your wallet to see your record.", (token) => recordCall(token, c));
+const record = async (c: RecordCall): Promise<CoachAnswer> => {
+  // Demo mode: the Status tab's activity is made up (and says so), like the rest of Demo mode.
+  if (c.kind === "activity" && (await getLocal()).demoMode) return { ok: true, data: DEMO_ACTIVITY(Date.now()) };
+  return authed("Connect your wallet to see your record.", (token) => recordCall(token, c));
+};
 
 async function authed(signedOut: string, run: (token: string) => Promise<unknown>): Promise<CoachAnswer> {
   const { session } = await getLocal();

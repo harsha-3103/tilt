@@ -3,7 +3,7 @@
 import { SERVER_URL } from "@tilt/core/config";
 import type { AssetFreshness } from "@tilt/core/freshness";
 import type { CoachCall, RecordCall } from "./messages";
-import type { ServerContext } from "./sync";
+import { timeZone, type ServerContext } from "./sync";
 import type { VerdictReport } from "./verdict-report";
 
 /** 401: the session expired or was signed out elsewhere. The background then forgets the token. */
@@ -40,7 +40,7 @@ export async function fetchWeather(timeoutMs: number): Promise<PublicWeather> {
 /** What GET /v1/weather sends (the parts the extension reads). `price` is the latest stored hour's close. */
 export interface PublicWeather {
   at: number;
-  assets: Record<string, { price: number; hourAt: number }>;
+  assets: Record<string, { price: number; hourAt: number; volatility?: string | null; trend?: string | null; mood?: string | null }>;
   freshness: Record<string, AssetFreshness>;
 }
 
@@ -85,5 +85,7 @@ export function recordCall(token: string, c: RecordCall): Promise<unknown> {
       return call(token, "/v1/record/trades");
     case "replay":
       return call(token, `/v1/record/trades/${encodeURIComponent(c.id)}/replay`);
+    case "activity":
+      return call(token, `/v1/record/activity?tz=${encodeURIComponent(timeZone())}`);
   }
 }
