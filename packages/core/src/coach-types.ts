@@ -45,7 +45,7 @@ export interface CoachCard {
    * wherever it would, at least as strong; rules/redundant.ts). `number` = its place in My rules.
    * The card shows the redundant badge and `reason`, and offers Skip first; Confirm still works.
    */
-  coveredBy?: Partial<Record<Outcome, { ruleId: string; number: number; readback: string; /** The one line the card shows (coverReason), written by code. */ reason: string }>>;
+  coveredBy?: Partial<Record<Outcome, { ruleId: string; number: number; readback: string; /** The one line the card shows (coverReason). Older stored cards lack it: the extension works it out when drawing the card. */ reason?: string }>>;
   /** Why the card opened on `selected`: the trader's words that set it. Absent = the default (weakest). */
   intent?: { outcome: Outcome; words: string };
   /** The strongest outcome the policy allows for these facts. */

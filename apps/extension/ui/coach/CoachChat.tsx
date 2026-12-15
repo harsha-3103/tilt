@@ -7,6 +7,7 @@
 // the trader's messages are a quiet pill on the right.
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { COACH_RESTING, FIRST_RULES_QUESTION, STARTER_QUESTIONS, type CoachCard, type CoachMessage, type CoachTurn, type Outcome, type StarterAnswers } from "@tilt/core/coach-types";
+import { coverReason, coveringRules, type Rule } from "@tilt/core";
 import { COINGECKO_CREDIT } from "../cards";
 import { Mark } from "../brand";
 import { BacktestView } from "../record/BacktestView";
@@ -29,6 +30,8 @@ export interface CoachApi {
   starterPack?: { load: () => Promise<CoachCard[]>; add: StarterAdd };
   /** How many active rules the trader has (popup only): decides where "What should my first rules be?" shows. */
   ruleCount?: () => Promise<number>;
+  /** The trader's active rules, in My rules order (popup only). A card's "redundant" check runs against these when it's drawn. */
+  rules?: () => Promise<Rule[]>;
 }
 
 const LABEL: Record<Outcome, string> = { remind: "Remind", pause: "Pause", block: "Block" };
@@ -461,9 +464,25 @@ function Thinking({ t, rule, reduced }: { t: Tone; rule: boolean; reduced: boole
  * One proposed rule, short by default: ONE sentence (code-written readback for the chosen strength), the
  * strength picker, Confirm. "Details" opens the before/after, the why and the backtest.
  */
+/** Is this card's rule redundant at `choice`? From the live rules when we have them, else from what the card carried. */
+export function coveredNow(card: CoachCard, choice: Outcome, live: Rule[] | undefined): { reason: string } | undefined {
+  if (live) {
+    const all = coveringRules({ when: card.rule.when, if: card.rule.if, then: choice, ...(card.rule.assets ? { assets: card.rule.assets } : {}) }, live);
+    const by = all[0];
+    return by ? { reason: coverReason(live.findIndex((r) => r.id === by.id) + 1, by, choice, all.length - 1) } : undefined;
+  }
+  const stored = card.coveredBy?.[choice];
+  return stored ? { reason: stored.reason ?? `Rule #${stored.number} already covers this.` } : undefined;
+}
+
 function RuleCard({ card, t, api, onChange }: { card: CoachCard; t: Tone; api: CoachApi; onChange: (p: Partial<CoachCard>) => void }) {
   const [choice, setChoice] = useState<Outcome>(card.selected);
-  const covered = card.kind === "new" ? card.coveredBy?.[choice] : undefined;
+  // Redundancy is worked out HERE, against the rules as they are now (the stored copy can be old, or from an older server).
+  const [live, setLive] = useState<Rule[]>();
+  useEffect(() => {
+    if (card.kind === "new" && (card.status ?? "pending") === "pending") api.rules?.().then(setLive, () => {});
+  }, [api, card.kind, card.status]);
+  const covered = card.kind === "new" ? coveredNow(card, choice, live) : undefined;
   const [note, setNote] = useState<string>();
   const [saving, setSaving] = useState(false);
   const [details, setDetails] = useState(false);

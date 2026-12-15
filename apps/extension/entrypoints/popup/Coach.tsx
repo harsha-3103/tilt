@@ -2,6 +2,7 @@
 // loses nothing (it reloads on open).
 // Every call goes popup -> background (adds the session token) -> our server -> the AI.
 import { useMemo } from "react";
+import type { Rule } from "@tilt/core";
 import { browser } from "wxt/browser";
 import { COACH_IDEAS, COACH_RESTING, type CoachCard, type CoachMessage, type CoachTurn } from "@tilt/core/coach-types";
 import type { CoachAnswer, CoachCall, RuntimeMessage } from "../../lib/messages";
@@ -43,6 +44,12 @@ export function Coach({ openStarter = false, autoAsk }: { openStarter?: boolean;
       loadHistory: async () => (await ask<{ messages: CoachMessage[] }>({ kind: "history" })).messages,
       send: (text) => orResting(ask<CoachTurn>({ kind: "send", text })),
       starter: (answers) => orResting(ask<CoachTurn>({ kind: "starter", answers })),
+      rules: async () => {
+        const r = (await browser.runtime.sendMessage({ type: "record", call: { kind: "rules" } } satisfies RuntimeMessage)) as CoachAnswer;
+        const rows = (r?.ok ? (r.data as { rules?: { id: string; status?: string; rule?: Rule }[] })?.rules : undefined) ?? [];
+        // Same list and order as My rules numbers them (active only, oldest first).
+        return rows.filter((x) => x.status !== "disabled" && x.rule).map((x) => ({ ...x.rule!, id: x.id }));
+      },
       starterPack: { load: loadStarterPack, add: addStarterPack },
       // Anything unclear counts as "has rules": the chip only shows when we KNOW there are none.
       ruleCount: async () => ((await browser.runtime.sendMessage({ type: "status" } satisfies RuntimeMessage)) as { activeRules?: number } | undefined)?.activeRules ?? -1,

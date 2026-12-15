@@ -75,4 +75,29 @@ describe("redundant coach card", () => {
     await settle();
     expect(host.textContent).toContain("Redundant");
   });
+
+  it("an OLD card (no stored reason) works the line out from the current rules; without rules it still shows a line", async () => {
+    const old = { ...CARD, coveredBy: { remind: { ruleId: "b5", number: 2, readback: "Stop me above 5x." } } } as CoachCard;
+    const T = "2026-12-01T00:00:00.000Z";
+    const rules = [
+      { id: "x", when: ["open"], if: [{ fact: "leverage", op: ">", value: 50 }], then: "remind", traderWords: "", createdAt: T, updatedAt: T },
+      { id: "b5", when: ["open"], if: [{ fact: "leverage", op: ">", value: 5 }], then: "block", traderWords: "", createdAt: T, updatedAt: T },
+    ];
+    const hist = async () => [{ role: "coach" as const, text: "x", cards: [old], at: 1 }];
+    await act(async () => root.render(createElement(CoachChat, { api: { ...api, loadHistory: hist, rules: async () => rules } as never })));
+    await settle();
+    expect(host.querySelector("[data-testid=redundant-reason]")?.textContent).toBe("Rule #2 already blocks above 5x, so this would never fire.");
+    // The rule was since removed: no longer redundant, so no badge.
+    await act(async () => root.render(createElement(CoachChat, { api: { ...api, loadHistory: hist, rules: async () => [] } as never, key: "k2" } as never)));
+    await settle();
+    expect(host.textContent).not.toContain("Redundant");
+  });
+
+  it("a fresh card from an older server (pill but no reason) still shows a reason line", async () => {
+    const fresh = { ...CARD, coveredBy: { remind: { ruleId: "b5", number: 2, readback: "Stop me above 5x." } } } as CoachCard;
+    const hist = async () => [{ role: "coach" as const, text: "x", cards: [fresh], at: 1 }];
+    await act(async () => root.render(createElement(CoachChat, { api: { ...api, loadHistory: hist } as never, key: "k3" } as never)));
+    await settle();
+    expect(host.querySelector("[data-testid=redundant-reason]")?.textContent).toBe("Rule #2 already covers this.");
+  });
 });
