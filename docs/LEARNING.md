@@ -418,7 +418,7 @@ Read first: `doRefresh` and `status` in `apps/extension/entrypoints/background.t
 
 **How data flows.** The AI calls `suggest` → `blocks.ts` builds the rule from a fixed template per fact (for example, a cooldown uses the record test's own 15 minutes), runs it through the same `buildCard` checks as `propose_rule`, and writes the reason from the matching finding → the route adds the backtest and the example chart → signed in, the card is stored as a normal proposal (so Confirm saves the STORED copy) and the blocks are stored on the message (`coach_messages.blocks`, migration 0006; example charts are rebuilt when the history loads, not stored).
 
-**Read first.** `apps/server/src/coach/blocks.ts` (one builder per block), then `apps/extension/ui/coach/Blocks.tsx` (how each block is drawn). Badge colours live in one place: `ui/record/badges.ts` (pattern = amber like a pause, early sign = sky like a reminder, the rest grey). Tests: `apps/server/test/coach-visual.test.ts` and `apps/extension/test/coach-blocks-render.test.ts`.
+**Read first.** `apps/server/src/coach/blocks.ts` (one builder per block), then `apps/extension/ui/coach/Blocks.tsx` (how each block is drawn). Badge colours live in one place: `ui/record/badges.ts`, built from the design system's tones (since ui-v2: pattern = violet, early sign = orange, the rest grey). Tests: `apps/server/test/coach-visual.test.ts` and `apps/extension/test/coach-blocks-render.test.ts`.
 
 **Change it yourself.** To add a suggestion for another fact, add it to `SUGGEST_FACTS` and give it a case in `template()` in `blocks.ts` (its rule and its title). To allow three sentences instead of two, change `COACH_MAX_SENTENCES`.
 
@@ -433,3 +433,19 @@ Read first: `doRefresh` and `status` in `apps/extension/entrypoints/background.t
 **Read first.** `apps/server/src/coach/starter-pack.ts`, then `apps/extension/ui/coach/StarterPack.tsx`. Tests: `apps/server/test/starter-pack.test.ts`, `apps/extension/test/starter-pack-render.test.ts`.
 
 **Change it yourself.** Edit an entry in `STARTER_PACK` (its rule, strength or why line), for example the 2% in `risk-2pct`. The tests check every entry still builds.
+
+## One design system (ui-v2, item 0)
+
+**What it does.** Every screen (popup, side panel, the cards on jup.ag, coach, record, replay, demo page, Connect page) now draws from the same small set of tokens and components, so it all looks and moves like one app.
+
+**Tokens** live in `apps/extension/ui/theme.css`: one accent (indigo), neutral greys, a type scale (12/13/14/16/20/28 px: `text-xs`, `text-body`, `text-sm`, `text-base`, `text-xl`, `text-display`), one easing curve (`ease-tilt`) and two speeds (150 ms, 220 ms). Colours are *semantic*: `bg-canvas`, `bg-surface`, `bg-sunken`, `border-line`, `text-ink`, `text-muted`, `text-faint`. Each one is a CSS variable whose value swaps in dark mode, so you write ONE class instead of `bg-white dark:bg-zinc-900`. Inside an element with the class `tilt-dark` the dark values always apply (the jup.ag cards and the demo page), and Tailwind's `dark:` variant also switches on there (the `@custom-variant dark` at the top of theme.css).
+
+**Status colours** live in `apps/extension/ui/kit/tone.ts`: Remind sky, Pause amber, Block red, Allowed green, pattern violet, early sign orange. Each tone gives a text, dot, pill, ring and stroke class. `VERDICT` and `STRENGTH` map checker outcomes and rule strengths to a tone and a word.
+
+**Components** live in `apps/extension/ui/kit/` (import from `ui/kit`): `Button` (primary / secondary / quiet / danger, with a pressed scale and a `busy` spinner that keeps the width), `IconButton`, `CloseButton`, `Pill`, `Card`, `SectionLabel`, `Note` (info / warn / error / ok), `Skeleton`, `Empty`, `ErrorState`, `ChartFrame`, `Disclosure` and `ExpandRow` (they animate open with a CSS grid trick, no measuring), `Tabs` (a sliding highlight; arrow keys work), `Menu` (the "⋯" menu, with a switch item). Under "reduce motion" nothing animates.
+
+**How data flows.** Nothing new: this is looks only. Older names (`OUTCOME` in cards.tsx, `TONES` in the coach, `FINDING_BADGE`, the replay chart's `tone`) still exist but are now built from the tones, so both variants are the same class strings.
+
+**Read first.** `ui/theme.css` (top comment), then `ui/kit/index.ts`.
+
+**Change it yourself.** To change the accent colour, edit the `--color-accent-*` values in theme.css. To make dark mode a little lighter, change `--tilt-surface` in the two dark blocks.

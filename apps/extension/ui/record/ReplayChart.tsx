@@ -57,60 +57,35 @@ const LABEL: Record<ReplayEvent["kind"], string> = {
   stop_removed: "Stop removed",
 };
 
-/** "auto" follows light/dark mode; "dark" is the always-dark demo page. */
-const TONES = {
-  auto: {
+/** One palette from the design tokens. Light/dark, and the always-dark demo (.tilt-dark), come from the
+ * `dark:` variant; "dark" stays as a name so callers keep working. */
+const AUTO = {
     line: "stroke-sky-600 dark:stroke-sky-400",
     lineColor: "text-sky-500 dark:text-sky-400",
     ghost: "stroke-sky-400 dark:stroke-sky-300",
     head: "fill-sky-600 dark:fill-sky-400",
     ghostHead: "fill-sky-400 dark:fill-sky-300",
-    hollow: "fill-white stroke-sky-600 dark:fill-zinc-900 dark:stroke-sky-400",
+    hollow: "fill-surface stroke-sky-600 dark:stroke-sky-400",
     /** The chart's background: behind labels and the live tag, so they stay readable over a line. */
-    surface: "fill-white dark:fill-zinc-900",
-    halo: "stroke-white dark:stroke-zinc-900",
-    grid: "stroke-zinc-200 dark:stroke-zinc-800",
-    axis: "fill-zinc-500 dark:fill-zinc-400",
+    surface: "fill-surface",
+    halo: "stroke-surface",
+    grid: "stroke-line",
+    axis: "fill-faint",
     level: "stroke-zinc-400 dark:stroke-zinc-500",
     band: "fill-zinc-500/[0.06] dark:fill-zinc-400/[0.05]",
     tag: "fill-zinc-700 dark:fill-zinc-600",
     tagHead: "fill-sky-600 dark:fill-sky-500",
     tagGhost: "fill-sky-500 dark:fill-sky-400",
-    text: "text-zinc-500 dark:text-zinc-400",
-    strong: "text-zinc-800 dark:text-zinc-200",
-    button: "border-zinc-200 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800",
-    on: "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900",
+    text: "text-faint",
+    strong: "text-ink",
+    button: "border-line text-muted hover:bg-sunken",
+    on: "border-ink bg-ink text-surface",
     up: "fill-emerald-600 dark:fill-emerald-400",
     down: "fill-red-600 dark:fill-red-400",
     upText: "text-emerald-700 dark:text-emerald-400",
     downText: "text-red-700 dark:text-red-400",
-  },
-  dark: {
-    line: "stroke-sky-400",
-    lineColor: "text-sky-400",
-    ghost: "stroke-sky-300",
-    head: "fill-sky-400",
-    ghostHead: "fill-sky-300",
-    hollow: "fill-zinc-900 stroke-sky-400",
-    surface: "fill-zinc-900",
-    halo: "stroke-zinc-900",
-    grid: "stroke-zinc-700/70",
-    axis: "fill-zinc-400",
-    level: "stroke-zinc-500",
-    band: "fill-zinc-400/[0.05]",
-    tag: "fill-zinc-600",
-    tagHead: "fill-sky-500",
-    tagGhost: "fill-sky-400",
-    text: "text-zinc-400",
-    strong: "text-zinc-200",
-    button: "border-zinc-700 text-zinc-300 hover:bg-zinc-800",
-    on: "border-zinc-100 bg-zinc-100 text-zinc-900",
-    up: "fill-emerald-400",
-    down: "fill-red-400",
-    upText: "text-emerald-400",
-    downText: "text-red-400",
-  },
 } as const;
+const TONES = { auto: AUTO, dark: AUTO };
 
 const motionQuery = () => (typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null);
 

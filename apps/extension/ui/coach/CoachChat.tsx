@@ -30,35 +30,22 @@ export interface CoachApi {
 
 const LABEL: Record<Outcome, string> = { remind: "Remind", pause: "Pause", block: "Block" };
 
-/** Light/dark for the popup; always dark on the demo page. */
-export const TONES = {
-  popup: {
-    bubbleUser: "bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100",
-    coachText: "text-zinc-900 dark:text-zinc-100",
-    note: "border-zinc-200 bg-zinc-50 text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400",
-    card: "border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900",
-    muted: "text-zinc-500 dark:text-zinc-400",
-    input: "border-zinc-300 bg-white text-zinc-900 placeholder:text-zinc-400 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100",
-    chip: "border-zinc-300 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800",
-    primary: "bg-accent-600 text-white hover:bg-accent-700",
-    shimmer: "[--sb:#52525b] [--sh:#18181b] dark:[--sb:#a1a1aa] dark:[--sh:#f4f4f5]",
-    skeleton: "bg-zinc-100 dark:bg-zinc-800",
-    floating: "border-zinc-300 bg-white text-zinc-700 shadow dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200",
-  },
-  demo: {
-    bubbleUser: "bg-zinc-800 text-zinc-100",
-    coachText: "text-zinc-100",
-    note: "border-zinc-800 bg-zinc-900 text-zinc-400",
-    card: "border-zinc-800 bg-zinc-950",
-    muted: "text-zinc-400",
-    input: "border-zinc-700 bg-zinc-950 text-zinc-100 placeholder:text-zinc-600",
-    chip: "border-zinc-700 text-zinc-300 hover:bg-zinc-800",
-    primary: "bg-accent-600 text-white hover:bg-accent-500",
-    shimmer: "[--sb:#a1a1aa] [--sh:#f4f4f5]",
-    skeleton: "bg-zinc-800",
-    floating: "border-zinc-700 bg-zinc-900 text-zinc-200 shadow",
-  },
+/** The chat's looks, from the design tokens. One set: light/dark and the always-dark demo page (.tilt-dark)
+ *  come from the tokens themselves. Both names stay so callers keep working. */
+const TONE_SET = {
+  bubbleUser: "bg-sunken text-ink",
+  coachText: "text-ink",
+  note: "border-line bg-sunken text-muted",
+  card: "border-line bg-surface",
+  muted: "text-faint",
+  input: "border-line-strong bg-surface text-ink placeholder:text-faint",
+  chip: "border-line-strong text-muted hover:bg-sunken hover:text-ink",
+  primary: "bg-accent-600 text-white hover:bg-accent-700 dark:hover:bg-accent-500",
+  shimmer: "[--sb:#52525b] [--sh:#18181b] dark:[--sb:#a1a1aa] dark:[--sh:#f4f4f5]",
+  skeleton: "bg-sunken",
+  floating: "border-line-strong bg-raised text-muted shadow-float",
 } as const;
+export const TONES = { popup: TONE_SET, demo: TONE_SET } as const;
 export type Tone = (typeof TONES)[keyof typeof TONES];
 
 /** What the coach seems to be doing while it works (replies take 5 to 15 seconds). The third line

@@ -4,6 +4,7 @@ import { useWallet, type Wallet } from "@solana/wallet-adapter-react";
 import { WalletReadyState, type MessageSignerWalletAdapter } from "@solana/wallet-adapter-base";
 import { APP_NAME } from "@tilt/core/name";
 import { Wordmark } from "../../extension/ui/brand";
+import { Card, Note, Spinner, TONE } from "../../extension/ui/kit";
 import { extensionReachable, handToExtension, shortAddress, signIn } from "./connect";
 
 type Step =
@@ -56,17 +57,17 @@ export function App() {
   }
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-6 bg-zinc-50 p-6 font-sans text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100">
+    <main className="flex min-h-screen flex-col items-center justify-center gap-6 bg-canvas p-6 font-sans text-ink antialiased">
       <Wordmark className="text-base" />
-      <div className="w-full max-w-sm rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+      <Card className="tilt-enter w-full max-w-sm p-6">
         <h1 className="text-xl font-semibold tracking-tight">Connect your wallet</h1>
-        <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+        <p className="mt-2 text-sm text-muted">
           Sign one message to prove the wallet is yours. {APP_NAME} then reads your Jupiter positions to check trades against your rules.
         </p>
-        <ul className="mt-3 flex flex-col gap-1 text-xs text-zinc-600 dark:text-zinc-400">
+        <ul className="mt-3 flex flex-col gap-1 text-xs text-muted">
           {["No transaction, no fee", "Nothing moves from your wallet", "Sign out any time from the extension"].map((t) => (
             <li key={t} className="flex items-center gap-2">
-              <span aria-hidden="true" className="text-emerald-700 dark:text-emerald-400">
+              <span aria-hidden="true" className={TONE.pass.text}>
                 ✓
               </span>
               {t}
@@ -75,9 +76,9 @@ export function App() {
         </ul>
 
         {!hasExtension && step.kind !== "done" && (
-          <p role="alert" className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
+          <Note role="alert" tone="warn" className="mt-4 text-sm">
             The {APP_NAME} extension isn't installed in this browser yet. Install it, then reload this page.
-          </p>
+          </Note>
         )}
 
         <div className="mt-5">
@@ -85,22 +86,22 @@ export function App() {
             <WalletList wallets={installed} disabled={!hasExtension} onPick={connectWith} />
           ) : step.kind === "busy" ? (
             <p role="status" className="flex items-center gap-3 text-sm">
-              <span aria-hidden="true" className="size-4 shrink-0 animate-spin rounded-full border-2 border-accent-200 border-t-accent-600 dark:border-accent-950 dark:border-t-accent-400" />
+              <Spinner className="size-4 shrink-0 text-accent-600 dark:text-accent-400" />
               {step.text}
             </p>
           ) : (
-            <div role="status" className="rounded-lg bg-emerald-50 p-4 text-sm text-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200">
-              <p className="font-medium">✓ Connected as {shortAddress(step.wallet)}</p>
+            <Note role="status" tone="ok" className="p-4 text-sm">
+              <p className="font-semibold">✓ Connected as {shortAddress(step.wallet)}</p>
               <p className="mt-1">You can close this tab and go back to jup.ag.</p>
-            </div>
+            </Note>
           )}
           {step.kind === "error" && (
-            <p role="alert" className="mt-3 text-sm text-red-600 dark:text-red-400">
+            <p role="alert" className={`mt-3 text-sm ${TONE.block.text}`}>
               {step.text}
             </p>
           )}
         </div>
-      </div>
+      </Card>
     </main>
   );
 }
@@ -108,7 +109,7 @@ export function App() {
 function WalletList({ wallets, disabled, onPick }: { wallets: Wallet[]; disabled: boolean; onPick: (w: Wallet) => void }) {
   if (wallets.length === 0) {
     return (
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+      <p className="text-sm text-muted">
         No Solana wallet found. Install{" "}
         <a className="font-medium text-accent-600 underline dark:text-accent-400" href="https://phantom.com/download" target="_blank" rel="noreferrer">
           Phantom
@@ -124,11 +125,11 @@ function WalletList({ wallets, disabled, onPick }: { wallets: Wallet[]; disabled
           <button
             disabled={disabled}
             onClick={() => onPick(w)}
-            className="flex w-full items-center gap-3 rounded-xl border border-zinc-200 px-4 py-3 text-left text-sm font-medium transition hover:border-accent-400 hover:bg-accent-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700 dark:hover:border-accent-500 dark:hover:bg-accent-950/40"
+            className="flex w-full items-center gap-3 rounded-xl border border-line px-4 py-3 text-left text-sm font-semibold transition duration-150 ease-tilt hover:border-accent-400 hover:bg-accent-500/5 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:active:scale-100"
           >
             <img src={w.adapter.icon} alt="" className="size-6 rounded-md" />
             <span className="flex-1">{w.adapter.name}</span>
-            <span aria-hidden="true" className="text-zinc-400">
+            <span aria-hidden="true" className="text-faint">
               →
             </span>
           </button>

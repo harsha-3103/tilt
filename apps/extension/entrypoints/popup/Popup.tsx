@@ -17,6 +17,7 @@ import { TONES } from "../../ui/coach/CoachChat";
 import type { CoachCard } from "@tilt/core/coach-types";
 import { NO_RULES, Record } from "./Record";
 import { Skeleton } from "../../ui/Skeleton";
+import { buttonClass } from "../../ui/kit";
 import { POPUP_POLL_MS } from "../../lib/config";
 
 /** The Status tab in Demo mode, in place of "Active rules" and "Synced". */
@@ -45,9 +46,9 @@ const FACT_GROUPS = factsByCategory((f) => !f.legacy);
 
 /** Shared button looks, so every button in the popup is one of three kinds. */
 export const BTN = {
-  primary: "w-full rounded-lg bg-accent-600 px-3 py-2 text-sm font-medium text-white hover:bg-accent-700",
-  secondary: "w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800",
-  quiet: "rounded-md px-2 py-1 text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 hover:text-zinc-800 dark:hover:bg-zinc-800 dark:hover:text-zinc-200",
+  primary: buttonClass("primary", "md", "w-full"),
+  secondary: buttonClass("secondary", "md", "w-full"),
+  quiet: buttonClass("quiet", "sm"),
 };
 
 export function Popup() {

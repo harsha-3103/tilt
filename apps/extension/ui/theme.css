@@ -1,11 +1,28 @@
-/* The one visual identity, shared by every page: popup, cards on jup.ag, demo, Connect page.
-   One accent (indigo), neutral greys (Tailwind's zinc), one font family (the system UI font, so
-   nothing is downloaded), and a visible keyboard focus ring everywhere.
-   Status colours are separate from the accent and keep one meaning each:
-   Paused = amber, Blocked = red, Reminder = sky, Allowed = emerald.
-   Shape: cards rounded-xl, controls rounded-lg, chips rounded-full. */
+/* THE design system's tokens, in one file, used by every surface: popup, side panel, the cards on
+   jup.ag, coach, record, replay, the demo page and the Connect page. Components in ui/kit use only
+   these; a screen that needs a colour or a size picks one from here, never a one-off value.
+
+   Colour:  one accent (indigo), neutral greys (zinc), and status colours with one meaning each:
+            Remind = sky, Pause = amber, Block = red, Allowed = emerald, pattern = violet, early sign = orange.
+   Surfaces are SEMANTIC (bg-surface, text-muted, border-line ...) so light and dark are one class:
+   the values swap under prefers-color-scheme, or always-dark inside `.tilt-dark` (the jup.ag cards).
+   Type:    12 / 13 / 14 / 16 / 20 / 28 px (text-xs ... text-display), two weights (400, 600).
+   Space:   4 / 8 / 12 / 16 / 24 / 32 px (Tailwind's 1 / 2 / 3 / 4 / 6 / 8).
+   Radius:  controls rounded-lg (8), cards rounded-xl (12), pills rounded-full.
+   Motion:  one easing curve, fast 150 ms / normal 220 ms; nothing moves under reduced motion. */
+/* `dark:` means: the system is dark, OR we're inside .tilt-dark (always-dark places). */
+@custom-variant dark {
+  @media (prefers-color-scheme: dark) {
+    @slot;
+  }
+  &:where(.tilt-dark, .tilt-dark *) {
+    @slot;
+  }
+}
+
 @theme {
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
   --color-accent-50: #eef2ff;
   --color-accent-100: #e0e7ff;
   --color-accent-200: #c7d2fe;
@@ -15,6 +32,95 @@
   --color-accent-600: #4f46e5;
   --color-accent-700: #4338ca;
   --color-accent-950: #1e1b4b;
+
+  /* The type scale. Tailwind's text-xs/sm/base/xl are 12/14/16/20; we add 13 and 28. */
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-body: 13px;
+  --text-body--line-height: 19px;
+  --text-display: 28px;
+  --text-display--line-height: 34px;
+
+  --ease-tilt: cubic-bezier(0.2, 0, 0, 1);
+  --default-transition-duration: 150ms;
+  --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Elevation: subtle only. */
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.05), 0 1px 3px rgb(0 0 0 / 0.04);
+  --shadow-float: 0 8px 24px -6px rgb(0 0 0 / 0.18), 0 2px 6px rgb(0 0 0 / 0.08);
+}
+
+/* Semantic colours. `inline` = utilities point at the variables, so the swap below re-colours them. */
+@theme inline {
+  --color-canvas: var(--tilt-canvas);
+  --color-surface: var(--tilt-surface);
+  --color-raised: var(--tilt-raised);
+  --color-sunken: var(--tilt-sunken);
+  --color-line: var(--tilt-line);
+  --color-line-strong: var(--tilt-line-strong);
+  --color-ink: var(--tilt-ink);
+  --color-muted: var(--tilt-muted);
+  --color-faint: var(--tilt-faint);
+  --color-link: var(--tilt-link);
+}
+
+/* :host too: the jup.ag cards live in a shadow root, where :root doesn't reach. */
+:root,
+:host {
+  --tilt-canvas: #fafafa;
+  --tilt-surface: #ffffff;
+  --tilt-raised: #ffffff;
+  --tilt-sunken: #f4f4f5;
+  --tilt-line: #e4e4e7;
+  --tilt-line-strong: #d4d4d8;
+  --tilt-ink: #18181b;
+  --tilt-muted: #52525b;
+  --tilt-faint: #71717a;
+  --tilt-link: #4f46e5;
+  --tilt-fast: 150ms;
+  --tilt-normal: 220ms;
+}
+@media (prefers-color-scheme: dark) {
+  :root,
+  :host {
+    --tilt-canvas: #0c0c0e;
+    --tilt-surface: #18181b;
+    --tilt-raised: #1f1f23;
+    --tilt-sunken: #111113;
+    --tilt-line: #27272a;
+    --tilt-line-strong: #3f3f46;
+    --tilt-ink: #f4f4f5;
+    --tilt-muted: #a1a1aa;
+    --tilt-faint: #8b8b94;
+    --tilt-link: #818cf8;
+  }
+}
+/* Always dark (the cards on jup.ag and the demo page, both dark sites). */
+.tilt-dark {
+  --tilt-canvas: #0c0c0e;
+  --tilt-surface: #18181b;
+  --tilt-raised: #1f1f23;
+  --tilt-sunken: #111113;
+  --tilt-line: #27272a;
+  --tilt-line-strong: #3f3f46;
+  --tilt-ink: #f4f4f5;
+  --tilt-muted: #a1a1aa;
+  --tilt-faint: #8b8b94;
+  --tilt-link: #818cf8;
+  color-scheme: dark;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root,
+  :host {
+    --tilt-fast: 0ms;
+    --tilt-normal: 0ms;
+  }
 }
 
 @layer base {
@@ -28,13 +134,19 @@
   summary {
     cursor: pointer;
   }
+  summary::-webkit-details-marker {
+    display: none;
+  }
 }
 
-/* Coach chat motion. Only used when the user hasn't asked for reduced motion: the chat also checks
-   that in code and then doesn't add these classes at all. */
+/* Motion. Reduced motion: no animation at all (the chat also checks this in code). */
 @keyframes tilt-fade {
   from { opacity: 0; }
   to { opacity: 1; }
+}
+@keyframes tilt-rise {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
 }
 @keyframes tilt-shimmer {
   from { background-position: 200% 0; }
@@ -46,6 +158,8 @@
 }
 .tilt-word { animation: tilt-fade 0.28s ease-out both; }
 .tilt-fade { animation: tilt-fade 0.35s ease-out both; }
+/* A tab's or a disclosure's content arriving. */
+.tilt-enter { animation: tilt-rise var(--tilt-normal) cubic-bezier(0.2, 0, 0, 1) both; }
 .tilt-pulse { animation: tilt-pulse 1.4s ease-in-out infinite; }
 .tilt-shimmer {
   background-image: linear-gradient(90deg, var(--sb) 0%, var(--sb) 35%, var(--sh) 50%, var(--sb) 65%, var(--sb) 100%);
@@ -54,4 +168,16 @@
   -webkit-background-clip: text;
   color: transparent;
   animation: tilt-shimmer 2.2s linear infinite;
+}
+/* Expand/collapse without measuring: the grid row animates from 0fr to 1fr. */
+.tilt-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--tilt-normal) cubic-bezier(0.2, 0, 0, 1);
+}
+.tilt-collapse[data-open="true"] { grid-template-rows: 1fr; }
+.tilt-collapse > * { overflow: hidden; min-height: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .tilt-word, .tilt-fade, .tilt-enter, .tilt-pulse, .tilt-shimmer { animation: none; }
+  .tilt-shimmer { color: var(--sb); background: none; }
 }

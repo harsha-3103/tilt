@@ -142,7 +142,7 @@ export function DemoApp({ weatherUrl, coachUrl }: { weatherUrl: string; coachUrl
   return (
     <CardPlace.Provider value="demo">
       <div
-        className="min-h-screen bg-zinc-950 font-sans text-sm text-zinc-300 antialiased"
+        className="tilt-dark min-h-screen bg-canvas font-sans text-sm text-muted antialiased"
         onPointerDownCapture={(e) => (lastClick.current = { x: e.clientX, y: e.clientY })}
       >
         <div role="note" className="sticky top-0 z-20 bg-amber-300 px-4 py-1.5 text-center text-xs font-semibold text-zinc-900">
