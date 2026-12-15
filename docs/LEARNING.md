@@ -585,3 +585,28 @@ Read first: `doRefresh` and `status` in `apps/extension/entrypoints/background.t
 **How.** `background.ts` lost every `demoMode` branch. On start it removes the old `demoMode` key and its caches, so an old switch can't come back. The tests' made-up trader moved to `test/helpers/context.ts`.
 
 **Read first.** The "Demo mode is gone" tests in `test/background-sync.test.ts`.
+
+## Rules-critical 7: "What it checks" honesty audit
+
+**What it is.** The Status tab lists 20 facts. `packages/core/test/what-it-checks.test.ts` runs real Jupiter transactions (a USDC-paid open, the same open with a stop, an add, a stop move) through `computeFacts` with the inputs `/v1/context` sends, and fails if any listed fact is never computed. All 20 are computed, so none was removed. Most are "sometimes unknown", for the reasons below, and the jup.ag note (module 2) now says when that happens.
+
+| Fact | Computed at the click? |
+|---|---|
+| action, side, trade size | Yes, always (from the transaction) |
+| market (asset) | Yes for SOL/ETH/BTC; unknown for a market not in `markets.ts` |
+| leverage after this trade | Sometimes unknown: needs positions synced (open vs add) and a price for the collateral; an add needs the position's collateral. USDC-paid opens fixed 16 Dec |
+| stop (has_stop) | Sometimes: needs positions synced. A stop set in a LATER request (Jupiter's usual TP/SL step) isn't seen at the open |
+| no stop at open | Opens only; same limit as above (a stop added right after still counts as "no stop at open") |
+| stop moved | Move-stop only; needs the old stop from synced positions |
+| stop widened under water | Move-stop only; needs the position and live price |
+| adding to a loser | Adds only; needs the position and live price |
+| risk % | Only when there's a stop; needs the account value |
+| capital committed % | Only without a stop; needs collateral and the account value |
+| size vs my usual | Opens only; needs at least 5 earlier openings in the record |
+| time since last losing close | Unknown until the record has a losing close |
+| chase score | Opens/adds; needs the price ~60 min ago (±3 min) and the hour's volatility (sigma) |
+| daily trading damage | Needs today's first account value and today's closed trades |
+| volatility, trend, mood | Needs the hourly weather row (warm-up hours give no value) |
+| trending | Needs the CoinGecko trending list in the last snapshot |
+
+**Change it yourself.** To hide a fact from the list, add `hidden: true` to it in `catalog.ts`; the test follows automatically.
