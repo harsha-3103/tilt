@@ -14,7 +14,9 @@ const W = JSON.parse(readFileSync(new URL("../../../packages/core/test/fixtures/
 const eps = engine.buildEpisodes(W.input.txs, W.input.meta);
 const ctx = contextOf(W);
 const facts = Object.fromEntries(eps.map((e) => [e.id, engine.episodeFacts(e, eps, ctx)]));
-const fresh = demoHistory(eps, facts, BUNDLED.note);
+/** The synthetic data ends at the demo trader's last transaction (as scripts/demo-data.ts passes it). */
+const UNTIL = Math.max(...W.input.txs.map((t) => t.time));
+const fresh = demoHistory(eps, facts, BUNDLED.note, UNTIL);
 const replays = BUNDLED.replays as ReplayChart[];
 const lossPct = (id: string) => eps.find((e) => e.id === id)!.lossPctCollateral ?? 0;
 
@@ -48,7 +50,7 @@ describe("demo history", () => {
     // they are filtered out, not changed.
     const t1Severe = recordTrades(eps, facts).filter((t) => facts[t.id]!.t1 === true && t.severeLoss === true);
     expect(t1Severe).toHaveLength(13);
-    const bad = t1Severe.filter((t) => replayProblems(buildReplay(t, syntheticSeries(t), "synthetic")).length > 0);
+    const bad = t1Severe.filter((t) => replayProblems(buildReplay(t, syntheticSeries(t, UNTIL), "synthetic")).length > 0);
     expect(bad.length).toBeGreaterThan(0);
     expect(bad.map((t) => t.id)).toContain("SOL-long-2026-11-27T18:00-0000");
     const shown = new Set([...BUNDLED.panel, ...BUNDLED.examples.T1!, ...replays.map((r) => r.tradeId)]);
@@ -62,7 +64,7 @@ describe("demo history", () => {
 
   it("a long that exits below its stop is flagged; the same exit as a liquidation is not", () => {
     const t = recordTrades(eps, facts).find((x) => x.id === "SOL-long-2026-11-27T18:00-0000")!;
-    const c = buildReplay(t, syntheticSeries(t), "synthetic");
+    const c = buildReplay(t, syntheticSeries(t, UNTIL), "synthetic");
     expect(replayProblems(c)).toContain("exit below a long's stop (not a liquidation)");
     const liq = { ...c, prices: [], events: c.events.map((e) => (e.kind === "exit" ? { ...e, kind: "liquidation" as const } : e)) };
     expect(replayProblems(liq)).toEqual([]);

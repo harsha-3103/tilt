@@ -65,7 +65,7 @@ const findings = buildFindings({
 writeFileSync(new URL("findings.json", OUT), JSON.stringify({ note: W.note, findings }, null, 2) + "\n");
 
 // ---- the demo trader's past trades (rule backtests) + 3 replays on the demo's OWN synthetic prices ----
-const history = demoHistory(eps, facts, `${W.note} Replay prices are the same made-up price path, never real prices.`);
+const history = demoHistory(eps, facts, `${W.note} Replay prices are the same made-up price path, never real prices.`, last);
 writeFileSync(new URL("history.json", OUT), JSON.stringify(history) + "\n");
 
 // ---- market snapshot (used only when /v1/weather can't be reached) ----
