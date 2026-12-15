@@ -22,6 +22,15 @@ import { RECORD_TRADES_LISTED } from "../config";
 /** Shown when the record has no stored trades yet (still being built, or from before trades were stored). */
 export const NO_TRADES_YET = "Your record is still being built: backtests and replays appear after the next update.";
 
+/** Price move from the first entry to the exit, in the trade's direction, % (1 decimal). null = no prices on the events. */
+export function movePct(t: Pick<RecordTrade, "side" | "events">): number | null {
+  const entry = t.events.find((e) => e.kind === "entry")?.price;
+  const exit = [...t.events].reverse().find((e) => e.kind === "exit" || e.kind === "liquidation")?.price;
+  if (!entry || !exit) return null;
+  const pct = ((exit - entry) / entry) * 100 * (t.side === "short" ? -1 : 1);
+  return Math.round(pct * 10) / 10;
+}
+
 export function recordRoutes(
   db: Db,
   priceHours: PriceHours | undefined,
@@ -48,7 +57,8 @@ export function recordRoutes(
     ]);
     return c.json({
       note: trades ? null : NO_TRADES_YET,
-      rules: active.map((r) => ({ id: r.id, readback: readback(r.rule), backtest: trades ? backtestRule(r.rule, trades) : null })),
+      // `rule` (the trader's own rule JSON) lets the Record tab show its strength and a short title.
+      rules: active.map((r) => ({ id: r.id, rule: r.rule, readback: readback(r.rule), backtest: trades ? backtestRule(r.rule, trades) : null })),
     });
   });
 
@@ -58,7 +68,7 @@ export function recordRoutes(
     const list = [...trades]
       .sort((a, b) => b.closeAt - a.closeAt)
       .slice(0, RECORD_TRADES_LISTED)
-      .map((t) => ({ id: t.id, asset: t.asset, side: t.side, openAt: t.openAt, closeAt: t.closeAt, severeLoss: t.severeLoss, liquidated: t.liquidated, netPnl: t.netPnl }));
+      .map((t) => ({ id: t.id, asset: t.asset, side: t.side, openAt: t.openAt, closeAt: t.closeAt, severeLoss: t.severeLoss, liquidated: t.liquidated, netPnl: t.netPnl, movePct: movePct(t) }));
     // Sparklines from stored hours only. Any trouble: no sparkline, the list still answers.
     const sparks = await Promise.all(
       list.map(async (t): Promise<Spark | null> => {

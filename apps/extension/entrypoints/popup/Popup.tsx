@@ -9,7 +9,7 @@ import type { RuntimeMessage, Status } from "../../lib/messages";
 import { Shell as Frame, type Place } from "../../ui/app/Shell";
 import { Button, Skeleton, Tabs, type MenuItem } from "../../ui/kit";
 import { Coach } from "./Coach";
-import { Record } from "./Record";
+import { OPEN_TRADE_KEY, Record } from "./Record";
 import { StatusTab } from "./StatusTab";
 import { POPUP_POLL_MS } from "../../lib/config";
 
@@ -31,6 +31,24 @@ export function Popup({ place = "popup" }: { place?: Place }) {
   /** "Customise with the coach": open the Coach tab on the starter-plan questions. */
   const [customise, setCustomise] = useState(false);
   const refresh = () => void ask({ type: "status" }).then(setStatus);
+  /** Side panel only: a trade the popup's "Watch replay" handed over (Record tab opens and plays it). */
+  const [openTrade, setOpenTrade] = useState<string>();
+  useEffect(() => {
+    const session = browser.storage?.session;
+    if (place !== "sidepanel" || !session) return;
+    const take = (v: unknown) => {
+      const id = (v as { id?: string } | undefined)?.id;
+      if (!id) return;
+      setOpenTrade(id);
+      setTab("record");
+      void session.remove(OPEN_TRADE_KEY);
+    };
+    void session.get(OPEN_TRADE_KEY).then((r) => take(r[OPEN_TRADE_KEY]));
+    // Already open: the popup's handover arrives as a storage change.
+    const onChange = (c: Record<string, { newValue?: unknown }>, area: string) => area === "session" && OPEN_TRADE_KEY in c && take(c[OPEN_TRADE_KEY]!.newValue);
+    browser.storage.onChanged.addListener(onChange);
+    return () => browser.storage.onChanged.removeListener(onChange);
+  }, [place]);
 
   useEffect(() => {
     refresh();
@@ -90,7 +108,7 @@ export function Popup({ place = "popup" }: { place?: Place }) {
         {tab === "coach" ? (
           <Coach openStarter={customise} />
         ) : tab === "record" ? (
-          <Record onAskCoach={() => setTab("coach")} />
+          <Record onAskCoach={() => setTab("coach")} openTrade={openTrade} />
         ) : (
           <StatusTab
             status={status}

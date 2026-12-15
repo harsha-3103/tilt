@@ -75,7 +75,10 @@ export function Shell({ place, menu = [], onSignOut, children }: { place: Place;
             </Button>
           )}
         </header>
-        <div className={`min-h-0 flex-1 overflow-y-auto ${place === "popup" ? "p-4" : "p-4 sm:p-6"}`}>{children}</div>
+        <div className={`min-h-0 flex-1 overflow-y-auto ${place === "popup" ? "p-4" : "p-4 sm:p-6"}`}>
+          {/* A wide side panel keeps a comfortable line length. */}
+          <div className="mx-auto w-full max-w-[640px]">{children}</div>
+        </div>
       </div>
     </PlaceContext.Provider>
   );

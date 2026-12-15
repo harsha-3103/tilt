@@ -473,3 +473,13 @@ Read first: `doRefresh` and `status` in `apps/extension/entrypoints/background.t
 **Read first.** `apps/extension/entrypoints/popup/StatusTab.tsx`.
 
 **Change it yourself.** The verb on the last-action line is `LAST_VERB` in StatusTab.tsx. The 30-day window is `ACTIVITY_WINDOW_MS` in `services/activity.ts`.
+
+## The Record tab: My rules | My trades (ui-v2, item 3)
+
+**What it does.** Two sub-tabs. **My rules**: a summary line ("6 rules · 2 block · 3 pause · 1 remind"), then one row per rule with a coloured strength pill, a short title ("Cooldown 15 min after a loss") and how often it fired in the last 30 days. Tap a row to see the full sentence and its backtest. **My trades**: one row per closed trade with asset and side, date, the price move in your direction (+ the dollar result), a "severe loss" or "liquidated" badge, and a tiny line (entry → exit solid, the 72 h after you left dotted) with "+x% since you left". Tap a row for the chart; **Watch replay** plays it. In the side panel it plays in place; in the popup it opens the side panel on that trade.
+
+**How data flows.** Three additive, read-only fields from `apps/server/src/routes/record.ts`: each rule row now carries `rule` (your own rule JSON, for the strength and the title), each trade carries `movePct` (entry → exit, in your direction) and, when its price hours are already stored, `spark` (`services/spark.ts`). The spark only reads `priceHours.cached()`, which never calls CoinGecko; opening a replay still fetches missing hours once, as before, so sparklines fill in over time. The short title is code (`lib/rule-title.ts`, one line per fact), never AI. The popup hands a trade to the side panel through `chrome.storage.session` (`openTrade`), and the side panel opens the Record tab on it.
+
+**Read first.** `apps/extension/entrypoints/popup/Record.tsx`, then `ui/record/Sparkline.tsx`.
+
+**Change it yourself.** Rename a title in `TITLE` in `lib/rule-title.ts` (the test lists the demo rules' titles). To widen the sparkline, change `W` in Sparkline.tsx.

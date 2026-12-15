@@ -13,7 +13,7 @@ import { describeAction } from "../src/services/activity";
 import { createPriceHours, fetchWindows } from "../src/services/priceHours";
 import type { CoinGecko } from "../src/services/coingecko";
 import type { LiveServices } from "../src/routes/context";
-import { NO_TRADES_YET } from "../src/routes/record";
+import { movePct, NO_TRADES_YET } from "../src/routes/record";
 import { DEMO_COACH_PATH } from "../src/routes/demo-coach";
 import { PRICE_HOURS_MIN_RANGE_MS } from "../src/config";
 import { FakeModel } from "./coach-fake";
@@ -83,7 +83,7 @@ describe("GET /v1/record/rules: each active rule with its backtest", () => {
     await s.db.insert(rules).values({ id: cooldown.id, userId: s.userId, rule: cooldown });
     const { status, body } = await s.get<{ note: string; rules: { backtest: null }[] }>("/v1/record/rules");
     expect(status).toBe(200);
-    expect(body).toEqual({ note: NO_TRADES_YET, rules: [{ id: cooldown.id, readback: expect.any(String), backtest: null }] });
+    expect(body).toEqual({ note: NO_TRADES_YET, rules: [{ id: cooldown.id, rule: cooldown, readback: expect.any(String), backtest: null }] });
   });
 });
 
@@ -93,7 +93,7 @@ describe("GET /v1/record/trades", () => {
     const { body } = await s.get<{ trades: { id: string; closeAt: number }[] }>("/v1/record/trades");
     expect(body.trades).toHaveLength(30);
     expect(body.trades.map((t) => t.closeAt)).toEqual([...body.trades.map((t) => t.closeAt)].sort((a, b) => b - a));
-    expect(Object.keys(body.trades[0]!).sort()).toEqual(["asset", "closeAt", "id", "liquidated", "netPnl", "openAt", "severeLoss", "side"]);
+    expect(Object.keys(body.trades[0]!).sort()).toEqual(["asset", "closeAt", "id", "liquidated", "movePct", "netPnl", "openAt", "severeLoss", "side"]);
   });
 });
 
@@ -245,5 +245,14 @@ describe("describeAction (pure)", () => {
     expect(describeAction({ type: "open", asset: "SOL", side: "long" })).toBe("a new SOL long");
     expect(describeAction({ type: "add", asset: "ETH" })).toBe("adding to ETH");
     expect(describeAction(undefined)).toBe("a trade");
+  });
+});
+
+describe("movePct (pure): the price move entry -> exit, in the trade's direction", () => {
+  it("long up = positive, short up = negative, no prices = null", () => {
+    const ev = (a: number, b: number) => [{ t: 1, kind: "entry", price: a }, { t: 2, kind: "exit", price: b }] as never;
+    expect(movePct({ side: "long", events: ev(100, 103) })).toBe(3);
+    expect(movePct({ side: "short", events: ev(100, 103) })).toBe(-3);
+    expect(movePct({ side: "long", events: [] })).toBeNull();
   });
 });

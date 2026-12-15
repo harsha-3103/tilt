@@ -39,13 +39,24 @@ function answer(m: { type: string; call?: { kind: string; id?: string } }): unkn
   if (m.type === "record") {
     const c = m.call!;
     if (c.kind === "rules")
-      return { ok: true, data: { note: null, rules: state === "norules" ? [] : (DEMO_PAGE_RULES as Rule[]).map((r) => ({ id: r.id, readback: readback(r), backtest: backtestRule(r, HISTORY.trades as never) })) } };
+      return { ok: true, data: { note: null, rules: state === "norules" ? [] : (DEMO_PAGE_RULES as Rule[]).map((r) => ({ id: r.id, rule: r, readback: readback(r), backtest: backtestRule(r, HISTORY.trades as never) })) } };
     if (c.kind === "trades")
       return {
         ok: true,
         data: {
           note: null,
-          trades: replays.map((r, i) => ({ id: r.tradeId, asset: r.asset, side: r.side, openAt: r.openAt, closeAt: r.closeAt, severeLoss: i % 3 === 0, liquidated: false, netPnl: i % 2 ? 42.5 : -118.2 })),
+          trades: replays.map((r, i) => {
+            const pts = r.prices.filter((p) => p.t >= r.openAt - 3_600_000 && p.t <= r.closeAt + 72 * 3_600_000);
+            const exit = r.events.find((e) => e.kind === "exit")?.price ?? 1;
+            const entry = r.events.find((e) => e.kind === "entry")?.price ?? 1;
+            const last = pts.at(-1)?.p ?? exit;
+            return {
+              id: r.tradeId, asset: r.asset, side: r.side, openAt: r.openAt, closeAt: r.closeAt, severeLoss: i % 3 === 0, liquidated: false,
+              netPnl: i % 2 ? 42.5 : -118.2,
+              movePct: Math.round(((exit - entry) / entry) * 1000 * (r.side === "short" ? -1 : 1)) / 10,
+              ...(i === 2 ? {} : { spark: { points: pts.filter((_, j) => j % 3 === 0), openAt: r.openAt, closeAt: r.closeAt, sinceExitPct: Math.round(((last - exit) / exit) * 1000) / 10 } }),
+            };
+          }),
         },
       };
     if (c.kind === "replay") return { ok: true, data: replays.find((r) => r.tradeId === c.id) };
