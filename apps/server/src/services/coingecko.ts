@@ -124,6 +124,13 @@ export function createCoinGecko(opts: CoinGeckoOptions) {
         ttlMs,
       ),
 
+    /** USD price per Solana token mint (CoinGecko onchain). Unknown mints are simply missing. */
+    tokenPrices: (mints: string[], ttlMs: number) =>
+      get<{ data: { attributes: { token_prices: Record<string, string | null> } } }>(
+        `/onchain/simple/networks/solana/token_price/${mints.map(encodeURIComponent).join(",")}`,
+        ttlMs,
+      ),
+
     /** Token balances of a Solana wallet, valued in USD. */
     walletBalances: (wallet: string, ttlMs: number) =>
       get<{ data: { attributes: { total_value_usd: string | number } } }>(

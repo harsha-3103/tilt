@@ -14,7 +14,7 @@
 import { and, asc, between, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { engine, type AssetFreshness, type AssetMarket, type EngineInputs, type FactContext, type MarketSnapshot, type Rule } from "@tilt/core";
+import { CUSTODIES, engine, type AssetFreshness, type AssetMarket, type EngineInputs, type FactContext, type MarketSnapshot, type Rule } from "@tilt/core";
 import type { AuthVars } from "../auth";
 import type { Db } from "../db/client";
 import { marketSnapshots, rules, type SnapshotPart } from "../db/schema";
@@ -41,6 +41,11 @@ export interface LiveServices {
   /** Hourly prices for trade replays (stored once). Missing = replays say "No price data for this period". */
   priceHours?: PriceHours;
   dayStart?: DayStart;
+  /**
+   * USD price per Solana mint (CoinGecko onchain). Used only for pool tokens with no symbol price,
+   * so a trade paid in that token still gets a leverage. Missing = those collateral values stay unknown.
+   */
+  tokenPrices?: (mints: string[]) => Promise<Record<string, number>>;
 }
 
 /**
@@ -243,6 +248,17 @@ export function contextRoutes(db: Db, live: LiveServices, now: () => number) {
     else notes.accountValue = account.reason;
     if (today.reason !== undefined) notes.today = today.reason;
 
+    // Pool tokens (non-stable) with no symbol price: ask CoinGecko onchain by mint, so a trade paid
+    // in that token is still valued. Fail open: no price = the collateral stays unknown.
+    let tokenPrices: Record<string, number> | undefined;
+    const unpriced = CUSTODIES.filter((c) => !c.stable && prices?.[c.symbol] === undefined).map((c) => c.mint);
+    if (unpriced.length && live.tokenPrices) {
+      tokenPrices = await live.tokenPrices(unpriced).catch((e): undefined => {
+        notes.tokenPrices = `couldn't price tokens by mint: ${String(e).slice(0, 120)}`;
+        return undefined;
+      });
+    }
+
     const context: FactContext = { now: now() };
     if (positions) context.positions = positions.open.map(toFactPosition);
     if (account.valueUsd !== undefined) context.accountValueUsd = account.valueUsd;
@@ -270,6 +286,7 @@ export function contextRoutes(db: Db, live: LiveServices, now: () => number) {
         findings,
         freshness: assetFreshness(row, weatherRows, now(), Object.keys(COIN_IDS)),
         rules: ruleRows.map((r) => r.rule as Rule),
+        ...(tokenPrices && Object.keys(tokenPrices).length ? { tokenPrices } : {}),
         account: account.valueUsd !== undefined ? account : undefined,
         positionDetails: positions ? detail(positions) : undefined,
         notes,

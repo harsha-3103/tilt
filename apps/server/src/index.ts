@@ -57,6 +57,15 @@ const live = {
   record,
   dayStart: createDayStart(db),
   priceHours: createPriceHours(db, cg),
+  tokenPrices: async (mints: string[]) => {
+    const r = await cg.tokenPrices(mints, 60_000);
+    const out: Record<string, number> = {};
+    for (const [mint, v] of Object.entries(r.data?.attributes?.token_prices ?? {})) {
+      const n = Number(v);
+      if (v != null && Number.isFinite(n) && n > 0) out[mint] = n;
+    }
+    return out;
+  },
 };
 const DEMO_DIR = fileURLToPath(new URL("../../web/dist-demo", import.meta.url));
 const app = createApp(db, { domain: new URL(publicUrl).host, uri: publicUrl, now: Date.now }, live, {

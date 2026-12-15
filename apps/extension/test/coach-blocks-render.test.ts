@@ -100,7 +100,8 @@ async function demoTurn(turn: CoachTurn) {
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(turn), { status: 200 })));
   await act(async () => root.render(createElement(DemoCoach, { coachUrl: "http://demo.invalid/coach" })));
   await settle();
-  await click(button(/Explain my record/));
+  await click(button(/^Ideas$/));
+  await click([...host.querySelectorAll("[role=menuitem]")].find((b) => /Explain my record/.test(b.textContent ?? "")) as HTMLElement);
 }
 
 describe("demo: 'Explain my record'", () => {
@@ -147,11 +148,11 @@ describe("demo: 'Explain my record'", () => {
     await act(async () => root.unmount());
   });
 
-  it("badges use the always-dark colours on the demo page", async () => {
+  it("badges use the design system's pattern colour (dark on the demo page via .tilt-dark)", async () => {
     await demoTurn(EXPLAIN);
     const pill = [...host.querySelectorAll("[data-tile=T1] span")].find((s) => s.textContent === "pattern")!;
-    expect(pill.className).toContain("text-amber-300");
-    expect(pill.className).not.toContain("dark:");
+    // One class string for light and dark: `dark:` also covers the always-dark demo (theme.css).
+    expect(pill.className).toContain("dark:text-violet-300");
     await act(async () => root.unmount());
   });
 });
@@ -165,7 +166,8 @@ describe("suggestions in the popup", () => {
     });
     await act(async () => root.render(createElement(Coach)));
     await settle();
-    await click(button(new RegExp(COACH_CHIPS[0])));
+    await click(button(/^Ideas$/));
+    await click([...host.querySelectorAll("[role=menuitem]")].find((b) => b.textContent === COACH_CHIPS[0]) as HTMLElement);
   }
 
   it("'Make this a rule' opens the existing rule card (Confirm saves it); 'Not now' dismisses the other", async () => {
@@ -191,7 +193,8 @@ describe("suggestions in the popup", () => {
     expect(row.className).toMatch(/snap-x/);
     expect(row.className).toMatch(/overflow-x-auto/);
     expect(row.className).toMatch(/@lg:grid-cols-2/);
-    expect(host.querySelector("[data-suggestion]")!.className).toMatch(/dark:/);
+    // Semantic tokens: one class works in light and dark.
+    expect(host.querySelector("[data-suggestion]")!.className).toMatch(/bg-surface/);
     await act(async () => root.unmount());
   });
 

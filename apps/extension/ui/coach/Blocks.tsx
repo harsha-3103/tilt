@@ -9,6 +9,7 @@ import { useState, type ReactNode } from "react";
 import { relativeAgo } from "@tilt/core/relative-time";
 import type { ActivityItem, CoachBlock, CoachCard, FindingsBlock, RuleActivityBlock, SnapshotBlock, Suggestion, SuggestionsBlock } from "@tilt/core/coach-types";
 import { OUTCOME } from "../cards";
+import { TONE } from "../kit";
 import { ReplayChart } from "../record/ReplayChart";
 import { BADGE_PILL, FINDING_BADGE } from "../record/badges";
 import type { Tone } from "./CoachChat";
@@ -89,7 +90,7 @@ function FindingsGrid({ b, t, tone }: BlockProps & { b: FindingsBlock }) {
                 data-focus={focus || undefined}
                 aria-expanded={isOpen}
                 onClick={() => setOpen(isOpen ? null : x.id)}
-                className={`flex h-full w-full flex-col items-start gap-1 rounded-lg border p-2 text-left ${focus ? "border-accent-500 ring-1 ring-accent-500" : tone === "demo" ? "border-zinc-800" : "border-zinc-200 dark:border-zinc-800"}`}
+                className={`flex h-full w-full flex-col items-start gap-1 rounded-lg border p-2 text-left transition-colors duration-150 ${focus ? "border-accent-500 ring-1 ring-accent-500" : "border-line hover:border-line-strong"}`}
               >
                 <span className="text-[13px] font-medium leading-tight">{cap(x.name)}</span>
                 <span className={`${BADGE_PILL} ${FINDING_BADGE[x.badge][tone === "demo" ? "dark" : "auto"]}`}>{x.badge}</span>
@@ -111,7 +112,7 @@ function FindingsGrid({ b, t, tone }: BlockProps & { b: FindingsBlock }) {
 
 const VERDICT = { remind: "Reminded you", pause: "Paused you", block: "Blocked" } as const;
 const CHOICE = { proceeded: "you traded anyway", cancelled: "you didn't trade", released: "you went ahead" } as const;
-const CHANGE = { create: "Rule added", tighten: "Rule made stricter", loosen: "Rule loosened", disable: "Rule turned off" } as const;
+const CHANGE = { create: "Rule added", tighten: "Rule made stricter", loosen: "Rule loosened", disable: "Rule turned off", enable: "Rule turned back on", delete: "Rule deleted" } as const;
 
 function Activity({ b, t, now = Date.now() }: BlockProps & { b: RuleActivityBlock }) {
   return (
@@ -131,7 +132,7 @@ function Activity({ b, t, now = Date.now() }: BlockProps & { b: RuleActivityBloc
 }
 
 function ActivityRow({ x, t, now }: { x: ActivityItem; t: Tone; now: number }) {
-  const dot = x.kind === "verdict" ? OUTCOME[x.verdict].dot : "bg-zinc-400";
+  const dot = x.kind === "verdict" ? OUTCOME[x.verdict].dot : TONE.neutral.dot;
   const head = x.kind === "verdict" ? `${VERDICT[x.verdict]} · ${CHOICE[x.choice]}` : CHANGE[x.change];
   return (
     <li className="flex gap-2">

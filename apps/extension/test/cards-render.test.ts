@@ -87,7 +87,7 @@ describe("Blocked and Reminder cards", () => {
     expect(text).toContain(`Now: ${ITEM.reason}`);
     expect(text).toContain(RECEIPT);
     expect(button("OK")).toBeTruthy();
-    expect(host.querySelector(".text-red-400")?.textContent).toBe("Blocked");
+    expect(host.querySelector(".dark\\:text-red-400")?.textContent).toBe("Blocked");
   });
 
   it("Reminder: sky header, and says the trade goes ahead", () => {

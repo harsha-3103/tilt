@@ -18,15 +18,30 @@ export type RuleDraft = Omit<Rule, "id" | "createdAt" | "updatedAt">;
  */
 export interface CoachCard {
   id: string;
-  kind: "new" | "tighten";
-  /** For "tighten": the rule this replaces, and its sentence today. */
+  /**
+   * new      a rule to add
+   * tighten  replace an active rule with a stricter one (old -> new on one card)
+   * delete   delete an active rule (`replacesRuleId`); Confirm deletes it, logged with the trader's words
+   */
+  kind: "new" | "tighten" | "delete";
+  /** For "tighten" and "delete": the rule this replaces or deletes, and its sentence today. */
   replacesRuleId?: string;
   oldReadback?: string;
   rule: RuleDraft;
   /** Outcomes the trader may pick, weakest first. Never more than `ceiling`. */
   options: Outcome[];
-  /** What's selected when the card appears: always the weakest option (pause/block never pre-selected). */
+  /**
+   * What's selected when the card appears. Set from the trader's own words when they are clear
+   * ("never let me" -> block, "slow me down" -> pause, "remind me" -> remind), still capped by the
+   * policy; otherwise the weakest option. The trader can change it before Confirm.
+   */
   selected: Outcome;
+  /** Several delete cards for one request ("which one?"): this card's number, from 1. */
+  number?: number;
+  /** For "new": active rules that test the same thing on the same actions (the coach offers to replace them). */
+  overlaps?: { ruleId: string; readback: string }[];
+  /** Why the card opened on `selected`: the trader's words that set it. Absent = the default (weakest). */
+  intent?: { outcome: Outcome; words: string };
   /** The strongest outcome the policy allows for these facts. */
   ceiling: Outcome;
   /** The AI asked for more than the ceiling, so the card was capped. */
@@ -79,7 +94,15 @@ export const STARTER_QUESTIONS = [
 export type StarterKey = (typeof STARTER_QUESTIONS)[number]["key"];
 export type StarterAnswers = Partial<Record<StarterKey, string | number>>;
 
-/** Suggested-question chips (demo page and popup). */
+/** The coach's "Ideas" drop-up (popup, side panel, demo): a mix for new and experienced traders. */
+export const COACH_IDEAS = [
+  "Explain my record",
+  "What should my first rules be?",
+  `Why does ${APP_NAME} flag my cooldown?`,
+  "Show my worst trade",
+] as const;
+
+/** Suggested questions used by tests and the demo coach's scripted turns. */
 export const COACH_CHIPS = [
   "Explain my record",
   `Why does ${APP_NAME} flag my cooldown?`,
@@ -128,7 +151,7 @@ export interface FindingsBlock {
 /** One thing a rule did in the activity window, or one change to a rule. `at` in ms: shown relatively. */
 export type ActivityItem =
   | { kind: "verdict"; at: number; verdict: "remind" | "pause" | "block"; rule: string; choice: "released" | "cancelled" | "proceeded" }
-  | { kind: "change"; at: number; change: "create" | "tighten" | "loosen" | "disable"; rule: string };
+  | { kind: "change"; at: number; change: "create" | "tighten" | "loosen" | "disable" | "enable" | "delete"; rule: string };
 
 export interface RuleActivityBlock {
   type: "rule_activity";

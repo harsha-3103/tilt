@@ -9,6 +9,7 @@ import { FROM_BRIDGE, FROM_DOORWAY, JUP_MATCHES, type BridgeMessage, type Doorwa
 import { localDay } from "../lib/exit-note";
 import { cardReceipt, firedViews } from "../lib/fired";
 import { unlockedText } from "../lib/labels";
+import { uncheckedNote } from "../lib/unchecked";
 import { PassBook } from "../lib/pass";
 import { applySigned } from "../lib/positions";
 import { verdictReport, worthReporting, type Choice } from "../lib/verdict-report";
@@ -50,7 +51,7 @@ export default defineContentScript({
 
     // ---- verdict reports (the background POSTs them to /v1/verdicts) ----
     const report = (d: Decision, decidedAt: number, choice: Choice, reason?: string) => {
-      if (worthReporting(d)) post({ source: FROM_DOORWAY, type: "verdict", report: verdictReport(d, choice, decidedAt, reason) });
+      if (worthReporting(d)) post({ source: FROM_DOORWAY, type: "verdict", report: verdictReport(d, choice, decidedAt, reason, uncheckedNote(d, ctx)?.skipped) });
     };
     // A Slow down card waiting for the trader. If they never answer it (a new request replaces
     // the card, or they leave the page), it's recorded as cancelled: the trade didn't happen.
@@ -85,11 +86,14 @@ export default defineContentScript({
       }
       // "released" = handed to the wallet. The trader may still reject it in Phantom.
       report(d, now, "released");
+      // Never silent: a trade let through without every rule checked says so (lib/unchecked.ts).
+      const unchecked = uncheckedNote(d, ctx);
+      if (unchecked) log(`not fully checked: ${unchecked.text}`, unchecked.skipped);
       if (d.kind === "remind") {
         const items = fired(d.results, "remind");
-        showCard({ kind: "remind", at: lastClick, items, receipt: receipt(items) });
+        showCard({ kind: "remind", at: lastClick, items, receipt: receipt(items), note: unchecked?.text });
       }
-      else if (d.kind === "unreadable") showCard({ kind: "toast", text: `${APP_NAME} couldn't read this trade. It goes ahead unchecked.` });
+      else if (unchecked) showCard({ kind: "toast", text: unchecked.text });
       // An exit or a tighter stop: a small friendly note, never a card, and only once a day.
       else if (d.kind === "pass" && d.txs.length > 0 && d.txs.every((t) => t.class === "reduces_only")) maybeExitNote();
 

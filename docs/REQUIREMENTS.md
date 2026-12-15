@@ -84,6 +84,14 @@
 - Name stays Tilt for now; keep it in ONE constants file (APP_NAME) so a rename is quick.
 - Schedule: build + debug everything by night of 14 Dec. 15 Dec = no new features: deep check of every stage, UI polish, README, demo video, submit by evening IST.
 
+## Decisions (16 Dec, after the 15 Dec "rules not enforced" bug)
+- Root cause: USDC-paid opens (pre-swap) had unknown collateral -> unknown leverage -> leverage rules skipped silently. Fixed in core (paidValueUsd); token prices by mint from CoinGecko onchain as a fallback.
+- Never silent: a trade let through without every applicable rule checked shows a note on jup.ag; verdicts record skipped rules.
+- Card strength from the trader's own words (block / pause / remind), capped by policy, Confirm still required. Replaces "pause/block never pre-selected".
+- Rules can be disabled (reversible), turned back on, or deleted (real delete; the change log keeps the old rule + reason). The coach can propose delete / replace cards; nothing changes without Confirm.
+- No Demo mode in the extension; the demo lives only on the website's /demo.
+- "What it checks": all 20 listed facts are computed at the click (test: packages/core/test/what-it-checks.test.ts); none removed.
+
 ## Open to-dos
 - Claim CoinGecko Analyst key.
 - Get current Jupiter Perps IDL for args of closePositionRequest3 / instantDecreasePosition2.

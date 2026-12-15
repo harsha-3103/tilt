@@ -15,6 +15,8 @@ const VerdictBody = z
     fired: z
       .array(z.object({ ruleId: z.string(), then: z.enum(OUTCOMES), reason: z.string(), traderWords: z.string() }))
       .max(VERDICT_LIMITS.fired),
+    /** Rules that applied but were skipped for missing data (the doorway told the trader). Older extensions leave it out. */
+    skipped: z.array(z.object({ ruleId: z.string().max(200), reason: z.string().max(300) })).max(VERDICT_LIMITS.fired).optional(),
     /** released = went to the wallet; cancelled = trader closed the card; proceeded = Proceed with a reason. */
     choice: z.enum(["released", "cancelled", "proceeded"]),
     reason: z.string().trim().max(VERDICT_LIMITS.reasonChars).optional(),
@@ -42,6 +44,7 @@ export function verdictRoutes(db: Db) {
         verdict: v.verdict,
         actions: v.actions,
         fired: v.fired,
+        skipped: v.skipped?.length ? v.skipped : null,
         choice: v.choice,
         reason: v.reason,
         txSignature: v.txSignature,

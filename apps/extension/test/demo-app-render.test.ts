@@ -5,7 +5,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SCENARIOS } from "../lib/demo-page/scenarios";
+import { SCENARIO_CATEGORIES, SCENARIOS } from "../lib/demo-page/scenarios";
 import { OUTCOME } from "../ui/cards";
 
 const { DemoApp, DEMO_BANNER, DEMO_HERO, DEMO_HERO_BUTTON, DEMO_STEPS } = await import("../ui/demo/DemoApp");
@@ -45,9 +45,10 @@ describe("demo page", () => {
   });
 
   it("every scenario shows its outcome badge before any click", () => {
-    for (const s of SCENARIOS) {
-      const b = button(s.title)!;
-      expect(b.textContent).toContain(OUTCOME[s.expected].label);
+    // One shelf at a time: open each category, then every scenario on it shows its badge.
+    for (const c of SCENARIO_CATEGORIES) {
+      act(() => button(c)!.click());
+      for (const s of SCENARIOS.filter((x) => x.category === c)) expect(button(s.title)!.textContent).toContain(OUTCOME[s.expected].label);
     }
   });
 

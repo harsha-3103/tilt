@@ -8,7 +8,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { COACH_CHIPS, COACH_RESTING, type CoachCard, type CoachMessage, type CoachTurn } from "@tilt/core/coach-types";
+import { COACH_CHIPS, COACH_IDEAS, COACH_RESTING, type CoachCard, type CoachMessage, type CoachTurn } from "@tilt/core/coach-types";
 import { backtestRule, type PastTrade, type ReplayChart } from "@tilt/core";
 import { DEMO_PAGE_RULES } from "@tilt/core/demo-rules";
 import HISTORY from "@tilt/core/demo/history.json";
@@ -68,8 +68,12 @@ afterEach(() => {
 });
 
 const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 20))));
+/** Opens the "Ideas" drop-up and taps the idea matching `label`. */
 async function sendChip(label: RegExp) {
-  const chip = [...host.querySelectorAll("button")].find((b) => label.test(b.textContent ?? ""));
+  const ideas = [...host.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Ideas");
+  expect(ideas, "Ideas button").toBeTruthy();
+  await act(async () => ideas!.click());
+  const chip = [...host.querySelectorAll("[role=menuitem]")].find((b) => label.test(b.textContent ?? "")) as HTMLElement | undefined;
   expect(chip, `chip ${label}`).toBeTruthy();
   await act(async () => chip!.click());
   await settle();
@@ -92,7 +96,7 @@ describe("CoachChat renders without errors in both homes", () => {
     expect(host.textContent).toContain("Remind me if I open a trade within 15 minutes of a loss.");
     expect(host.textContent).toContain("Would have fired on 17"); // the card's backtest
 
-    await sendChip(/Explain my record/i); // a follow-up chip: the chat already has messages
+    await sendChip(/Explain my record/i); // from the Ideas drop-up
     expect(host.textContent).toContain("Here it is again.");
     expect(host.querySelectorAll("figure")).toHaveLength(2);
 
@@ -277,28 +281,31 @@ describe("CoachChat reveal and reduced motion", () => {
   });
 });
 
-describe("CoachChat chips", () => {
-  it("starter chips only while the chat is empty; after a reply, at most 2 follow-ups that fit", async () => {
-    vi.stubGlobal("fetch", okFetch()); // TURN has a rule card and a replay
+describe("CoachChat ideas", () => {
+  it("no chips in the chat: the Ideas drop-up offers 4 questions, and closes after one is asked", async () => {
+    vi.stubGlobal("fetch", okFetch());
     await mountDemo();
-    const chipTexts = () => [...host.querySelectorAll("button")].map((b) => b.textContent ?? "").filter((x) => !/Send|Confirm|Not now|Jump/.test(x) && x.length > 3 && !/^(Remind|Pause|Block)$/.test(x));
-    expect(chipTexts().length).toBeGreaterThanOrEqual(4); // the starter chips
-
-    await sendChip(/cooldown/i);
-    const after = chipTexts();
-    expect(after.length).toBeLessThanOrEqual(2);
-    expect(after.length).toBeGreaterThan(0);
-    expect(after).not.toContain(COACH_CHIPS[1]); // already asked
+    expect(host.querySelectorAll("[role=menuitem]")).toHaveLength(0); // closed: nothing in the chat area
+    const ideas = [...host.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Ideas")!;
+    await act(async () => ideas.click());
+    expect([...host.querySelectorAll("[role=menuitem]")].map((b) => b.textContent)).toEqual([...COACH_IDEAS]);
+    await act(async () => ([...host.querySelectorAll("[role=menuitem]")].find((b) => /cooldown/i.test(b.textContent ?? "")) as HTMLElement).click());
+    await settle();
+    expect(host.querySelectorAll("[role=menuitem]")).toHaveLength(0);
     await act(async () => root.unmount());
     vi.unstubAllGlobals();
   });
 
-  it("no follow-up chips after 'Coach is resting'", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 503 })));
+  it("a rule card is short: one sentence, strength picker, Confirm; Details opens the rest", async () => {
+    vi.stubGlobal("fetch", okFetch());
     await mountDemo();
     await sendChip(/cooldown/i);
-    expect(host.querySelector("[data-testid=coach-resting]")).toBeTruthy();
-    expect([...host.querySelectorAll("button")].some((b) => /rule|record|leverage|Friday/i.test(b.textContent ?? ""))).toBe(false);
+    const details = [...host.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Details")!;
+    expect(details.getAttribute("aria-expanded")).toBe("false");
+    expect(host.querySelector("[role=radiogroup]")).toBeTruthy();
+    expect([...host.querySelectorAll("button")].some((b) => b.textContent?.trim() === "Confirm")).toBe(true);
+    await act(async () => details.click());
+    expect(details.getAttribute("aria-expanded")).toBe("true");
     await act(async () => root.unmount());
     vi.unstubAllGlobals();
   });

@@ -1,7 +1,7 @@
 // The doorway's full decision on REAL Jupiter transactions, with the demo rules and context.
 import { describe, expect, it } from "vitest";
 import { RuleSchema, type Rule } from "@tilt/core";
-import { DEMO_RULES, demoContext } from "../lib/demo";
+import { DEMO_RULES, testContext as demoContext } from "./helpers/context";
 import { decide, pauseRuleIds } from "../lib/decide";
 import { PassBook } from "../lib/pass";
 import { loadFixture, toBytes } from "../../../packages/core/test/helpers/fixtures";

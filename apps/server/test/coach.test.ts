@@ -126,7 +126,7 @@ describe("context", () => {
     expect(b[0]).toBe(STABLE_SYSTEM);
     expect(STABLE_SYSTEM.cache_control).toEqual({ type: "ephemeral" });
     expect(STABLE_SYSTEM.text).not.toMatch(/202\d-\d\d-\d\d/); // no dates in the cached part
-    expect(TOOLS.map((t) => t.name)).toEqual(["show_snapshot", "show_findings", "show_rule_activity", "suggest", "propose_rule", "show_replay", "cant_track"]);
+    expect(TOOLS.map((t) => t.name)).toEqual(["show_snapshot", "show_findings", "show_rule_activity", "suggest", "propose_rule", "propose_delete", "show_replay", "cant_track"]);
   });
 
   it("no key, no model: the coach rests", () => {
@@ -220,7 +220,8 @@ describe("one turn", () => {
     const { model, run } = turn([{ text: "Here's a cap.", tools: [{ name: "propose_rule", input: leverageRule(10, "block") }] }, { text: "Tap Confirm to save it." }], { userText: "Block me above 10x leverage" });
     const r = await run;
     expect(r.cards).toHaveLength(1);
-    expect(r.cards[0]).toMatchObject({ selected: "remind", options: ["remind", "pause", "block"] });
+    // "Block me" in the trader's own words: the card opens on block (still needs Confirm).
+    expect(r.cards[0]).toMatchObject({ selected: "block", options: ["remind", "pause", "block"], intent: { outcome: "block", words: "block me" } });
     expect(r.reply).toBe("Here's a cap.\n\nTap Confirm to save it.");
     const results = model.calls[1]!.messages.at(-1)!.content as { content: string; is_error: boolean }[];
     expect(results[0]).toMatchObject({ is_error: false, content: expect.stringContaining("Not saved until they tap Confirm") });

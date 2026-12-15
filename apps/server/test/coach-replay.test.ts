@@ -57,6 +57,7 @@ describe("demo coach: show_replay", () => {
     expect(req.tools.map((x) => x.name)).toContain("show_replay");
   });
 
+  // Several PGlite databases in one test: past vitest's 5 s default when the whole suite runs in parallel.
   it("an inconsistent, unknown or made-up id is refused: no chart, and the AI is told why", async () => {
     for (const id of [INCONSISTENT, "nope", "SOL-long-2099-01-01T00:00-0000"]) {
       const { turn, model } = await demo(show(id));
@@ -64,7 +65,7 @@ describe("demo coach: show_replay", () => {
       const result = JSON.stringify(model.calls[1]!.messages.at(-1));
       expect(result).toContain("Not shown");
     }
-  });
+  }, 20_000);
 
   it("one replay per reply", async () => {
     const ids = DEMO_REPLAYABLE.find((g) => g.test === "T1")!.trades.map((x) => x.episodeId);

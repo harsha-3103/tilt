@@ -418,7 +418,7 @@ Read first: `doRefresh` and `status` in `apps/extension/entrypoints/background.t
 
 **How data flows.** The AI calls `suggest` → `blocks.ts` builds the rule from a fixed template per fact (for example, a cooldown uses the record test's own 15 minutes), runs it through the same `buildCard` checks as `propose_rule`, and writes the reason from the matching finding → the route adds the backtest and the example chart → signed in, the card is stored as a normal proposal (so Confirm saves the STORED copy) and the blocks are stored on the message (`coach_messages.blocks`, migration 0006; example charts are rebuilt when the history loads, not stored).
 
-**Read first.** `apps/server/src/coach/blocks.ts` (one builder per block), then `apps/extension/ui/coach/Blocks.tsx` (how each block is drawn). Badge colours live in one place: `ui/record/badges.ts` (pattern = amber like a pause, early sign = sky like a reminder, the rest grey). Tests: `apps/server/test/coach-visual.test.ts` and `apps/extension/test/coach-blocks-render.test.ts`.
+**Read first.** `apps/server/src/coach/blocks.ts` (one builder per block), then `apps/extension/ui/coach/Blocks.tsx` (how each block is drawn). Badge colours live in one place: `ui/record/badges.ts`, built from the design system's tones (since ui-v2: pattern = violet, early sign = orange, the rest grey). Tests: `apps/server/test/coach-visual.test.ts` and `apps/extension/test/coach-blocks-render.test.ts`.
 
 **Change it yourself.** To add a suggestion for another fact, add it to `SUGGEST_FACTS` and give it a case in `template()` in `blocks.ts` (its rule and its title). To allow three sentences instead of two, change `COACH_MAX_SENTENCES`.
 
@@ -433,3 +433,180 @@ Read first: `doRefresh` and `status` in `apps/extension/entrypoints/background.t
 **Read first.** `apps/server/src/coach/starter-pack.ts`, then `apps/extension/ui/coach/StarterPack.tsx`. Tests: `apps/server/test/starter-pack.test.ts`, `apps/extension/test/starter-pack-render.test.ts`.
 
 **Change it yourself.** Edit an entry in `STARTER_PACK` (its rule, strength or why line), for example the 2% in `risk-2pct`. The tests check every entry still builds.
+
+## One design system (ui-v2, item 0)
+
+**What it does.** Every screen (popup, side panel, the cards on jup.ag, coach, record, replay, demo page, Connect page) now draws from the same small set of tokens and components, so it all looks and moves like one app.
+
+**Tokens** live in `apps/extension/ui/theme.css`: one accent (indigo), neutral greys, a type scale (12/13/14/16/20/28 px: `text-xs`, `text-body`, `text-sm`, `text-base`, `text-xl`, `text-display`), one easing curve (`ease-tilt`) and two speeds (150 ms, 220 ms). Colours are *semantic*: `bg-canvas`, `bg-surface`, `bg-sunken`, `border-line`, `text-ink`, `text-muted`, `text-faint`. Each one is a CSS variable whose value swaps in dark mode, so you write ONE class instead of `bg-white dark:bg-zinc-900`. Inside an element with the class `tilt-dark` the dark values always apply (the jup.ag cards and the demo page), and Tailwind's `dark:` variant also switches on there (the `@custom-variant dark` at the top of theme.css).
+
+**Status colours** live in `apps/extension/ui/kit/tone.ts`: Remind sky, Pause amber, Block red, Allowed green, pattern violet, early sign orange. Each tone gives a text, dot, pill, ring and stroke class. `VERDICT` and `STRENGTH` map checker outcomes and rule strengths to a tone and a word.
+
+**Components** live in `apps/extension/ui/kit/` (import from `ui/kit`): `Button` (primary / secondary / quiet / danger, with a pressed scale and a `busy` spinner that keeps the width), `IconButton`, `CloseButton`, `Pill`, `Card`, `SectionLabel`, `Note` (info / warn / error / ok), `Skeleton`, `Empty`, `ErrorState`, `ChartFrame`, `Disclosure` and `ExpandRow` (they animate open with a CSS grid trick, no measuring), `Tabs` (a sliding highlight; arrow keys work), `Menu` (the "⋯" menu, with a switch item). Under "reduce motion" nothing animates.
+
+**How data flows.** Nothing new: this is looks only. Older names (`OUTCOME` in cards.tsx, `TONES` in the coach, `FINDING_BADGE`, the replay chart's `tone`) still exist but are now built from the tones, so both variants are the same class strings.
+
+**Read first.** `ui/theme.css` (top comment), then `ui/kit/index.ts`.
+
+**Change it yourself.** To change the accent colour, edit the `--color-accent-*` values in theme.css. To make dark mode a little lighter, change `--tilt-surface` in the two dark blocks.
+
+## The extension shell and the side panel (ui-v2, item 1)
+
+**What it does.** The popup is now 420 px wide (up to 600 px tall, then it scrolls). Every tab shares one header: the tilted-T logo on the left; on the right a side-panel button, the "⋯" menu (Demo mode and the demo page live here now) and Sign out. The same app also opens in Chrome's **side panel**, full height, so the coach and replays get room.
+
+**How data flows.** `entrypoints/sidepanel/main.tsx` renders the very same `<Popup>` with `place="sidepanel"`. `ui/app/Shell.tsx` draws the header and shares `place` through `PlaceContext` (the Coach tab reads it to size the chat). The side-panel button calls `chrome.sidePanel.open()` for this window and closes the popup; Chrome only allows that straight from a click, so the window id is looked up when the popup opens. The manifest gained the `sidePanel` permission (no install warning).
+
+**Preview without the extension.** `pnpm --filter web preview:ui` opens http://localhost:5199 with the real popup and a fake background (`apps/web/preview/browser-mock.ts`, the demo trader's made-up data). Add `?place=sidepanel&w=360`, `?state=signedout|norules|loading`, or `?dark=1`.
+
+**Read first.** `apps/extension/ui/app/Shell.tsx`.
+
+**Change it yourself.** The popup's size is the `frame` line in `Shell.tsx` (`w-[420px] max-h-[600px]`).
+
+## The Status tab, redesigned (ui-v2, item 2)
+
+**What it does.** Less to read, more at a glance. From the top: a hero ("Protected · 5 rules active" with a shield; with 0 rules the starter pack takes its place), a **Today** strip (trades checked today, and how many were reminded / paused / blocked), the **last action** ("Blocked a stop move on SOL · about 2 days ago"), **Market conditions** as one line ("Extreme fear · BTC volatility high") that opens to SOL / ETH / BTC with the CoinGecko credit, **What it checks**, and a footer with your wallet (tap to copy) and "Synced 10 s ago".
+
+**How data flows.** Two small, read-only additions:
+- `GET /v1/record/activity?tz=…` (`apps/server/src/routes/record.ts`) counts rows in the `verdicts` table: today (your time zone), the newest remind/pause/block, and per rule how often it fired in the last 30 days. The counting is a pure function, `summarizeActivity` in `apps/server/src/services/activity.ts`. Nothing is written. Popup → background (`{ type: "record", call: { kind: "activity" } }`) → server. In Demo mode the background answers with made-up numbers (`DEMO_ACTIVITY` in `lib/demo.ts`).
+- The market line comes from data the background already has after a sync (the CoinGecko weather per asset and fear & greed). `serverConditions()` in `background.ts` puts it on `Status.conditions`; `lib/conditions.ts` turns it into words.
+
+**Read first.** `apps/extension/entrypoints/popup/StatusTab.tsx`.
+
+**Change it yourself.** The verb on the last-action line is `LAST_VERB` in StatusTab.tsx. The 30-day window is `ACTIVITY_WINDOW_MS` in `services/activity.ts`.
+
+## The Record tab: My rules | My trades (ui-v2, item 3)
+
+**What it does.** Two sub-tabs. **My rules**: a summary line ("6 rules · 2 block · 3 pause · 1 remind"), then one row per rule with a coloured strength pill, a short title ("Cooldown 15 min after a loss") and how often it fired in the last 30 days. Tap a row to see the full sentence and its backtest. **My trades**: one row per closed trade with asset and side, date, the price move in your direction (+ the dollar result), a "severe loss" or "liquidated" badge, and a tiny line (entry → exit solid, the 72 h after you left dotted) with "+x% since you left". Tap a row for the chart; **Watch replay** plays it. In the side panel it plays in place; in the popup it opens the side panel on that trade.
+
+**How data flows.** Three additive, read-only fields from `apps/server/src/routes/record.ts`: each rule row now carries `rule` (your own rule JSON, for the strength and the title), each trade carries `movePct` (entry → exit, in your direction) and, when its price hours are already stored, `spark` (`services/spark.ts`). The spark only reads `priceHours.cached()`, which never calls CoinGecko; opening a replay still fetches missing hours once, as before, so sparklines fill in over time. The short title is code (`lib/rule-title.ts`, one line per fact), never AI. The popup hands a trade to the side panel through `chrome.storage.session` (`openTrade`), and the side panel opens the Record tab on it.
+
+**Read first.** `apps/extension/entrypoints/popup/Record.tsx`, then `ui/record/Sparkline.tsx`.
+
+**Change it yourself.** Rename a title in `TITLE` in `lib/rule-title.ts` (the test lists the demo rules' titles). To widen the sparkline, change `W` in Sparkline.tsx.
+
+## Coach: Ideas, and shorter rule cards (ui-v2, item 4)
+
+**What it does.** The suggestion chips are gone from the chat. A small **Ideas** button beside the input opens four questions (`COACH_IDEAS` in `packages/core/src/coach-types.ts`: "Explain my record", "What should my first rules be?", "Why does Tilt flag my cooldown?", "Show my worst trade"), plus "New here? Starter plan" when it's available. A rule card from the coach is now one sentence, a Remind / Pause / Block picker, and Confirm (Not now beside it). **Details** opens the before/after, the coach's one-line why and the backtest.
+
+**How data flows.** Unchanged: the sentence is still `readback()` from code for the strength you pick, and nothing is saved until Confirm.
+
+**Read first.** `Ideas` and `RuleCard` in `apps/extension/ui/coach/CoachChat.tsx`.
+
+**Change it yourself.** Edit `COACH_IDEAS` to change the four questions (the product name comes from APP_NAME).
+
+## The demo page: a scenario library (ui-v2, item 5)
+
+**What it does.** "Try a trade" is now a library with five shelves: **Revenge & tilt**, **Risk & size**, **Stops**, **Market conditions**, **Exits (always allowed)**. There are 11 real-life scenarios, and each shows its outcome badge before you click. Four are new: *third trade after 2 losses today*, *3x your usual size*, *chase a fast pump*, *open in high volatility and extreme fear*. The page now follows your light/dark setting like the rest of the app (the cards on it stay dark), uses the same tokens with fewer borders, and the coach box starts at half the screen and grows with the conversation.
+
+**How data flows.** Same as before: each scenario builds a REAL Jupiter transaction (from the bundled fixtures, amounts patched) and runs it through the same `decide()` the doorway uses. The new ones change only the made-up account around the trade (`DemoSetup` in `lib/demo-page/scenarios.ts` gained `today`, `previousOpenings`, `sol60mAgo`, `solWeather`), and each has a demo-only rule in `DEMO_SCENARIO_RULES` (`packages/core/demo/rules.ts`), kept apart from the demo trader's six so the demo coach is unchanged.
+
+**Not in yet.** "Cancel your only stop" and "partial close" need transaction fixtures the demo doesn't bundle yet (`packages/core/demo/txs.json` has open, move-stop, set-stop and close).
+
+**Read first.** `SCENARIOS` in `lib/demo-page/scenarios.ts`, then `Library` in `ui/demo/DemoApp.tsx`.
+
+**Change it yourself.** Add a scenario: copy one entry in `SCENARIOS`, give it a `category`, and run `pnpm test`. The demo-page test checks every scenario gives its `expected` badge through the real checker.
+
+## Replay chart polish (ui-v2, item 6)
+
+**What it does.** Labels, price tags and axis text stay 11-12 px whether the chart is in the 420 px popup, a wide side panel or the demo page. Only the plot itself stretches. The fill under the price line is lighter.
+
+**How it works.** The chart used to draw on a fixed 360 × 200 canvas that the browser scaled up, text included. Now it measures its own width (`ResizeObserver`) and uses that as the canvas size, so one SVG unit is one screen pixel. `layout(width)` in `ui/record/ReplayChart.tsx` returns the sizes (height is about 60% of the width, between 220 and 340 px). Label sizes are `FS` (11) and `FS_CHIP` (12).
+
+**Change it yourself.** To make the chart taller, change the `0.6` in `layout()`. For an even lighter fill, lower `stopOpacity={0.1}`.
+
+## UI v2 small fixes (presentation only)
+
+**What changed.** (1) `us_market_open` has `hidden: true` in `packages/core/src/facts/catalog.ts`: still computed and still valid in a saved rule, but not listed under "What it checks" and not offered by the coach. (2) Stored words like `extreme_fear` show as "Extreme fear" (`formatValue` in the catalog, `sentence()` in `lib/conditions.ts`). (3) Status tab: no checks today shows "No trades today"; the "last action" row only exists if Tilt has ever acted. (4) Trade rows show "−0.2% · −$0.01".
+
+**Replay chart.** After the exit, the words follow what the move meant for your POSITION, not the price direction (`exitVerdict`, `sinceLeftText`, `markLabels` in `packages/core/src/engine/trade-replay.ts`): the price went against you = green "your exit avoided it"; it went your way = amber "you'd have gained" (never red). Entry and Exit tags that sit close merge into one ("Entry = Exit 55.28"); the stop always keeps its own tag, even after the exit; the current-price tag is the first to give way. Peak/trough labels are placed by `placeLabel` in `ui/record/ReplayChart.tsx`: on the side away from the line, 6 px clear of it and of each other, with a thin leader line, and a shorter wording when there's no room. A trade that closed today with no later prices says "Closed today · the after-exit view fills in over the next 72 h".
+
+**Read first.** `placeLabel` and `exitVerdict`.
+
+**Change it yourself.** The gap between labels and the line is `LABEL_GAP` (6) in `ReplayChart.tsx`; the room above and below the price range is the `0.2` in `padY`.
+
+## Rules-critical 1: leverage on opens paid in USDC
+
+**What was wrong (15 Dec).** When you open a SOL long paying in USDC, Jupiter sends three instructions: `setTokenLedger`, `instantIncreasePositionPreSwap` (USDC → SOL inside the pool), `instantIncreasePosition`. The custody accounts that say which token you paid are kept in an address lookup table, which the doorway can't read without a network call. So the collateral came out unknown, leverage was unknown, and every leverage rule was skipped without a word. Your real 11.8x open went through a 2x block rule that way.
+
+**How it works now.** `paidValueUsd` in `packages/core/src/adapters/jupiter/markets.ts`. The pre-swap carries `amountIn` (what you paid, in an unknown token) and `minAmountOut` (the least it may give back, in the position's collateral token, which we DO know from the position address). `minAmountOut × price` is a floor on what you paid. We value `amountIn` as each pool token in turn: the right one lands just above the floor (within 20% slippage), the wrong ones miss by 100x or more (different decimals or price). If all the tokens that fit agree on the dollar value (USDC, USDT and JUPUSD always do), that's the collateral; otherwise it stays unknown. Prices come from the synced context: by symbol, else by mint from CoinGecko onchain (`tokenPrices` in `/v1/context`, only fetched for pool tokens with no symbol price).
+
+**Read first.** `packages/core/test/preswap.test.ts` (your two real trades from 15 Dec), then the `instantIncreasePosition` case in `normalize.ts`.
+
+**Change it yourself.** `PRE_SWAP_MAX_SLIPPAGE` (0.2) is how far below the paid value the minimum output may sit before a token stops counting as a fit.
+
+## Rules-critical 2: never silent
+
+**What it does.** If Tilt lets a trade through without checking it against every rule that applies, jup.ag now says so in a small note, e.g. *"Tilt couldn't check this trade against 1 of your rules (leverage after this trade unknown), so it was let through."* Before, that happened silently. Four cases: not connected, rules not loaded yet, a transaction we couldn't decode, and a rule skipped because a fact was unknown. A pause or block already stops the trade, so it gets no extra note. With a reminder, the note sits under the reminder.
+
+**How data flows.** The background now tells the doorway its `state` (`ok`, `signed-out` or `syncing`) instead of the old demo flag. `uncheckedNote(decision, context)` in `apps/extension/lib/unchecked.ts` picks the line. The doorway shows it, logs it, and adds the skipped rules to the verdict it reports. The server stores them in the new `verdicts.skipped` column (migration `0007_verdict_skipped.sql`: run `pnpm migrate` before deploying the server).
+
+**Also fixed.** Reconnecting the same wallet used to empty the queue of verdicts not yet sent, which is probably why the 15 Dec trades left no record. Now the queue is kept (with `queueWallet`) and is only dropped when a different wallet connects.
+
+**Read first.** `apps/extension/test/rules-critical.test.ts`: your real 11.8x open against a 2x block rule, a 3x remind rule, and each "never silent" case.
+
+**Change it yourself.** The wording of each note is in `uncheckedNote`.
+
+## Rules-critical 3: strength from your words
+
+**What it does.** When you ask the coach for a rule, the card now opens on the strength your words ask for: "never let me", "block me", "don't allow", "stop me", "prohibits" give **Block**; "slow me down" or "make me think" give **Pause**; "remind me" gives **Remind**. Anything else opens on Remind. The card shows "Strength: Block · set from your words 'never let me'" above Confirm, you can still change it, and Confirm saves exactly what is selected. The policy still caps it: market facts (volatility, mood, chase score) stop at Pause. This replaces the 15 Dec "never pre-select pause or block" policy (owner's decision, 16 Dec).
+
+**How data flows.** CODE reads your words, not the AI: `intentStrength(text)` in `apps/server/src/coach/policy.ts` finds the first clear phrase. `buildCard(..., intent)` in `proposals.ts` picks the strongest allowed option up to it (`pickOption`), and the card carries `intent` so the popup can say why.
+
+**Read first.** `apps/server/test/intent.test.ts` (your own 15 Dec sentences are in it).
+
+**Change it yourself.** Add a phrase to the `INTENT` list in `policy.ts` and a line to the test.
+
+## Rules-critical 4: Disable and Delete in My rules
+
+**What it does.** Record → My rules lists every rule, including the ones you turned off ("Off", crossed out). Open a rule to see **Disable** (or **Turn back on**) and **Delete**. Disable and Delete open a small confirm step that needs a reason of at least 10 characters. Turning a rule off is the loosening the coach watches for, so it's logged in your own words. Delete is for good. The change log keeps the old rule and your reason, because `rule_changes` no longer has a foreign key to `rules` (migration `0008`). After any change the extension syncs at once, so jup.ag follows on your next trade.
+
+**How data flows.** Popup `RuleActions` (`entrypoints/popup/Record.tsx`) → background `record` call `rule-disable` / `rule-enable` / `rule-delete` → server `POST /v1/rules/:id/disable`, `POST /v1/rules/:id/enable`, `DELETE /v1/rules/:id` (`apps/server/src/routes/rules.ts`). `deleteRule()` is shared with the coach (module 5).
+
+**Read first.** The "turn back on, and delete" tests in `apps/server/test/rules.test.ts`.
+
+**Change it yourself.** The reason length is `LOOSEN_REASON_CHARS` on the server and `RULE_REASON_CHARS` in the popup; change both together.
+
+## Rules-critical 5: the coach removes and replaces rules
+
+**What it does.** Say "remove the 3x leverage rule" and the coach shows a card: **Delete: Stop me if my leverage after the trade is above 3x…?** with **Confirm delete**. If two rules could match ("turn off my leverage rule" when you have 2x and 3x), it shows them as numbered cards and asks which. "Replace 3x with 2x" gives ONE card with the old rule crossed out → the new one. If you ask for a rule that overlaps one you already have, the coach says so: when the new rule is stricter than exactly one old rule, the card simply becomes a replace card; otherwise the card lists the overlaps and the coach offers to delete them. Nothing changes until you tap Confirm. A delete is logged with your own words from the chat.
+
+**How data flows.** The AI only names the fact and the number (`propose_delete {fact, value}`). CODE finds the rules: `buildDeleteCards` and `overlapping` in `apps/server/src/coach/proposals.ts`. Confirm goes through the same `confirmStored` as every card; a delete card calls `deleteRule` (module 4).
+
+**Read first.** `apps/server/test/coach-delete.test.ts`.
+
+**Change it yourself.** What counts as an overlap is in `overlapping()`: same fact, at least one shared action, and shared markets.
+
+## Rules-critical 6: no Demo mode in the extension
+
+**What changed.** The extension has no Demo mode switch, no made-up account or rules, and no built-in `demo.html`. On jup.ag it only ever checks your REAL rules. "Try the demo" and the ⋯ menu's "Open the demo" open the website's `/demo/` (`DEMO_URL` in `entrypoints/popup/Popup.tsx`). The demo page's code (`ui/demo`, `lib/demo-page`) stays: the website builds it.
+
+**Why.** A Demo switch left on would quietly swap your rules for made-up ones. That wasn't the cause on 15 Dec, but it's the same kind of risk: rules you saved that jup.ag doesn't use.
+
+**How.** `background.ts` lost every `demoMode` branch. On start it removes the old `demoMode` key and its caches, so an old switch can't come back. The tests' made-up trader moved to `test/helpers/context.ts`.
+
+**Read first.** The "Demo mode is gone" tests in `test/background-sync.test.ts`.
+
+## Rules-critical 7: "What it checks" honesty audit
+
+**What it is.** The Status tab lists 20 facts. `packages/core/test/what-it-checks.test.ts` runs real Jupiter transactions (a USDC-paid open, the same open with a stop, an add, a stop move) through `computeFacts` with the inputs `/v1/context` sends, and fails if any listed fact is never computed. All 20 are computed, so none was removed. Most are "sometimes unknown", for the reasons below, and the jup.ag note (module 2) now says when that happens.
+
+| Fact | Computed at the click? |
+|---|---|
+| action, side, trade size | Yes, always (from the transaction) |
+| market (asset) | Yes for SOL/ETH/BTC; unknown for a market not in `markets.ts` |
+| leverage after this trade | Sometimes unknown: needs positions synced (open vs add) and a price for the collateral; an add needs the position's collateral. USDC-paid opens fixed 16 Dec |
+| stop (has_stop) | Sometimes: needs positions synced. A stop set in a LATER request (Jupiter's usual TP/SL step) isn't seen at the open |
+| no stop at open | Opens only; same limit as above (a stop added right after still counts as "no stop at open") |
+| stop moved | Move-stop only; needs the old stop from synced positions |
+| stop widened under water | Move-stop only; needs the position and live price |
+| adding to a loser | Adds only; needs the position and live price |
+| risk % | Only when there's a stop; needs the account value |
+| capital committed % | Only without a stop; needs collateral and the account value |
+| size vs my usual | Opens only; needs at least 5 earlier openings in the record |
+| time since last losing close | Unknown until the record has a losing close |
+| chase score | Opens/adds; needs the price ~60 min ago (±3 min) and the hour's volatility (sigma) |
+| daily trading damage | Needs today's first account value and today's closed trades |
+| volatility, trend, mood | Needs the hourly weather row (warm-up hours give no value) |
+| trending | Needs the CoinGecko trending list in the last snapshot |
+
+**Change it yourself.** To hide a fact from the list, add `hidden: true` to it in `catalog.ts`; the test follows automatically.

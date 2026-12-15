@@ -1,12 +1,13 @@
 // AI tool call -> a rule card the trader can trust. Code, not the AI, decides everything here:
 //   1. the rule must pass the real RuleSchema (facts from the catalog, values in range);
 //   2. only "offered" facts (no legacy ones);
-//   3. the strength policy caps the outcome (policy.ts) and nothing strong is pre-selected;
+//   3. the strength policy caps the outcome (policy.ts); the card opens on the strength the trader's
+//      own words ask for (intentStrength), else the weakest;
 //   4. a change to an existing rule must be PROVEN tighter (compareRules); the coach never loosens;
 //   5. the sentences on the card come from readback(), so they say exactly what the checker enforces.
 import { z } from "zod";
 import { compareRules, FACTS, readback, RuleSchema, type CoachCard, type Outcome, type Rule, type RuleDraft } from "@tilt/core";
-import { isStronger, outcomesUpTo, ruleCeiling } from "./policy";
+import { isStronger, outcomesUpTo, pickOption, ruleCeiling } from "./policy";
 import { CARD_WHY_CHARS } from "../config";
 
 const Draft = RuleSchema.omit({ id: true, createdAt: true, updatedAt: true });
@@ -22,15 +23,29 @@ const asRule = (d: RuleDraft): Rule => ({ ...d, id: "card", createdAt: "2026-01-
 /**
  * @param raw     the tool call's input, untrusted
  * @param active  the trader's ACTIVE rules (a change may only target one of these)
+ * @param intent  the strength the trader's own words asked for (policy.ts intentStrength), if any
  */
-export function buildCard(raw: unknown, active: readonly Rule[], id: string): CardResult {
+export function buildCard(raw: unknown, active: readonly Rule[], id: string, intent?: { outcome: Outcome; words: string }): CardResult {
   const parsed = ProposalInput.safeParse(raw);
   if (!parsed.success) {
     const i = parsed.error.issues[0];
     return { ok: false, error: i ? `${i.path.join(".") || "input"}: ${i.message}` : "invalid rule" };
   }
   const { replacesRuleId, why, ...draft } = parsed.data;
-  const legacy = draft.if.find((c) => FACTS[c.fact].legacy);
+
+  // A new rule that overlaps active ones (same fact, same actions). Exactly one that it can provably
+  // tighten: it becomes a replace card (old -> new), so 2x doesn't sit next to 3x. Otherwise the card
+  // lists the overlaps and the coach offers to replace them.
+  let overlaps: { ruleId: string; readback: string }[] | undefined;
+  if (!replacesRuleId) {
+    const same = overlapping(draft, active);
+    if (same.length === 1) {
+      const asReplace = buildCard({ ...(raw as object), replacesRuleId: same[0]!.id }, active, id, intent);
+      if (asReplace.ok) return asReplace;
+    }
+    if (same.length) overlaps = same.map((r) => ({ ruleId: r.id, readback: readback(r) }));
+  }
+  const legacy = draft.if.find((c) => FACTS[c.fact].legacy || FACTS[c.fact].hidden);
   if (legacy) return { ok: false, error: `${legacy.fact} is an older fact the coach doesn't offer: use a fact from the catalog` };
 
   const ceiling = ruleCeiling(draft);
@@ -48,7 +63,7 @@ export function buildCard(raw: unknown, active: readonly Rule[], id: string): Ca
       return { ok: false, error: "that change is not clearly tighter than the current rule; the coach only proposes new or tighter rules" };
   }
 
-  const selected = options[0]!;
+  const selected = pickOption(options, intent?.outcome);
   const readbacks: Partial<Record<Outcome, string>> = {};
   for (const o of options) readbacks[o] = readback(asRule({ ...draft, then: o }));
 
@@ -65,6 +80,8 @@ export function buildCard(raw: unknown, active: readonly Rule[], id: string): Ca
       capped,
       readbacks,
       why,
+      ...(intent ? { intent: { outcome: selected, words: intent.words } } : {}),
+      ...(overlaps ? { overlaps } : {}),
     },
   };
 }
@@ -72,3 +89,53 @@ export function buildCard(raw: unknown, active: readonly Rule[], id: string): Ca
 /** Numbers a card puts on screen (rule values). The honesty guard allows these in the reply. */
 export const cardNumbers = (card: CoachCard): number[] =>
   card.rule.if.flatMap((c) => (typeof c.value === "number" ? [c.value] : []));
+
+/** Active rules that test any of the same facts on any of the same actions (and markets). */
+export function overlapping(draft: Pick<RuleDraft, "if" | "when" | "assets">, active: readonly Rule[]): Rule[] {
+  const facts = new Set(draft.if.map((c) => c.fact));
+  return active.filter(
+    (r) =>
+      r.if.some((c) => facts.has(c.fact)) &&
+      r.when.some((w) => (draft.when as readonly string[]).includes(w)) &&
+      (!r.assets || !draft.assets || r.assets.some((a) => draft.assets!.includes(a))),
+  );
+}
+
+/** What the coach passes to propose_delete: which rule the trader means, in catalog terms. */
+export const DeleteInput = z.object({
+  fact: z.string().min(1),
+  /** The number the trader named ("the 3x rule" -> 3). Optional: "remove my leverage rule". */
+  value: z.union([z.number(), z.string(), z.boolean()]).optional(),
+});
+
+/**
+ * Delete cards for the active rules the trader means. CODE does the matching: rules on that fact;
+ * with a value, those whose condition has that value (if none has it, every rule on the fact, so the
+ * trader picks). One match = one card; several = numbered cards, and the coach asks which.
+ */
+export function buildDeleteCards(raw: unknown, active: readonly Rule[], newId: () => string): { ok: true; cards: CoachCard[] } | { ok: false; error: string } {
+  const parsed = DeleteInput.safeParse(raw);
+  if (!parsed.success) return { ok: false, error: "fact is required" };
+  const { fact, value } = parsed.data;
+  const onFact = active.filter((r) => r.if.some((c) => c.fact === fact));
+  if (!onFact.length) return { ok: false, error: `no active rule tests ${fact}: tell the trader which rules they have` };
+  const exact = value === undefined ? onFact : onFact.filter((r) => r.if.some((c) => c.fact === fact && c.value === value));
+  const matches = exact.length ? exact : onFact;
+  return {
+    ok: true,
+    cards: matches.map((r, i) => ({
+      id: newId(),
+      kind: "delete",
+      replacesRuleId: r.id,
+      oldReadback: readback(r),
+      rule: { when: r.when, if: r.if, then: r.then, traderWords: r.traderWords, ...(r.assets ? { assets: r.assets } : {}) },
+      options: [r.then],
+      selected: r.then,
+      ceiling: r.then,
+      capped: false,
+      readbacks: { [r.then]: readback(r) },
+      why: "",
+      ...(matches.length > 1 ? { number: i + 1 } : {}),
+    })),
+  };
+}

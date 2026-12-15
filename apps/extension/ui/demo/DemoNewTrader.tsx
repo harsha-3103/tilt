@@ -19,10 +19,10 @@ export function DemoNewTrader({ packUrl }: { packUrl: string }) {
   }, [packUrl]);
 
   return (
-    <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
-      <p className="mb-3 text-xs font-medium text-zinc-400">New trader: no rules yet, no history</p>
-      {cards === undefined && <div aria-label="Loading" className="h-32 animate-pulse rounded-xl bg-zinc-800" />}
-      {cards === null && <p className="text-xs text-zinc-400">Couldn't reach the server for the starter rules. Try again in a moment.</p>}
+    <div className="rounded-xl border border-line bg-surface p-4">
+      <p className="mb-3 text-xs font-medium text-faint">New trader: no rules yet, no history</p>
+      {cards === undefined && <div aria-label="Loading" className="h-32 animate-pulse rounded-xl bg-sunken" />}
+      {cards === null && <p className="text-xs text-faint">Couldn't reach the server for the starter rules. Try again in a moment.</p>}
       {cards && cards.length > 0 && <StarterPack cards={cards} t={TONES.demo} onAdd={async (items) => ({ ok: true, note: demoSaveLine(items.length) })} />}
     </div>
   );

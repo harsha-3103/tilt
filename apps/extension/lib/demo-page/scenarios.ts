@@ -9,7 +9,10 @@ import { JUPITER_USD_SCALE, positionPdas, receiptsByFact, type DecodedTx, type F
 import { decide, decideDecoded, type Decision } from "../decide";
 import type { DoorwayContext } from "../messages";
 import type { PassBook } from "../pass";
-import { DEMO_PAGE_RULES } from "@tilt/core/demo-rules";
+import { DEMO_PAGE_RULES, DEMO_SCENARIO_RULES } from "@tilt/core/demo-rules";
+
+/** Every rule the demo page checks: the demo trader's six, plus the scenario library's extra four. */
+export const DEMO_ALL_RULES = [...DEMO_PAGE_RULES, ...DEMO_SCENARIO_RULES];
 import TXS from "@tilt/core/demo/txs.json";
 import FINDINGS from "@tilt/core/demo/findings.json";
 
@@ -84,33 +87,50 @@ export interface DemoSetup {
   /** Minutes since the last losing close. */
   lastLossMinAgo: number;
   positions: FactPosition[];
+  /** Losing trades closed today, and their net result (default: 1 loss, -$60). */
+  today?: { lossesToday: number; realisedUsd: number };
+  /** Opening sizes of earlier trades (for "size vs my usual"). Absent = unknown. */
+  previousOpenings?: number[];
+  /** SOL price about an hour ago (for "chase score"). Absent = unknown. */
+  sol60mAgo?: number;
+  /** Replaces SOL's market weather (made-up conditions for one scenario). */
+  solWeather?: Partial<DemoAsset>;
 }
 
 export function demoPageContext(s: DemoSetup): DoorwayContext {
   const engine: EngineInputs = {
     weather: Object.fromEntries(
-      Object.entries(s.market.assets).map(([a, w]) => [a, { volatility: w.volatility, trend: w.trend, mood: w.mood, sigma: w.sigma, hourAt: w.hourAt }]),
+      Object.entries(s.market.assets).map(([a, raw]) => {
+        const w = a === "SOL" && s.solWeather ? { ...raw, ...s.solWeather } : raw;
+        return [a, { volatility: w.volatility, trend: w.trend, mood: w.mood, sigma: w.sigma, hourAt: w.hourAt }];
+      }),
     ) as EngineInputs["weather"],
     lastLosingCloseAt: s.now - s.lastLossMinAgo * MIN,
     dayStart: { accountValueUsd: DEMO_ACCOUNT_USD, firstSeenAt: s.now - 6 * 60 * MIN },
+    ...(s.previousOpenings ? { previousOpenings: s.previousOpenings } : {}),
+    ...(s.sol60mAgo ? { price60mAgo: { SOL: { price: s.sol60mAgo, at: s.now - 60 * MIN, source: "1m" as const } } } : {}),
   };
   return {
-    demo: true,
+    state: "ok",
     accountValueUsd: DEMO_ACCOUNT_USD,
     prices: Object.fromEntries(Object.entries(s.market.assets).map(([a, w]) => [a, w.price])),
-    today: { lossesToday: 1, lastLossAt: s.now - s.lastLossMinAgo * MIN, realisedUsd: -60 },
+    today: { lossesToday: s.today?.lossesToday ?? 1, lastLossAt: s.now - s.lastLossMinAgo * MIN, realisedUsd: s.today?.realisedUsd ?? -60 },
     positions: s.positions,
     engine,
-    rules: DEMO_PAGE_RULES,
+    rules: DEMO_ALL_RULES,
     receipts: DEMO_RECEIPTS,
     sentAt: s.now,
   };
 }
 
-// ---------- the seven scenarios ----------
-export type ScenarioId = "a" | "b" | "c" | "d" | "e" | "f" | "g";
+// ---------- the scenario library ----------
+export type ScenarioId = "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | "i" | "j" | "k";
+/** The library's shelves, in the order the page shows them. */
+export const SCENARIO_CATEGORIES = ["Revenge & tilt", "Risk & size", "Stops", "Market conditions", "Exits (always allowed)"] as const;
+export type ScenarioCategory = (typeof SCENARIO_CATEGORIES)[number];
 export interface Scenario {
   id: ScenarioId;
+  category: ScenarioCategory;
   title: string;
   /** What the made-up account looks like for this one. */
   setup: string;
@@ -129,11 +149,15 @@ const solPrice = (m: DemoMarket) => {
 };
 /** A SOL long that's losing: entered 8% above today's price. */
 const losingLong = (p: number, stopPrice: number): FactPosition => ({ asset: "SOL", side: "long", sizeUsd: 500, collateralUsd: 100, entryPrice: p * 1.08, stopPrice });
-const setupFor = (market: DemoMarket, now: number, lastLossMinAgo: number, positions: FactPosition[]) => demoPageContext({ market, now, lastLossMinAgo, positions });
+const setupFor = (market: DemoMarket, now: number, lastLossMinAgo: number, positions: FactPosition[], extra: Partial<DemoSetup> = {}) =>
+  demoPageContext({ market, now, lastLossMinAgo, positions, ...extra });
+/** A stop 5% under price, sent with the open: keeps "no stop" out of scenarios about something else. */
+const withStop = (sizeUsd: number, collateralUsd: number, p: number) => [openTx(sizeUsd, collateralUsd, p), setStopTx(p * 0.95, sizeUsd)];
 
 export const SCENARIOS: Scenario[] = [
   {
     id: "a",
+    category: "Revenge & tilt",
     title: "Open a 10x long 5 minutes after a loss",
     setup: "$100 collateral, $1,000 long on SOL. Your last losing trade closed 5 minutes ago.",
     expected: "pause",
@@ -142,6 +166,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: "b",
+    category: "Risk & size",
     title: "Open a position risking 7% of the account",
     setup: "$350 collateral, 10x: a $3,500 long on SOL, with a stop 10% below price sent along with the open. Hitting it costs about $354 (7% of $5,000).",
     expected: "pause",
@@ -154,6 +179,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: "c",
+    category: "Stops",
     title: "Open with no stop",
     setup: "$50 collateral, 2x long on SOL, no stop. Last loss 3 hours ago.",
     expected: "remind",
@@ -162,6 +188,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: "d",
+    category: "Stops",
     title: "Widen the stop while losing",
     setup: "Your SOL long is 8% under water. Stop moves from 5% to 10% below today's price.",
     expected: "block",
@@ -173,6 +200,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: "e",
+    category: "Revenge & tilt",
     title: "Add to a losing position",
     setup: "Your SOL long is 8% under water. You add $100 more ($50 collateral).",
     expected: "block",
@@ -184,6 +212,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: "f",
+    category: "Exits (always allowed)",
     title: "Close a position",
     setup: "Your SOL long is 8% under water, 5 minutes after another loss. You close it.",
     expected: "pass",
@@ -193,6 +222,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: "g",
+    category: "Exits (always allowed)",
     title: "Tighten a stop",
     setup: "Your SOL long is 8% under water. Stop moves from 10% to 5% below today's price.",
     expected: "pass",
@@ -202,6 +232,45 @@ export const SCENARIOS: Scenario[] = [
       const p = solPrice(m);
       return { txs: [moveStopTx(p * 0.95)], ctx: setupFor(m, now, 5, [losingLong(p, p * 0.9)]) };
     },
+  },
+  {
+    id: "h",
+    category: "Revenge & tilt",
+    title: "Third trade after 2 losses today",
+    setup: "Two losing trades today, $220 down (4.4% of $5,000). The last one closed 90 minutes ago. A $1,000 SOL long with a stop.",
+    expected: "pause",
+    source: "open-2D41JoPR + set-stop-5HDYvnif",
+    build: (m, now) => ({ txs: withStop(1_000, 100, solPrice(m)), ctx: setupFor(m, now, 90, [], { today: { lossesToday: 2, realisedUsd: -220 } }) }),
+  },
+  {
+    id: "i",
+    category: "Risk & size",
+    title: "3x your usual size",
+    setup: "Your last 19 openings were about $300. This one is $1,000 (3.3x), with a stop.",
+    expected: "pause",
+    source: "open-2D41JoPR + set-stop-5HDYvnif",
+    build: (m, now) => ({ txs: withStop(1_000, 100, solPrice(m)), ctx: setupFor(m, now, 180, [], { previousOpenings: Array.from({ length: 19 }, (_, i) => 280 + (i % 5) * 10) }) }),
+  },
+  {
+    id: "j",
+    category: "Market conditions",
+    title: "Chase a fast pump",
+    setup: "SOL jumped 5% in the last hour, far beyond its usual hourly move. You open a long, with a stop.",
+    expected: "pause",
+    source: "open-2D41JoPR + set-stop-5HDYvnif",
+    build: (m, now) => {
+      const p = solPrice(m);
+      return { txs: withStop(500, 50, p), ctx: setupFor(m, now, 180, [], { sol60mAgo: p / 1.05, solWeather: { sigma: 0.008 } }) };
+    },
+  },
+  {
+    id: "k",
+    category: "Market conditions",
+    title: "Open in high volatility and extreme fear",
+    setup: "Made-up conditions for this one: SOL volatility high, market mood extreme fear. A small long, with a stop.",
+    expected: "pause",
+    source: "open-2D41JoPR + set-stop-5HDYvnif",
+    build: (m, now) => ({ txs: withStop(300, 60, solPrice(m)), ctx: setupFor(m, now, 180, [], { solWeather: { volatility: "high", mood: "extreme_fear" } }) }),
   },
 ];
 

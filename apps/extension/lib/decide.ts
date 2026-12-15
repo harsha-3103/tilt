@@ -83,7 +83,7 @@ export function decideDecoded(decoded: (DecodedTx | { error: string })[], ctx: D
       continue;
     }
     try {
-      const actions = normalize(tx, { positions: ctx?.positions, prices: ctx?.prices });
+      const actions = normalize(tx, { positions: ctx?.positions, prices: ctx?.prices, tokenPrices: ctx?.tokenPrices });
       const safety = classifyTx(actions);
       perTx.push({ actions, safety });
       classes.push(safety);

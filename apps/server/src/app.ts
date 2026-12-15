@@ -83,7 +83,7 @@ export function createApp(db: Db, cfg: AuthConfig, live?: LiveServices, opts: Ap
   v1.route("/rules", ruleRoutes(db, cfg.now));
   v1.route("/verdicts", verdictRoutes(db));
   v1.route("/coach", coachRoutes(db, coachDeps, cfg.now));
-  v1.route("/record", recordRoutes(db, live?.priceHours));
+  v1.route("/record", recordRoutes(db, live?.priceHours, undefined, cfg.now));
   if (live) {
     v1.route("/context", contextRoutes(db, live, cfg.now));
     v1.route("/account", accountRoutes(live));

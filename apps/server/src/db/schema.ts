@@ -1,7 +1,7 @@
 // The database tables. Drizzle turns this file into SQL migrations (pnpm db:generate).
 // Rules are stored as validated JSON (the same Rule type the checker reads), never as code.
 import { bigint, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import type { Action, CoachBlock, CoachCard, FiredRule, Findings, MarketSnapshot, RecordTrade, Rule, VerdictKind, engine } from "@tilt/core";
+import type { Action, CoachBlock, CoachCard, FiredRule, Findings, MarketSnapshot, RecordTrade, Rule, SkippedRule, VerdictKind, engine } from "@tilt/core";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
@@ -57,12 +57,16 @@ export const ruleChanges = pgTable(
   "rule_changes",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    ruleId: text("rule_id").notNull().references(() => rules.id, { onDelete: "cascade" }),
+    /**
+     * No foreign key since migration 0008: a DELETED rule's history must stay (what it was, and the
+     * trader's reason), so the row outlives the rule it describes.
+     */
+    ruleId: text("rule_id").notNull(),
     userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-    kind: text("kind", { enum: ["create", "tighten", "loosen", "disable"] }).notNull(),
+    kind: text("kind", { enum: ["create", "tighten", "loosen", "disable", "enable", "delete"] }).notNull(),
     oldRule: jsonb("old_rule").$type<Rule>(),
     newRule: jsonb("new_rule").$type<Rule>(),
-    /** Required for loosen and disable (10+ characters). */
+    /** Required for loosen, disable and delete (10+ characters). */
     reason: text("reason"),
     createdAt: createdAt(),
   },
@@ -78,6 +82,8 @@ export const verdicts = pgTable(
     verdict: text("verdict").$type<VerdictKind>().notNull(),
     actions: jsonb("actions").$type<Partial<Action>[]>().notNull(),
     fired: jsonb("fired").$type<FiredRule[]>().notNull(),
+    /** Rules skipped for missing data on a trade that went through (migration 0007; null = none, or an older row). */
+    skipped: jsonb("skipped").$type<SkippedRule[]>(),
     choice: text("choice", { enum: ["released", "cancelled", "proceeded"] }).notNull(),
     /** The trader's Proceed reason. */
     reason: text("reason"),

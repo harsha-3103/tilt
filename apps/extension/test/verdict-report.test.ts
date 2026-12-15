@@ -1,7 +1,7 @@
 // What the doorway reports for each decision, on real transactions with the demo rules.
 import { describe, expect, it } from "vitest";
 import { decide } from "../lib/decide";
-import { demoContext } from "../lib/demo";
+import { testContext as demoContext } from "./helpers/context";
 import { PassBook } from "../lib/pass";
 import { verdictReport, worthReporting } from "../lib/verdict-report";
 import { loadFixture, toBytes } from "../../../packages/core/test/helpers/fixtures";

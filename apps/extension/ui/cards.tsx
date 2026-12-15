@@ -8,6 +8,7 @@ import type { VerdictKind } from "@tilt/core";
 import { TOAST_MS } from "../lib/config";
 import { PASS_TTL_MS } from "../lib/pass";
 import { Wordmark } from "./brand";
+import { Button, CloseButton, TONE, VERDICT } from "./kit";
 
 /** Hackathon rule: every screen that shows market data carries this exact text. */
 export const COINGECKO_CREDIT = "Data by Coingecko API";
@@ -19,13 +20,13 @@ export const COINGECKO_CREDIT = "Data by Coingecko API";
 export const CardPlace = createContext<"jup" | "demo">("jup");
 
 /** The one name and colour per outcome, used by the cards, the demo badges and results. */
-export const OUTCOME: Record<VerdictKind, { label: string; text: string; dot: string; ring: string; badge: string }> = {
-  pause: { label: "Paused", text: "text-amber-300", dot: "bg-amber-400", ring: "ring-amber-400/40", badge: "bg-amber-400/15 text-amber-300 ring-amber-400/30" },
-  block: { label: "Blocked", text: "text-red-400", dot: "bg-red-500", ring: "ring-red-500/40", badge: "bg-red-500/15 text-red-300 ring-red-500/30" },
-  remind: { label: "Reminder", text: "text-sky-300", dot: "bg-sky-400", ring: "ring-sky-400/40", badge: "bg-sky-400/15 text-sky-300 ring-sky-400/30" },
-  pass: { label: "Allowed", text: "text-emerald-400", dot: "bg-emerald-400", ring: "ring-emerald-400/40", badge: "bg-emerald-400/15 text-emerald-300 ring-emerald-400/30" },
-  unreadable: { label: "Couldn't read this trade", text: "text-zinc-300", dot: "bg-zinc-400", ring: "ring-zinc-500/40", badge: "bg-zinc-500/15 text-zinc-300 ring-zinc-500/30" },
-};
+/** (Built from the design system's tones, kit/tone.ts.) */
+export const OUTCOME: Record<VerdictKind, { label: string; text: string; dot: string; ring: string; badge: string }> = Object.fromEntries(
+  (Object.keys(VERDICT) as VerdictKind[]).map((k) => {
+    const t = TONE[VERDICT[k].tone];
+    return [k, { label: VERDICT[k].label, text: t.text, dot: t.dot, ring: t.ring, badge: t.pill }];
+  }),
+) as Record<VerdictKind, { label: string; text: string; dot: string; ring: string; badge: string }>;
 
 /** The friendly line for exits and tighter stops: a small note, never a card. */
 export const EXIT_NOTE = `${APP_NAME} never stops an exit or a tighter stop.`;
@@ -46,7 +47,8 @@ export interface FiredView {
 
 /** `receipt`: one line from the trader's own record (lib/fired.ts cardReceipt). Display only. */
 export type CardSpec =
-  | { kind: "remind"; at: { x: number; y: number }; items: FiredView[]; receipt?: string }
+  /** `note`: rules this trade couldn't be checked against (lib/unchecked.ts), shown under the reminder. */
+  | { kind: "remind"; at: { x: number; y: number }; items: FiredView[]; receipt?: string; note?: string }
   | { kind: "pause"; items: FiredView[]; receipt?: string; onProceed: (reason: string) => void; onCancel: () => void }
   | { kind: "block"; items: FiredView[]; receipt?: string }
   /** A short line in the corner. `tone: "ok"` for good news (exits, unlocked, allowed). */
@@ -74,10 +76,10 @@ function Rules({ items }: { items: FiredView[] }) {
     <ul className="flex flex-col gap-3">
       {items.map((f) => (
         <li key={f.ruleId}>
-          <p className="font-medium text-zinc-50">{f.rule}</p>
-          {f.traderWords && <p className="mt-0.5 text-zinc-400 italic">“{f.traderWords}”</p>}
-          <p className="mt-1 text-zinc-300">
-            <span className="text-zinc-400">Now: </span>
+          <p className="font-semibold text-ink">{f.rule}</p>
+          {f.traderWords && <p className="mt-0.5 text-muted italic">“{f.traderWords}”</p>}
+          <p className="mt-1 text-muted">
+            <span className="text-faint">Now: </span>
             {f.reason}
           </p>
         </li>
@@ -90,7 +92,7 @@ function Rules({ items }: { items: FiredView[] }) {
 function Receipt({ text }: { text?: string }) {
   if (!text) return null;
   return (
-    <p data-testid="receipt" className="mt-3 border-l-2 border-zinc-700 pl-2.5 text-xs text-zinc-400">
+    <p data-testid="receipt" className="mt-3 border-l-2 border-line-strong pl-2.5 text-xs text-muted">
       {text}
     </p>
   );
@@ -106,24 +108,21 @@ function Panel({ kind, onClose, className = "", style, children }: { kind: "paus
       style={style}
       // Escape closes it, as with any dialog (the same as "Don't trade" on a Paused card).
       onKeyDown={onClose ? (e) => e.key === "Escape" && onClose() : undefined}
-      className={`fixed z-[2147483647] w-[360px] max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-xl border border-zinc-800 bg-zinc-900 p-4 font-sans text-[13px] leading-relaxed text-zinc-300 shadow-2xl shadow-black/60 ring-1 ${o.ring} ${className}`}
+      // Always dark (.tilt-dark): jup.ag and the demo page are dark sites.
+      className={`tilt-dark tilt-enter fixed z-[2147483647] w-[360px] max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-xl border border-line bg-surface p-4 font-sans text-body text-muted shadow-2xl shadow-black/60 ring-1 ${o.ring} ${className}`}
     >
       <div className="mb-3 flex items-center justify-between gap-2">
         <span className={`flex items-center gap-2 text-sm font-semibold ${o.text}`}>
           <span className={`size-2 rounded-full ${o.dot}`} />
           {o.label}
         </span>
-        <span className="flex items-center gap-1">
-          <Wordmark className="text-xs text-zinc-400" />
-          {onClose && (
-            <button onClick={onClose} aria-label="Close" className="-mr-1 ml-1 rounded-md px-1.5 text-base leading-none text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">
-              ×
-            </button>
-          )}
+        <span className="flex items-center gap-2">
+          <Wordmark className="text-xs text-faint" />
+          {onClose && <CloseButton onClick={onClose} />}
         </span>
       </div>
       {children}
-      <p className="mt-3 text-[11px] text-zinc-400">{COINGECKO_CREDIT}</p>
+      <p className="mt-3 text-[11px] text-faint">{COINGECKO_CREDIT}</p>
     </div>
   );
 }
@@ -132,7 +131,7 @@ function Panel({ kind, onClose, className = "", style, children }: { kind: "paus
 function PlaceLine() {
   const place = useContext(CardPlace);
   return (
-    <p className="mt-3 text-xs text-zinc-400">
+    <p className="mt-3 text-xs text-faint">
       {place === "demo" ? "Demo: nothing is signed or sent." : `Jupiter will say "User rejected the request". That was ${APP_NAME}, not an error.`}
     </p>
   );
@@ -154,7 +153,7 @@ function Paused({ spec, onClose }: { spec: Extract<CardSpec, { kind: "pause" }>;
     <Panel kind="pause" onClose={cancel} className={CORNER}>
       <Rules items={spec.items} />
       <Receipt text={spec.receipt} />
-      <label className="mt-4 block text-zinc-200" htmlFor="tilt-reason">
+      <label className="mt-4 block font-semibold text-ink" htmlFor="tilt-reason">
         Why take this trade anyway?
       </label>
       <textarea
@@ -164,26 +163,22 @@ function Paused({ spec, onClose }: { spec: Extract<CardSpec, { kind: "pause" }>;
         value={reason}
         onChange={(e) => setReason(e.target.value)}
         aria-describedby="tilt-reason-count"
-        className="mt-1.5 w-full resize-none rounded-lg border border-zinc-700 bg-zinc-950 p-2 text-zinc-100 placeholder:text-zinc-500 focus:border-zinc-500"
+        className="mt-1.5 w-full resize-none rounded-lg border border-line-strong bg-sunken p-2 text-ink placeholder:text-faint focus:border-accent-500"
         placeholder="In your own words…"
       />
-      <p id="tilt-reason-count" className={`mt-1 text-xs tabular-nums ${ready ? "text-emerald-400" : "text-zinc-400"}`}>
+      <p id="tilt-reason-count" className={`mt-1 text-xs tabular-nums ${ready ? TONE.pass.text : "text-faint"}`}>
         {ready ? "Thanks. You can proceed." : `${length} / ${PROCEED_REASON_CHARS} characters to unlock`}
       </p>
       {/* "Don't trade" is the easy, filled button: the calm choice should be the obvious one. */}
       <div className="mt-3 flex flex-col gap-2">
-        <button onClick={cancel} className="flex-1 rounded-lg bg-accent-600 px-3 py-2 font-medium text-white hover:bg-accent-700">
+        <Button kind="primary" block onClick={cancel}>
           Don't trade
-        </button>
-        <button
-          disabled={!ready}
-          onClick={() => spec.onProceed(reason.trim())}
-          className="flex-1 rounded-lg border border-zinc-700 px-3 py-2 font-medium text-zinc-200 hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40"
-        >
+        </Button>
+        <Button kind="secondary" block disabled={!ready} onClick={() => spec.onProceed(reason.trim())}>
           {PROCEED_LABEL}
-        </button>
+        </Button>
       </div>
-      <p className="mt-2 text-xs text-zinc-400">
+      <p className="mt-2 text-xs text-faint">
         Proceeding unlocks this trade for {UNLOCK_SECONDS}. {place === "demo" ? "Then run it again." : "Then click again on Jupiter."}
       </p>
       <PlaceLine />
@@ -196,9 +191,9 @@ function Blocked({ items, receipt, onClose }: { items: FiredView[]; receipt?: st
     <Panel kind="block" onClose={onClose} className={CORNER}>
       <Rules items={items} />
       <Receipt text={receipt} />
-      <button autoFocus onClick={onClose} className="mt-4 w-full rounded-lg bg-zinc-800 px-3 py-2 font-medium text-zinc-100 hover:bg-zinc-700">
+      <Button kind="secondary" block autoFocus onClick={onClose} className="mt-4">
         OK
-      </button>
+      </Button>
       <PlaceLine />
     </Panel>
   );
@@ -227,7 +222,8 @@ function Remind({ spec, onClose }: { spec: Extract<CardSpec, { kind: "remind" }>
     <Panel kind="remind" style={{ left, top }}>
       <Rules items={spec.items} />
       <Receipt text={spec.receipt} />
-      <p className="mt-3 text-xs text-zinc-400">A reminder only: the trade goes ahead.</p>
+      {spec.note && <p className="mt-3 text-xs text-muted">{spec.note}</p>}
+      <p className="mt-3 text-xs text-faint">A reminder only: the trade goes ahead.</p>
     </Panel>
   );
 }
@@ -242,9 +238,9 @@ function Toast({ text, tone = "info", onClose }: { text: string; tone?: "ok" | "
     <div
       role="status"
       onClick={onClose}
-      className="fixed bottom-4 right-4 z-[2147483647] flex max-w-[min(380px,calc(100vw-2rem))] cursor-pointer items-start gap-2.5 rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 font-sans text-[13px] leading-snug text-zinc-100 shadow-2xl shadow-black/60"
+      className="tilt-dark tilt-enter fixed bottom-4 right-4 z-[2147483647] flex max-w-[min(380px,calc(100vw-2rem))] cursor-pointer items-start gap-2.5 rounded-xl border border-line bg-surface px-4 py-3 font-sans text-body text-ink shadow-2xl shadow-black/60"
     >
-      <span aria-hidden="true" className={`mt-0.5 ${tone === "ok" ? "text-emerald-400" : "text-zinc-400"}`}>
+      <span aria-hidden="true" className={`mt-0.5 ${tone === "ok" ? TONE.pass.text : "text-faint"}`}>
         {tone === "ok" ? "✓" : "●"}
       </span>
       <span>{text}</span>

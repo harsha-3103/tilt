@@ -74,6 +74,11 @@ interface Base {
    * exactly as before; the coach doesn't offer it for new rules.
    */
   legacy?: true;
+  /**
+   * Still computed and still valid in a rule, but not shown or offered yet (e.g. US market hours,
+   * kept for future tokenized-stock markets).
+   */
+  hidden?: true;
   /** Computed by the v3-minimal engine (ported from the math lab, parity-tested). */
   verified?: true;
 }
@@ -213,7 +218,7 @@ const defs: FactDef[] = [
     description: "The asset is on CoinGecko's trending search list.",
   },
   {
-    id: "us_market_open", category: "Timing", label: "US market open",
+    id: "us_market_open", category: "Timing", hidden: true, label: "US market open",
     kind: "boolean",
     subject: "US market hours",
     whenTrue: "the US stock market is open",
@@ -371,7 +376,8 @@ export interface Facts {
 /** Short display of a value with its unit: 7.0x, $120, 5.2%. Used by the checker and readback. */
 export function formatValue(id: FactId, v: number | boolean | string): string {
   const def = FACTS[id];
-  if (typeof v !== "number" || def.kind !== "number") return String(v);
+  // Enum values are stored as extreme_fear; the trader reads "extreme fear".
+  if (typeof v !== "number" || def.kind !== "number") return String(v).replace(/_/g, " ");
   const n = (d: number) => String(Number(v.toFixed(d)));
   switch (def.unit) {
     case "x":

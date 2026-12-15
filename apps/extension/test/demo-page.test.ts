@@ -8,7 +8,7 @@ import { positionPdas } from "@tilt/core";
 import { decide, decideDecoded, pauseRuleIds } from "../lib/decide";
 import { PassBook } from "../lib/pass";
 import { DEMO_PAGE_RULES } from "@tilt/core/demo-rules";
-import { SCENARIOS, demoPageContext, moveStopTx, openTx, runScenario, runTicket, setStopTx, type DemoMarket } from "../lib/demo-page/scenarios";
+import { SCENARIOS, SCENARIO_CATEGORIES, demoPageContext, moveStopTx, openTx, runScenario, runTicket, setStopTx, type DemoMarket } from "../lib/demo-page/scenarios";
 import TXS from "@tilt/core/demo/txs.json";
 import BUNDLED from "@tilt/core/demo/findings.json";
 import SNAP from "@tilt/core/demo/snapshot.json";
@@ -39,6 +39,16 @@ describe("demo scenarios through the real checker", () => {
     expect(fired("e")).toContain("demo-no-adding-to-losers");
     expect(fired("f")).toEqual([]);
     expect(fired("g")).toEqual([]);
+    // The library's new scenarios: each fires only its own (demo-only) rule.
+    expect(fired("h")).toEqual(["demo-day-loss-3pct"]);
+    expect(fired("i")).toEqual(["demo-size-3x"]);
+    expect(fired("j")).toEqual(["demo-no-chasing"]);
+    expect(fired("k")).toEqual(["demo-calm-markets"]);
+  });
+
+  it("every scenario sits on one shelf, and every shelf has at least two", () => {
+    for (const c of SCENARIO_CATEGORIES) expect(SCENARIOS.filter((s) => s.category === c).length).toBeGreaterThanOrEqual(2);
+    expect(SCENARIOS.every((s) => SCENARIO_CATEGORIES.includes(s.category))).toBe(true);
   });
 
   it("the no-stop reminder says a stop added within 2 minutes counts, and stays a reminder", () => {
@@ -146,7 +156,7 @@ describe("custom ticket", () => {
 });
 
 describe("demo data", () => {
-  it("the rules are the demo page's own (the jup.ag Demo mode keeps DEMO_RULES)", () => {
+  it("the rules are the demo page's own (not DEMO_RULES)", () => {
     expect(DEMO_PAGE_RULES.map((r) => r.then).sort()).toEqual(["block", "block", "pause", "pause", "pause", "remind"]);
   });
   it("the bundled record is what the real engine gives for the SYNTHETIC demo trader", () => {

@@ -1,18 +1,28 @@
-// The popup's Record tab: each active rule with its backtest on the trader's past trades, and the
-// latest closed trades with a Replay chart. Everything is computed by our server from the stored
-// record (no AI); calls go popup -> background (adds the token) -> server.
-// Fail open: any trouble shows a calm line, never an error page.
+// The Record tab, in two sub-tabs:
+//   My rules   "6 rules · 2 block · 3 pause · 1 remind", then one compact row per rule (strength pill,
+//              short title, how often it fired in the last 30 days); a row opens to its meaning + backtest.
+//   My trades  one row per closed trade (asset/side, date, result, sparkline + "since you left"); a row
+//              opens to a static chart and its key events. "Watch replay" plays it inline in the side
+//              panel; in the popup it opens the side panel on that trade.
+// Everything is computed by our server from the stored record (no AI); calls go popup -> background
+// (adds the token) -> server. Fail open: any trouble shows a calm line, never an error page.
 import { useEffect, useState } from "react";
 import { browser } from "wxt/browser";
-import type { Backtest } from "@tilt/core";
+import type { Backtest, Outcome, Rule } from "@tilt/core";
 import type { ReplayChart as Chart } from "@tilt/core/trade-replay";
-import type { CoachAnswer, RecordCall, RuntimeMessage } from "../../lib/messages";
+import type { Activity, CoachAnswer, RecordCall, RuntimeMessage } from "../../lib/messages";
+import { ruleTitle } from "../../lib/rule-title";
 import { BacktestView } from "../../ui/record/BacktestView";
 import { ReplayChart } from "../../ui/record/ReplayChart";
-import { Skeleton } from "../../ui/Skeleton";
+import { Sparkline, sinceLeft, type SparkData } from "../../ui/record/Sparkline";
+import { Button, Empty, ErrorState, ExpandRow, Pill, Skeleton, STRENGTH, TONE, Tabs } from "../../ui/kit";
+import { openSidePanel, usePlace, useWindowId } from "../../ui/app/Shell";
 
 /** No active rules yet: where to get some (the Status tab says the same). */
 export const NO_RULES = "No rules yet: ask the coach or try the starter plan.";
+export const UNREACHABLE = "Couldn't load your record right now. Your rules still protect you.";
+/** The side panel opens on this trade (set by the popup's "Watch replay"). */
+export const OPEN_TRADE_KEY = "openTrade";
 
 async function ask<T>(call: RecordCall): Promise<T> {
   const r = (await browser.runtime.sendMessage({ type: "record", call } satisfies RuntimeMessage)) as CoachAnswer;
@@ -22,6 +32,10 @@ async function ask<T>(call: RecordCall): Promise<T> {
 
 interface RuleRow {
   id: string;
+  /** Newer servers list disabled rules too. Absent (older server) = active. */
+  status?: "active" | "disabled";
+  /** Newer servers send the rule itself (strength + short title). */
+  rule?: Rule;
   readback: string;
   backtest: Backtest | null;
 }
@@ -34,17 +48,26 @@ interface TradeRow {
   severeLoss: boolean | null;
   liquidated: boolean;
   netPnl: number | null;
+  movePct?: number | null;
+  spark?: SparkData;
 }
 
-const when = (t: number) => new Date(t).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const day = (t: number) => new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 const pnl = (v: number | null) => (v === null ? "" : `${v < 0 ? "−" : "+"}$${Math.abs(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
-export const UNREACHABLE = "Couldn't load your record right now. Your rules still protect you.";
-const HEADING = "mb-1.5 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400";
-const BOX = "rounded-xl border border-zinc-200 p-3 dark:border-zinc-800";
+const pct = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v)}%`;
+const ORDER: Outcome[] = ["block", "pause", "remind"];
 
-export function Record({ onAskCoach }: { onAskCoach?: () => void }) {
+type Sub = "rules" | "trades";
+const SUBS = [
+  { id: "rules", label: "My rules" },
+  { id: "trades", label: "My trades" },
+] as const;
+
+export function Record({ onAskCoach, openTrade }: { onAskCoach?: () => void; openTrade?: string }) {
+  const [sub, setSub] = useState<Sub>(openTrade ? "trades" : "rules");
   const [rules, setRules] = useState<{ note: string | null; rules: RuleRow[] }>();
   const [trades, setTrades] = useState<{ note: string | null; trades: TradeRow[] }>();
+  const [fired, setFired] = useState<Activity["fired"]>();
   const [error, setError] = useState<string>();
   const [attempt, setAttempt] = useState(0);
 
@@ -52,88 +75,270 @@ export function Record({ onAskCoach }: { onAskCoach?: () => void }) {
     setError(undefined);
     ask<{ note: string | null; rules: RuleRow[] }>({ kind: "rules" }).then(setRules, () => setError(UNREACHABLE));
     ask<{ note: string | null; trades: TradeRow[] }>({ kind: "trades" }).then(setTrades, () => setError(UNREACHABLE));
+    // The fire counts are extra: without them the rows just leave the count out.
+    ask<Activity>({ kind: "activity" }).then((a) => setFired(a?.fired ?? {}), () => setFired({}));
   }, [attempt]);
+  useEffect(() => {
+    if (openTrade) setSub("trades");
+  }, [openTrade]);
 
-  if (error)
-    return (
-      <div role="alert" className={`${BOX} text-sm`}>
-        <p>{error}</p>
-        <button onClick={() => setAttempt((a) => a + 1)} className="mt-2 rounded-md border border-zinc-300 px-2.5 py-1 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">
-          Try again
-        </button>
-      </div>
-    );
+  if (error) return <ErrorState text={error} onRetry={() => setAttempt((a) => a + 1)} />;
   return (
-    <div role="tabpanel" aria-label="Record" className="flex max-h-[520px] flex-col gap-4 overflow-y-auto pr-1 text-sm">
-      <section>
-        <p className={HEADING}>Your rules</p>
-        {!rules && <Skeleton className="h-16" />}
-        {rules?.rules.length === 0 && (
-          <div className={`${BOX} border-dashed text-xs text-zinc-600 dark:text-zinc-400`}>
-            <p>{NO_RULES}</p>
-            {onAskCoach && (
-              <button onClick={onAskCoach} className="mt-2 font-medium text-accent-600 hover:underline dark:text-accent-400">
-                Open coach
-              </button>
-            )}
-          </div>
+    <div role="tabpanel" aria-label="Record" className="flex flex-col gap-3">
+      <Tabs items={SUBS} value={sub} onChange={setSub} label="Record" size="sm" />
+      <div key={sub} className="tilt-enter">
+        {sub === "rules" ? (
+          <Rules data={rules} fired={fired} onAskCoach={onAskCoach} onChanged={() => ask<{ note: string | null; rules: RuleRow[] }>({ kind: "rules" }).then(setRules, () => setError(UNREACHABLE))} />
+        ) : (
+          <Trades data={trades} openTrade={openTrade} />
         )}
-        <div className="flex flex-col gap-2">
-          {rules?.rules.map((r) => (
-            <div key={r.id} className={BOX}>
-              <p className="font-medium">{r.readback}</p>
-              {r.backtest ? <BacktestView backtest={r.backtest} /> : rules.note && <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{rules.note}</p>}
-            </div>
-          ))}
-        </div>
-      </section>
-      <section>
-        <p className={HEADING}>Your trades</p>
-        {!trades && (
-          <div className="flex flex-col gap-2">
-            <Skeleton className="h-9" />
-            <Skeleton className="h-9" />
-          </div>
-        )}
-        {trades?.note && <p className={`${BOX} border-dashed text-xs text-zinc-600 dark:text-zinc-400`}>{trades.note}</p>}
-        {trades && !trades.note && trades.trades.length === 0 && <p className={`${BOX} border-dashed text-xs text-zinc-600 dark:text-zinc-400`}>No closed trades yet.</p>}
-        <div className="flex flex-col gap-2">
-          {trades?.trades.map((t) => <TradeItem key={t.id} t={t} />)}
-        </div>
-      </section>
+      </div>
     </div>
   );
 }
 
-function TradeItem({ t }: { t: TradeRow }) {
-  const [chart, setChart] = useState<Chart | "loading" | "none">();
-  const open = chart !== undefined;
-  function toggle() {
-    if (open) return setChart(undefined);
-    setChart("loading");
+// ---- My rules ----
+
+/** Characters of reason the server needs to turn a rule off or delete it (apps/server/src/routes/rules.ts). */
+export const RULE_REASON_CHARS = 10;
+
+function Rules({ data, fired, onAskCoach, onChanged }: { data?: { note: string | null; rules: RuleRow[] }; fired?: Activity["fired"]; onAskCoach?: () => void; onChanged?: () => void }) {
+  const [open, setOpen] = useState<string>();
+  if (!data)
+    return (
+      <div className="flex flex-col gap-2" aria-busy="true">
+        <Skeleton className="h-4 w-48" />
+        <Skeleton className="h-11" />
+        <Skeleton className="h-11" />
+        <Skeleton className="h-11" />
+      </div>
+    );
+  if (!data.rules.length)
+    return (
+      <Empty
+        title="No rules yet"
+        action={
+          onAskCoach && (
+            <Button size="sm" kind="primary" onClick={onAskCoach}>
+              Open coach
+            </Button>
+          )
+        }
+      >
+        {NO_RULES}
+      </Empty>
+    );
+  const active = data.rules.filter((r) => r.status !== "disabled");
+  const off = data.rules.length - active.length;
+  const counts = ORDER.map((o) => [o, active.filter((r) => r.rule?.then === o).length] as const).filter(([, n]) => n > 0);
+  return (
+    <>
+      <p className="mb-2 text-xs text-muted">
+        <span className="font-semibold text-ink">
+          {active.length} {active.length === 1 ? "rule" : "rules"}
+        </span>
+        {counts.map(([o, n]) => ` · ${n} ${o}`).join("")}
+        {off ? ` · ${off} off` : ""}
+      </p>
+      <ul className="-mx-1 flex flex-col">
+        {data.rules.map((r) => {
+          const n = fired?.[r.id];
+          return (
+            <ExpandRow
+              key={r.id}
+              open={open === r.id}
+              onToggle={() => setOpen(open === r.id ? undefined : r.id)}
+              head={
+                <span className="flex items-center gap-2.5">
+                  {r.status === "disabled" ? (
+                    <Pill tone="neutral" className="w-[58px] justify-center">
+                      Off
+                    </Pill>
+                  ) : r.rule ? (
+                    <Pill tone={STRENGTH[r.rule.then].tone} className="w-[58px] justify-center">
+                      {STRENGTH[r.rule.then].label}
+                    </Pill>
+                  ) : null}
+                  <span className={`min-w-0 flex-1 truncate text-body font-semibold ${r.status === "disabled" ? "text-faint line-through" : "text-ink"}`}>{r.rule ? ruleTitle(r.rule) : r.readback}</span>
+                  {fired !== undefined && (
+                    <span className="shrink-0 text-[11px] tabular-nums text-faint" title="Times it fired in the last 30 days">
+                      {n ? `${n}× · 30 d` : "quiet"}
+                    </span>
+                  )}
+                </span>
+              }
+              detail={
+                <>
+                  <p className="text-body text-muted">{r.readback}</p>
+                  {r.backtest ? <BacktestView backtest={r.backtest} /> : data.note && <p className="mt-1 text-xs text-faint">{data.note}</p>}
+                  <RuleActions row={r} onChanged={onChanged} />
+                </>
+              }
+            />
+          );
+        })}
+      </ul>
+    </>
+  );
+}
+
+/**
+ * Disable (reversible) / Turn back on / Delete (for good) for one rule. Disable and Delete open a
+ * small confirm step that needs a reason: turning a rule off is the loosening the coach watches for,
+ * so it's logged with the trader's own words.
+ */
+export function RuleActions({ row, onChanged }: { row: RuleRow; onChanged?: () => void }) {
+  const [mode, setMode] = useState<"disable" | "delete">();
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const disabled = row.status === "disabled";
+  const ready = reason.trim().length >= RULE_REASON_CHARS;
+
+  async function run(call: RecordCall) {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await ask(call);
+      setMode(undefined);
+      setReason("");
+      onChanged?.();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't reach the server. Nothing changed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!mode)
+    return (
+      <div className="mt-2.5 flex gap-1.5">
+        {disabled ? (
+          <Button size="sm" kind="secondary" busy={busy} onClick={() => void run({ kind: "rule-enable", id: row.id })}>
+            Turn back on
+          </Button>
+        ) : (
+          <Button size="sm" kind="secondary" onClick={() => setMode("disable")}>
+            Disable
+          </Button>
+        )}
+        <Button size="sm" kind="quiet" onClick={() => setMode("delete")}>
+          Delete
+        </Button>
+        {error && <p className="text-xs font-semibold text-muted">{error}</p>}
+      </div>
+    );
+
+  return (
+    <div role="alertdialog" aria-label={mode === "delete" ? "Delete this rule?" : "Disable this rule?"} className="mt-2.5 rounded-lg border border-line bg-sunken p-2.5">
+      <p className="text-xs font-semibold text-ink">
+        {mode === "delete" ? "Delete this rule for good? It stops checking your trades right away." : "Turn this rule off? You can turn it back on later."}
+      </p>
+      <label className="mt-2 block text-xs text-muted">
+        Why? (at least {RULE_REASON_CHARS} characters, kept in your rule history)
+        <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} className="mt-1 w-full rounded-md border border-line bg-surface p-1.5 text-xs text-ink" />
+      </label>
+      {error && <p className="mt-1 text-xs font-semibold text-muted">{error}</p>}
+      <div className="mt-2 flex justify-end gap-1.5">
+        <Button size="sm" kind="quiet" disabled={busy} onClick={() => (setMode(undefined), setReason(""), setError(undefined))}>
+          Cancel
+        </Button>
+        <Button
+          size="sm"
+          kind="primary"
+          busy={busy}
+          disabled={!ready}
+          onClick={() => void run(mode === "delete" ? { kind: "rule-delete", id: row.id, reason: reason.trim() } : { kind: "rule-disable", id: row.id, reason: reason.trim() })}
+        >
+          {mode === "delete" ? "Delete rule" : "Disable rule"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+// ---- My trades ----
+
+function Trades({ data, openTrade }: { data?: { note: string | null; trades: TradeRow[] }; openTrade?: string }) {
+  const [open, setOpen] = useState<string | undefined>(openTrade);
+  useEffect(() => setOpen(openTrade), [openTrade]);
+  if (!data)
+    return (
+      <div className="flex flex-col gap-2" aria-busy="true">
+        <Skeleton className="h-12" />
+        <Skeleton className="h-12" />
+        <Skeleton className="h-12" />
+      </div>
+    );
+  if (data.note) return <Empty title="Your record is on its way">{data.note}</Empty>;
+  if (!data.trades.length) return <Empty title="No closed trades yet.">Trades appear here after you close them on Jupiter.</Empty>;
+  return (
+    <ul className="-mx-1 flex flex-col">
+      {data.trades.map((t) => (
+        <ExpandRow
+          key={t.id}
+          open={open === t.id}
+          onToggle={() => setOpen(open === t.id ? undefined : t.id)}
+          head={<TradeHead t={t} />}
+          detail={open === t.id ? <TradeDetail t={t} autoPlay={t.id === openTrade} /> : null}
+        />
+      ))}
+    </ul>
+  );
+}
+
+function TradeHead({ t }: { t: TradeRow }) {
+  const loss = t.liquidated || (t.netPnl ?? 0) < 0;
+  const left = t.spark ? sinceLeft(t.spark.sinceExitPct, t.side) : null;
+  return (
+    <span className="flex items-center gap-3">
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-1.5 text-body font-semibold text-ink">
+          {t.asset} <span className="font-normal capitalize text-muted">{t.side}</span>
+          {t.liquidated ? <Pill tone="block">liquidated</Pill> : t.severeLoss ? <Pill tone="pause">severe loss</Pill> : null}
+        </span>
+        <span className="block text-[11px] text-faint">{day(t.closeAt)}</span>
+        {left && <span className={`block text-[11px] ${left.tone === "neutral" ? "text-faint" : TONE[left.tone].text}`}>{left.text}</span>}
+      </span>
+      {t.spark && (
+        <span className="flex shrink-0 flex-col items-center gap-0.5">
+          <Sparkline spark={t.spark} />
+        </span>
+      )}
+      <span className={`shrink-0 whitespace-nowrap text-right text-body font-semibold tabular-nums ${loss ? TONE.block.text : TONE.pass.text}`}>
+        {/* "−0.2% · −$0.01": the result as % and as dollars, on one line */}
+        {[t.movePct != null ? pct(t.movePct) : "", pnl(t.netPnl)].filter(Boolean).join(" · ")}
+      </span>
+    </span>
+  );
+}
+
+/** Opened row: the chart (static until "Watch replay"), then the play button. */
+function TradeDetail({ t, autoPlay }: { t: TradeRow; autoPlay: boolean }) {
+  const place = usePlace();
+  const windowId = useWindowId();
+  const [chart, setChart] = useState<Chart | "none">();
+  const [playing, setPlaying] = useState(autoPlay);
+  useEffect(() => {
     // Fail open: any failure becomes the "no price data" line.
     ask<Chart>({ kind: "replay", id: t.id }).then(setChart, () => setChart("none"));
-  }
+  }, [t.id]);
+  if (!chart) return <Skeleton className="h-40" />;
+  if (chart === "none") return <p className="text-xs text-faint">No price data for this period.</p>;
+  const watch = () => {
+    if (place === "sidepanel") return setPlaying(true);
+    // The popup is too small for the replay: hand the trade to the side panel, which opens on it.
+    void browser.storage?.session?.set({ [OPEN_TRADE_KEY]: { id: t.id, at: Date.now() } });
+    openSidePanel(windowId);
+  };
   return (
-    <div className={`${BOX} text-xs`}>
-      <div className="flex items-center justify-between gap-2">
-        <span>
-          <span className="font-medium">
-            {t.asset} <span className="capitalize">{t.side}</span>
-          </span>{" "}
-          · {when(t.openAt)} ·{" "}
-          <span className={`tabular-nums ${t.liquidated || (t.netPnl ?? 0) < 0 ? "text-red-600 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}>{t.liquidated ? "liquidated" : pnl(t.netPnl)}</span>
-          {t.severeLoss && !t.liquidated && <span className="text-zinc-500 dark:text-zinc-400"> · severe loss</span>}
-        </span>
-        <button onClick={toggle} aria-expanded={open} className="shrink-0 rounded-md border border-zinc-300 px-2.5 py-1 font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">
-          {open ? "Hide" : "Replay"}
-        </button>
-      </div>
-      {chart === "loading" && <Skeleton className="mt-2 h-32" />}
-      {chart === "none" && <p className="mt-2 text-zinc-500 dark:text-zinc-400">No price data for this period.</p>}
-      {chart && typeof chart === "object" && (
-        <div className="mt-2">
-          <ReplayChart chart={chart} />
+    <div className="flex flex-col gap-2">
+      <ReplayChart key={playing ? "play" : "still"} chart={chart} autoPlay={playing} />
+      {!playing && !chart.empty && (
+        <div className="flex justify-end">
+          <Button size="sm" kind="primary" onClick={watch}>
+            Watch replay
+          </Button>
         </div>
       )}
     </div>

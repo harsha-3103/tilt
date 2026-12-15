@@ -7,6 +7,8 @@ import type { DoorwayContext } from "./messages";
 export interface ServerContext {
   context: FactContext;
   rules: Rule[];
+  /** Additive (newer servers): USD price per token mint, for collateral with no symbol price. */
+  tokenPrices?: Record<string, number>;
   notes?: Record<string, string | string[]>;
   attribution?: string;
   /** Additive (newer servers): per-asset data freshness for the popup. */
@@ -18,9 +20,10 @@ export interface ServerContext {
 export function toDoorwayContext(body: ServerContext, fetchedAt: number): DoorwayContext {
   const c = body.context;
   return {
-    demo: false,
+    state: "ok",
     accountValueUsd: c.accountValueUsd,
     prices: c.prices,
+    ...(body.tokenPrices ? { tokenPrices: body.tokenPrices } : {}),
     today: c.today,
     market: c.market,
     positions: c.positions,

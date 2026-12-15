@@ -26,7 +26,7 @@ import { ACTIVITY_DAYS, ACTIVITY_MAX, buildContext, type ActivityInput, type Rep
 import type { PriceHours } from "../services/priceHours";
 import { chartFor } from "../services/replay";
 import type { CoachModel } from "../coach/model";
-import { changeRule, createRule } from "./rules";
+import { changeRule, createRule, deleteRule } from "./rules";
 import { STARTER_PACK, starterCard, starterCards } from "../coach/starter-pack";
 
 import { COACH_DAILY_LIMIT, MAX_MESSAGE_CHARS, PROPOSAL_TTL_MS, coachLimits } from "../config";
@@ -295,6 +295,17 @@ export function coachRoutes(db: Db, deps: CoachDeps, now: () => number) {
    * (a chat card, a suggestion, the starter pack): the card must be pending, unexpired, the outcome
    * one it allows, and the rule passes the rules API's own checks.
    */
+  /** The trader's latest chat message: the reason logged when a coach card deletes a rule. */
+  async function lastUserWords(userId: string): Promise<string> {
+    const [m] = await db
+      .select({ text: coachMessages.text })
+      .from(coachMessages)
+      .where(and(eq(coachMessages.userId, userId), eq(coachMessages.role, "user")))
+      .orderBy(desc(coachMessages.createdAt))
+      .limit(1);
+    return m?.text ?? "asked the coach";
+  }
+
   async function confirmStored(userId: string, id: string, outcome: Outcome): Promise<Confirmed> {
     const [p] = await db.select().from(coachProposals).where(and(eq(coachProposals.id, id), eq(coachProposals.userId, userId))).limit(1);
     if (!p) return { ok: false, status: 404, error: "no such card" };
@@ -315,7 +326,13 @@ export function coachRoutes(db: Db, deps: CoachDeps, now: () => number) {
     let error: { status: 400 | 404 | 409; error: string } | undefined;
     try {
       if (p.card.kind === "new") saved = await createRule(db, now, userId, draft);
-      else {
+      else if (p.card.kind === "delete") {
+        // Logged with the trader's own words from the chat (deleting is the strongest loosening).
+        const words = await lastUserWords(userId);
+        const r = await deleteRule(db, userId, p.card.replacesRuleId!, `Deleted through the coach: "${words}"`.slice(0, 500));
+        if (r.status === 200) saved = { id: r.deleted.id, readback: r.deleted.readback };
+        else error = { status: r.status, error: r.error };
+      } else {
         // changeRule re-proves "tighter" against the rule as it is NOW.
         const r = await changeRule(db, now, userId, p.card.replacesRuleId!, draft, "tighten");
         if (r.status === 200) saved = r.rule;

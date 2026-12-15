@@ -22,7 +22,8 @@ export default defineConfig({
     description: "Checks your Jupiter Perps trades against your own rules before the wallet signs.",
     // Pins the extension ID (see core/config.ts), so the server's CORS and the Connect page know us.
     key: MANIFEST_KEY,
-    permissions: ["storage", "alarms"],
+    // sidePanel: the app can also open in Chrome's side panel (entrypoints/sidepanel), full height.
+    permissions: ["storage", "alarms", "sidePanel"],
     // jup.ag for the doorway; the live server so the background can always reach it.
     // (Localhost needs no entry: the server's CORS already allows our extension.)
     host_permissions: [...JUP_MATCHES, pattern(LIVE_SERVER_URL, "/*")],

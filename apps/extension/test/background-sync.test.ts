@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEMO_RULES } from "@tilt/core";
 import type { AssetFreshness } from "@tilt/core/freshness";
-import type { CoachAnswer, RuntimeMessage, Status } from "../lib/messages";
+import type { CoachAnswer, DoorwayContext, RuntimeMessage, Status } from "../lib/messages";
 import { SERVER_URL } from "@tilt/core/config";
 
 // ---- a fake chrome: in-memory storage, alarms, message listeners ----
@@ -177,50 +177,33 @@ describe("new extension, old server (no /v1/record/*)", () => {
   });
 });
 
-describe("Demo mode: the popup's market rows still show live market data", () => {
-  beforeEach(async () => {
+describe("Demo mode is gone from the extension (16 Dec)", () => {
+  it("an old Demo switch left in storage is ignored and removed: the REAL rules are synced and used", async () => {
     await fake.state.local.set({ demoMode: true });
-  });
-
-  it("from the public /v1/weather: prices and freshness; nothing synced from /v1/context", async () => {
+    await fake.state.session.set({ demo: { startedAt: NOW, positions: [] } });
     await startWorker();
-    const s = await ask<Status>({ type: "status" });
-    expect(s.demo).toBe(true);
-    expect(s.prices).toEqual({ SOL: 151.25, ETH: 3010.5, BTC: 97000 });
-    expect(s.freshness?.SOL?.status).toBe("usable");
-    expect(calls).not.toContain("/v1/context"); // demo mode never syncs the account
+    expect(calls).toContain("/v1/context");
+    const ctx = await ask<DoorwayContext>({ type: "get-context" });
+    expect(ctx.state).toBe("ok");
+    expect(ctx.rules.map((r) => r.id)).toEqual(DEMO_RULES.map((r) => r.id)); // what the server sent
+    expect(ctx.accountValueUsd).toBeUndefined(); // no made-up $1,000 account
+    expect(await fake.state.local.get("demoMode")).toEqual({});
+    expect(await fake.state.session.get("demo")).toEqual({});
   });
 
-  it("asks /v1/weather at most once a minute, however often the popup polls", async () => {
+  it("the old set-demo message does nothing; the status has no demo fields", async () => {
     await startWorker();
-    for (let i = 0; i < 5; i++) await ask<Status>({ type: "status" });
-    expect(calls.filter((c) => c === "/v1/weather")).toHaveLength(1);
-    vi.spyOn(Date, "now").mockReturnValue(NOW + 61_000);
-    await ask<Status>({ type: "status" });
-    expect(calls.filter((c) => c === "/v1/weather")).toHaveLength(2);
+    const handled = fake.state.messageListeners.map((l) => l({ type: "set-demo", demo: true } as never, {}, () => {}));
+    expect(handled.every((h) => !h)).toBe(true);
+    const s = (await ask<Status>({ type: "status" })) as Status & Record<string, unknown>;
+    expect("demo" in s).toBe(false);
+    expect("prices" in s).toBe(false);
+    expect(calls).not.toContain("/v1/weather");
   });
 
-  it("weather unreachable: no prices, no error thrown (the rows stay as before)", async () => {
-    weatherAnswer = undefined; // 404
-    await startWorker();
-    const s = await ask<Status>({ type: "status" });
-    expect(s.prices).toBeUndefined();
-    expect(s.freshness).toBeUndefined();
-    expect(s.demo).toBe(true);
-  });
-
-  it("signed out in demo mode: no market rows on screen, so no request", async () => {
+  it("signed out: the doorway context says so (state signed-out, no rules)", async () => {
     await fake.state.local.remove("session");
     await startWorker();
-    await ask<Status>({ type: "status" });
-    expect(calls).not.toContain("/v1/weather");
-  });
-
-  it("not in demo mode: no prices field (the signed-in rows are unchanged)", async () => {
-    await fake.state.local.set({ demoMode: false });
-    await startWorker();
-    const s = await ask<Status>({ type: "status" });
-    expect(s.prices).toBeUndefined();
-    expect(calls).not.toContain("/v1/weather");
+    expect(await ask<DoorwayContext>({ type: "get-context" })).toMatchObject({ state: "signed-out", rules: [] });
   });
 });

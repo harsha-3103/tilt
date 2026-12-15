@@ -13,6 +13,7 @@ import { APP_NAME } from "@tilt/core/name";
 import type { AssetFreshness, EngineInputs, FactId, FactPosition, MarketSnapshot, Outcome, Rule, TodaySummary } from "@tilt/core";
 import type { StarterAnswers } from "@tilt/core/coach-types";
 import type { VerdictReport } from "./verdict-report";
+import type { Conditions } from "./conditions";
 
 /** Where the extension runs. Kept narrow on purpose. */
 export const JUP_MATCHES = ["*://jup.ag/*", "*://*.jup.ag/*"];
@@ -24,10 +25,16 @@ export const FROM_BRIDGE = `${TAG}:bridge`;
 
 /** Everything the doorway needs to judge a trade, pushed in by the background. */
 export interface DoorwayContext {
-  /** True while the background serves made-up demo numbers instead of server data. */
-  demo: boolean;
+  /**
+   * ok          rules loaded from the server
+   * signed-out  no session: no rules on this computer, nothing is checked (the doorway says so)
+   * syncing     signed in, but the first sync hasn't answered yet (the doorway says so)
+   */
+  state: "ok" | "signed-out" | "syncing";
   accountValueUsd?: number;
   prices?: Record<string, number>;
+  /** USD price per token mint (CoinGecko onchain): values collateral paid in a token with no symbol price. */
+  tokenPrices?: Record<string, number>;
   today?: TodaySummary;
   market?: MarketSnapshot;
   /** Open positions. Absent = unknown. */
@@ -68,7 +75,6 @@ export type RuntimeMessage =
   | { type: "verdict"; report: VerdictReport }
   // popup
   | { type: "status" }
-  | { type: "set-demo"; demo: boolean }
   | { type: "sign-out" }
   // popup: the coach (the background adds the token; the AI is only ever called by our server)
   | { type: "coach"; call: CoachCall }
@@ -76,7 +82,23 @@ export type RuntimeMessage =
   | { type: "record"; call: RecordCall };
 
 /** Record calls the popup asks the background to make. */
-export type RecordCall = { kind: "rules" } | { kind: "trades" } | { kind: "replay"; id: string };
+export type RecordCall =
+  | { kind: "rules" }
+  | { kind: "trades" }
+  | { kind: "replay"; id: string }
+  | { kind: "activity" }
+  // My rules: change a rule (each needs the background to sync right after, so jup.ag follows at once).
+  | { kind: "rule-disable"; id: string; reason: string }
+  | { kind: "rule-enable"; id: string }
+  | { kind: "rule-delete"; id: string; reason: string };
+
+/** GET /v1/record/activity: what Tilt did (counts from stored verdicts). */
+export interface Activity {
+  today: { checked: number; remind: number; pause: number; block: number };
+  last: { verdict: "remind" | "pause" | "block"; what: string; at: number } | null;
+  /** ruleId -> times fired in the last 30 days. */
+  fired: Record<string, number>;
+}
 
 /** Coach calls the popup asks the background to make. */
 export type CoachCall =
@@ -96,7 +118,6 @@ export type CoachAnswer = { ok: true; data: unknown } | { ok: false; error: stri
 export interface Status {
   /** Signed-in wallet; absent = not signed in. */
   wallet?: string;
-  demo: boolean;
   /** Active rules in the last server answer. */
   activeRules?: number;
   lastSyncAt?: number;
@@ -104,8 +125,8 @@ export interface Status {
   error?: string;
   /** Per asset (SOL, ETH, BTC): how fresh the CoinGecko data is, from the last server answer. */
   freshness?: Record<string, AssetFreshness>;
-  /** Demo mode: each asset's latest price from the public GET /v1/weather (real market data, no sign-in). */
-  prices?: Record<string, number>;
+  /** Market conditions per asset (CoinGecko weather) and fear & greed, for the Status tab's one-line summary. */
+  conditions?: Conditions;
 }
 
 /** Connect page -> background (chrome.runtime.onMessageExternal). */
