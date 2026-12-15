@@ -3,7 +3,7 @@
 // The one rule here: if an input is missing, the fact stays undefined. Never fill in a value.
 import type { Action, Side } from "../action";
 import type { PositionContext } from "../adapters/jupiter/normalize";
-import type { FactValues, Facts } from "./catalog";
+import type { FactDisplay, FactValues, Facts } from "./catalog";
 import { FEE_RATE_ROUND_TRIP } from "../engine/constants";
 import { chaseZ, collateralExposurePct, cooldownMin, dayLossPct, riskPct, sizeRatio } from "../engine/behaviour/live";
 import type { TrendBucket, VolBucket } from "../engine/weather/hysteresis";
@@ -187,6 +187,7 @@ export function usMarketOpen(now: number): boolean {
 export function computeFacts(a: Action, ctx: FactContext): Facts {
   const v: Partial<FactValues> = {};
   const notes: Facts["notes"] = {};
+  const display: FactDisplay = {};
 
   const asset = a.asset !== "unknown" ? a.asset : undefined;
   const side = a.side !== "unknown" ? a.side : undefined;
@@ -235,6 +236,13 @@ export function computeFacts(a: Action, ctx: FactContext): Facts {
     const moved = side === "long" ? a.prevStopPrice - a.stopPrice : a.stopPrice - a.prevStopPrice;
     v.stop_moved_away_pct = (moved / a.prevStopPrice) * 100;
     notes.stop_moved_away_pct = `${money(a.prevStopPrice)} -> ${money(a.stopPrice)}`;
+    display.stopFrom = a.prevStopPrice;
+    display.stopTo = a.stopPrice;
+  }
+  // How far the position is from its entry, for "this position is down 8%". Display only.
+  if ((a.type === "add" || a.type === "move_stop") && pos && price !== undefined && side && pos.entryPrice > 0) {
+    const move = ((price - pos.entryPrice) / pos.entryPrice) * 100;
+    display.positionPnlPct = side === "long" ? move : -move;
   }
 
   if (a.type === "add") {
@@ -274,7 +282,7 @@ export function computeFacts(a: Action, ctx: FactContext): Facts {
     // Missing facts skip their rules; the legacy facts above are unaffected.
   }
 
-  return { values: v, notes };
+  return { values: v, notes, display };
 }
 
 interface Known {

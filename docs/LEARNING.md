@@ -684,3 +684,21 @@ ride along in `DoorwayContext.recentReasons` to every jup.ag tab.
 
 **Change it yourself.** The wait is `PROCEED_WAIT_SECONDS` in `cards.tsx`; the word count, run length and how many
 recent reasons count are the three constants at the top of `reason-quality.ts`; the hints are `REASON_HINT`.
+
+## Card details: two sentences per rule
+
+**What it does.** Under "Details" (and "+N more rules") a card now shows, for each rule that fired, exactly two
+sentences: what you asked for, then what this trade does. "You asked Tilt to pause trades above 5x leverage. This one
+is 6x." The old readback line, your quoted words and the "Now: …" line are gone from cards; your own words appear
+only in My rules → tap a rule → "Why I set this". Rule sentences everywhere are shorter too: "leverage is above 5x ·
+opens and adds" (same for risk and capital committed). Presentation only: the checker's decisions are untouched.
+
+**How data flows.** `computeFacts` also returns a small `display` object (position move since entry, old and new stop)
+that nothing decides from → `decide.ts` keeps it on each `ActionResult` → `firedViews` in `lib/fired.ts` calls
+`detailSentences(rule, values, display)` → `RuleList` in `ui/cards.tsx` prints it. If a number a template needs is
+missing, it prints the plain short readback of the rule instead, never a guess.
+
+**Read first:** `packages/core/src/facts/details.ts` (one template per fact, all in one table).
+
+**Change it yourself.** Reword one fact's sentences in its `TEMPLATES` entry (e.g. `day_loss_pct`); the test for it is
+in `packages/core/test/details.test.ts`. The short rule form is `scopeWords` in `facts/catalog.ts`.

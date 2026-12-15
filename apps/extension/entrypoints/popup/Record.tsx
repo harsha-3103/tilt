@@ -185,6 +185,13 @@ function Rules({ data, fired, onAskCoach, onChanged }: { data?: { note: string |
               detail={
                 <>
                   <p className="text-body text-muted">{r.readback}</p>
+                  {/* The only place the trader's own words are shown back (never on a card). */}
+                  {r.rule?.traderWords && (
+                    <div data-testid="why-i-set-this" className="mt-2">
+                      <p className="text-xs font-semibold text-faint">Why I set this</p>
+                      <p className="mt-0.5 italic text-muted">“{r.rule.traderWords}”</p>
+                    </div>
+                  )}
                   {r.backtest ? <BacktestView backtest={r.backtest} /> : data.note && <p className="mt-1 text-xs text-faint">{data.note}</p>}
                   <RuleActions row={r} onChanged={onChanged} />
                 </>

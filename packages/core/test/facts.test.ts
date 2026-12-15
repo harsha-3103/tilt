@@ -195,3 +195,17 @@ describe("other facts", () => {
     expect(usMarketOpen(Date.parse("2026-12-12T15:00:00Z"))).toBe(false); // Saturday
   });
 });
+
+describe("display fields (card sentences only)", () => {
+  it("a moved stop carries its old and new price; the position's move since entry is signed", () => {
+    const pos = [solLong({ stopPrice: 58, entryPrice: 65 })]; // entry 65, price 60 -> a long that's down
+    const f = computeFacts(action("move-stop-2H2N4sZy.json", pos), ctx(pos));
+    expect(f.display).toMatchObject({ stopFrom: 58, stopTo: 55 });
+    expect(f.display?.positionPnlPct).toBeCloseTo(((60 - 65) / 65) * 100, 6);
+  });
+  it("a short is up when price falls", () => {
+    const pos = [solLong({ side: "short", entryPrice: 65 })];
+    const a = { ...action("move-stop-2H2N4sZy.json", pos), side: "short" as const };
+    expect(computeFacts(a, ctx(pos)).display?.positionPnlPct).toBeCloseTo(((65 - 60) / 65) * 100, 6);
+  });
+});

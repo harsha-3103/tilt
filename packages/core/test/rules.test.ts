@@ -131,7 +131,7 @@ describe("rules on real transactions", () => {
     expect(v.verdict).toBe("block");
     expect(v.fired[0]!.reason).toBe("leverage for this trade is 12x, $129.6 size on $10.8 collateral");
     expect(readback(maxLeverage5)).toBe(
-      "Stop me if my leverage (for an add: the whole position's after it) is above 5x when I open a position or add to a position.",
+      "Stop me if leverage is above 5x · opens and adds.",
     );
   });
 
@@ -179,7 +179,7 @@ describe("rules on real transactions", () => {
       { ruleId: "max-5x", reason: "skipped: missing data (leverage)" },
     ]);
     expect(readback(maxRisk2)).toBe(
-      "Stop me if the risk on this position (for an add: the whole position's after it) is above 2% when I open a position or add to a position.",
+      "Stop me if risk is above 2% · opens and adds.",
     );
   });
 
@@ -196,7 +196,7 @@ describe("rules on real transactions", () => {
     });
     const v = verdictFor(a!, ctxWith(undefined), [r]);
     expect(v).toEqual({ verdict: "pass", fired: [], skipped: [] });
-    expect(readback(r)).toBe("Stop me if the side is short and my leverage for the trade is above 5x when I open a position.");
+    expect(readback(r)).toBe("Stop me if the side is short and leverage is above 5x · opens only.");
   });
 
   it("unknown instruction = unreadable, whatever the rules", () => {

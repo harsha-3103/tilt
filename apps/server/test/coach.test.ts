@@ -71,7 +71,7 @@ describe("rule cards", () => {
     if (!r.ok) return;
     expect(r.card).toMatchObject({ kind: "new", options: ["remind", "pause", "block"], selected: "remind", ceiling: "block", capped: false });
     expect(r.card.rule.then).toBe("remind");
-    expect(r.card.readbacks.block).toBe("Stop me if my leverage (for an add: the whole position's after it) is above 10x when I open a position or add to a position.");
+    expect(r.card.readbacks.block).toBe("Stop me if leverage is above 10x · opens and adds.");
   });
 
   it("market fact asked to block: capped at pause, never pre-selected", () => {

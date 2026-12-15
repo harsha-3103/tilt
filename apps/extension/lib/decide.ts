@@ -17,6 +17,7 @@ import {
   stopsInRequest,
   type Action,
   type DecodedTx,
+  type FactDisplay,
   type FactValues,
   type TxInput,
   type TxSafety,
@@ -33,6 +34,8 @@ export interface ActionResult {
   verdict: Verdict;
   /** The facts computed for this action, kept so a card can show the number next to the limit. Display only. */
   facts?: Partial<FactValues>;
+  /** Extra numbers for the card's Details sentences ("down 8%", "$52 to $49"). Display only. */
+  display?: FactDisplay;
   /** A one-time pass waived every pause rule that fired. */
   passed: boolean;
   /** Paused, there were passes, and none fitted: why each one didn't (for the console). */
@@ -125,6 +128,7 @@ export function decideDecoded(decoded: (DecodedTx | { error: string })[], ctx: D
       tx: safety,
       verdict,
       facts: facts.values,
+      display: facts.display,
       passed,
       passRefused: refused?.refused.length ? refused.refused : undefined,
       acknowledged: refused?.acknowledged.length ? refused.acknowledged : undefined,
