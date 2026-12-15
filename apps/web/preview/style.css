@@ -1,0 +1,5 @@
+@import "tailwindcss";
+@import "../../extension/ui/theme.css";
+@source "../../extension/ui";
+@source "../../extension/entrypoints";
+@source "../../extension/lib";

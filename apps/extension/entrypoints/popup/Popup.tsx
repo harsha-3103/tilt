@@ -1,8 +1,8 @@
-// The toolbar popup: connect / who's signed in / how many rules are active / market-data freshness /
-// the facts it checks (by category) / Demo mode / sign out.
+// The extension's app: the toolbar popup AND Chrome's side panel (same component, `place` differs).
+// Header (logo; side panel, "⋯" menu with Demo mode, Sign out), then Status | Coach | Record.
 // It holds no state of its own: everything comes from the background ("status").
 // Light or dark follows the system. While waiting it shows grey skeleton bars, never "…".
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { browser } from "wxt/browser";
 import { CONNECT_PATH, SERVER_URL } from "@tilt/core/config";
 // Subpaths, not "@tilt/core": the index would pull the whole engine into the popup (~590 kB).
@@ -10,14 +10,14 @@ import { factsByCategory } from "@tilt/core/catalog";
 import { freshnessNow, type AssetFreshness } from "@tilt/core/freshness";
 import type { RuntimeMessage, Status } from "../../lib/messages";
 import { COINGECKO_CREDIT } from "../../ui/cards";
-import { Wordmark } from "../../ui/brand";
+import { Shell as Frame, type Place } from "../../ui/app/Shell";
 import { addStarterPack, Coach, loadStarterPack } from "./Coach";
 import { StarterPack } from "../../ui/coach/StarterPack";
 import { TONES } from "../../ui/coach/CoachChat";
 import type { CoachCard } from "@tilt/core/coach-types";
 import { NO_RULES, Record } from "./Record";
 import { Skeleton } from "../../ui/Skeleton";
-import { buttonClass } from "../../ui/kit";
+import { buttonClass, Tabs as KitTabs, type MenuItem } from "../../ui/kit";
 import { POPUP_POLL_MS } from "../../lib/config";
 
 /** The Status tab in Demo mode, in place of "Active rules" and "Synced". */
@@ -51,7 +51,7 @@ export const BTN = {
   quiet: buttonClass("quiet", "sm"),
 };
 
-export function Popup() {
+export function Popup({ place = "popup" }: { place?: Place }) {
   const [status, setStatus] = useState<Status>();
   const [tab, setTab] = useState<Tab>("status");
   /** "Customise with the coach": open the Coach tab on the starter-plan questions. */
@@ -64,36 +64,50 @@ export function Popup() {
     return () => clearInterval(t);
   }, []);
 
+  // The "⋯" menu: Demo mode lives here, and the demo page.
+  const menu: MenuItem[] = [
+    {
+      kind: "switch",
+      label: "Demo mode",
+      hint: "Made-up account and rules; nothing about you is sent.",
+      checked: status?.demo ?? false,
+      onChange: (demo) => void ask({ type: "set-demo", demo }).then(setStatus),
+    },
+    { kind: "action", label: "Open the demo page", hint: "Try every scenario, no wallet needed.", onSelect: openDemo },
+  ];
+  // Not a component of its own: a new component type each render would remount the tabs (and lose the chat).
+  const signOut = () => void ask({ type: "sign-out" }).then(setStatus);
+
   if (!status)
     return (
-      <Shell>
+      <Frame place={place} menu={status ? menu : []}>
         <div aria-busy="true" aria-label="Loading" className="flex flex-col gap-3">
           <Skeleton className="h-8" />
           <Skeleton className="h-4 w-2/3" />
           <Skeleton className="h-4 w-1/2" />
           <Skeleton className="h-20" />
         </div>
-      </Shell>
+      </Frame>
     );
 
   if (!status.wallet)
     return (
-      <Shell>
+      <Frame place={place} menu={status ? menu : []}>
         <p className="text-sm font-medium">Catch the risky trade before your wallet signs.</p>
         <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Connect once: sign a free message, no transaction. Then trade on jup.ag as usual.</p>
         <button onClick={() => void browser.tabs.create({ url: `${SERVER_URL}${CONNECT_PATH}/` })} className={`mt-4 ${BTN.primary}`}>
           Connect wallet
         </button>
-        <button onClick={() => void browser.tabs.create({ url: browser.runtime.getURL("/demo.html") })} className={`mt-2 ${BTN.secondary}`}>
+        <button onClick={openDemo} className={`mt-2 ${BTN.secondary}`}>
           Try the demo
         </button>
-        <DemoToggle status={status} setStatus={setStatus} />
-      </Shell>
+      </Frame>
     );
 
   return (
-    <Shell>
+    <Frame place={place} menu={menu} onSignOut={signOut}>
       <Tabs tab={tab} setTab={setTab} />
+      <div key={tab} className="tilt-enter">
       {tab === "coach" ? (
         <Coach openStarter={customise} />
       ) : tab === "record" ? (
@@ -137,18 +151,10 @@ export function Popup() {
           </div>
           <Freshness freshness={status.freshness} prices={status.prices} />
           <Facts />
-          <button onClick={() => void browser.tabs.create({ url: browser.runtime.getURL("/demo.html") })} className={`mt-4 ${BTN.secondary}`}>
-            Try the demo
-          </button>
-          <DemoToggle status={status} setStatus={setStatus} />
-          <div className="mt-3 flex justify-end">
-            <button onClick={() => void ask({ type: "sign-out" }).then(setStatus)} className={BTN.quiet}>
-              Sign out
-            </button>
-          </div>
         </div>
       )}
-    </Shell>
+      </div>
+    </Frame>
   );
 }
 
@@ -185,32 +191,10 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 
 function Tabs({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
-  return (
-    <div role="tablist" aria-label="Sections" className="mb-3 flex gap-1 rounded-lg bg-zinc-100 p-1 dark:bg-zinc-800">
-      {TABS.map((t) => (
-        <button
-          key={t.id}
-          role="tab"
-          aria-selected={tab === t.id}
-          onClick={() => setTab(t.id)}
-          className={`flex-1 rounded-md px-2 py-1.5 text-xs font-medium ${tab === t.id ? "bg-white text-zinc-900 shadow-sm dark:bg-zinc-700 dark:text-zinc-50" : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"}`}
-        >
-          {t.label}
-        </button>
-      ))}
-    </div>
-  );
+  return <KitTabs items={TABS} value={tab} onChange={setTab} label="Sections" className="mb-4" />;
 }
 
-/** One width for every tab, so the popup never jumps in size when switching. */
-function Shell({ children }: { children?: ReactNode }) {
-  return (
-    <div className="w-[360px] bg-white p-4 font-sans text-zinc-900 antialiased dark:bg-zinc-900 dark:text-zinc-100">
-      <Wordmark className="mb-3 text-sm" />
-      {children}
-    </div>
-  );
-}
+const openDemo = () => void browser.tabs.create({ url: browser.runtime.getURL("/demo.html") });
 
 /** `value` undefined = not known yet: a skeleton bar instead of "…". */
 function Row({ label, value }: { label: string; value?: string }) {
@@ -219,18 +203,6 @@ function Row({ label, value }: { label: string; value?: string }) {
       <span className="text-zinc-500 dark:text-zinc-400">{label}</span>
       {value === undefined ? <Skeleton className="h-4 w-14" /> : <span className="font-medium tabular-nums">{value}</span>}
     </div>
-  );
-}
-
-function DemoToggle({ status, setStatus }: { status: Status; setStatus: (s: Status) => void }) {
-  return (
-    <label className="mt-4 flex items-center justify-between gap-3 border-t border-zinc-200 pt-3 text-sm dark:border-zinc-800">
-      <span>
-        Demo mode
-        <span className="block text-xs text-zinc-500 dark:text-zinc-400">Made-up account and rules; nothing about you is sent.</span>
-      </span>
-      <input type="checkbox" checked={status.demo} onChange={(e) => void ask({ type: "set-demo", demo: e.target.checked }).then(setStatus)} className="size-4 accent-accent-600" />
-    </label>
   );
 }
 

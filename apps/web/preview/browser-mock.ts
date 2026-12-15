@@ -1,0 +1,63 @@
+// DEV ONLY: a fake `browser` for the UI preview. Answers the popup's messages with the demo trader's
+// made-up data (packages/core/demo), so every screen can be looked at without the extension.
+import { backtestRule, readback, type Rule } from "@tilt/core";
+import { DEMO_PAGE_RULES } from "@tilt/core/demo-rules";
+import HISTORY from "@tilt/core/demo/history.json";
+import type { ReplayChart } from "@tilt/core/trade-replay";
+
+const q = new URLSearchParams(location.search);
+const state = q.get("state");
+const now = Date.now();
+const replays = HISTORY.replays as unknown as ReplayChart[];
+const fresh = (min: number) => ({
+  updatedAt: now - min * 60_000,
+  source: "CoinGecko" as const,
+  status: "usable" as const,
+  parts: { price: { at: now - min * 60_000, limitMs: 600_000, ok: true }, weather: { at: now - min * 60_000, limitMs: 7_200_000, ok: true } },
+});
+
+function answer(m: { type: string; call?: { kind: string; id?: string } }): unknown {
+  if (m.type === "status") {
+    if (state === "loading") return new Promise(() => {});
+    if (state === "signedout") return { demo: false };
+    return {
+      wallet: "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU",
+      demo: false,
+      activeRules: state === "norules" ? 0 : (DEMO_PAGE_RULES as Rule[]).length,
+      lastSyncAt: now - 10_000,
+      freshness: { SOL: fresh(1), ETH: fresh(2), BTC: fresh(1) },
+    };
+  }
+  if (m.type === "record") {
+    const c = m.call!;
+    if (c.kind === "rules")
+      return { ok: true, data: { note: null, rules: state === "norules" ? [] : (DEMO_PAGE_RULES as Rule[]).map((r) => ({ id: r.id, readback: readback(r), backtest: backtestRule(r, HISTORY.trades as never) })) } };
+    if (c.kind === "trades")
+      return {
+        ok: true,
+        data: {
+          note: null,
+          trades: replays.map((r, i) => ({ id: r.tradeId, asset: r.asset, side: r.side, openAt: r.openAt, closeAt: r.closeAt, severeLoss: i % 3 === 0, liquidated: false, netPnl: i % 2 ? 42.5 : -118.2 })),
+        },
+      };
+    if (c.kind === "replay") return { ok: true, data: replays.find((r) => r.tradeId === c.id) };
+    return { ok: true, data: (globalThis as { __activity?: unknown }).__activity ?? null };
+  }
+  if (m.type === "coach") {
+    const c = m.call!;
+    if (c.kind === "history") return { ok: true, data: { messages: [] } };
+    if (c.kind === "starter-pack") return { ok: true, data: { cards: [] } };
+    return { ok: true, data: { reply: "Preview: the coach isn't connected here.", cards: [], resting: true } };
+  }
+  return { demo: false };
+}
+
+export const browser = {
+  runtime: {
+    sendMessage: async (m: never) => answer(m),
+    getURL: (p: string) => p,
+  },
+  tabs: { create: async () => {} },
+  windows: { getCurrent: async () => ({ id: 1 }) },
+  storage: { session: { get: async () => ({}), set: async () => {}, remove: async () => {} }, onChanged: { addListener() {}, removeListener() {} } },
+};

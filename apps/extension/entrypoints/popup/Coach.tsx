@@ -1,5 +1,5 @@
-// The popup's Coach tab. A tab, not a side panel: no new permission, no new entrypoint, and the
-// history lives on the server, so closing the popup loses nothing (it reloads on open).
+// The Coach tab (popup and side panel). The history lives on the server, so closing the popup
+// loses nothing (it reloads on open).
 // Every call goes popup -> background (adds the session token) -> our server -> the AI.
 import { useMemo } from "react";
 import { browser } from "wxt/browser";
@@ -7,6 +7,7 @@ import { COACH_CHIPS, COACH_RESTING, type CoachCard, type CoachMessage, type Coa
 import type { CoachAnswer, CoachCall, RuntimeMessage } from "../../lib/messages";
 import { CoachChat, type CoachApi } from "../../ui/coach/CoachChat";
 import type { StarterAdd } from "../../ui/coach/StarterPack";
+import { usePlace } from "../../ui/app/Shell";
 
 async function ask<T>(call: CoachCall): Promise<T> {
   const r = (await browser.runtime.sendMessage({ type: "coach", call } satisfies RuntimeMessage)) as CoachAnswer;
@@ -35,6 +36,8 @@ export const addStarterPack: StarterAdd = async (items) => {
 };
 
 export function Coach({ openStarter = false }: { openStarter?: boolean }) {
+  // The side panel gives the chat the whole height (minus header, tabs and the input).
+  const height = usePlace() === "sidepanel" ? "h-[calc(100vh-230px)]" : "h-[340px]";
   const api = useMemo<CoachApi>(
     () => ({
       loadHistory: async () => (await ask<{ messages: CoachMessage[] }>({ kind: "history" })).messages,
@@ -55,5 +58,5 @@ export function Coach({ openStarter = false }: { openStarter?: boolean }) {
     }),
     [],
   );
-  return <CoachChat api={api} chips={COACH_CHIPS.slice(0, 4)} heightClass="h-72" openStarter={openStarter} />;
+  return <CoachChat api={api} chips={COACH_CHIPS.slice(0, 4)} heightClass={height} openStarter={openStarter} />;
 }

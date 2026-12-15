@@ -449,3 +449,15 @@ Read first: `doRefresh` and `status` in `apps/extension/entrypoints/background.t
 **Read first.** `ui/theme.css` (top comment), then `ui/kit/index.ts`.
 
 **Change it yourself.** To change the accent colour, edit the `--color-accent-*` values in theme.css. To make dark mode a little lighter, change `--tilt-surface` in the two dark blocks.
+
+## The extension shell and the side panel (ui-v2, item 1)
+
+**What it does.** The popup is now 420 px wide (up to 600 px tall, then it scrolls). Every tab shares one header: the tilted-T logo on the left; on the right a side-panel button, the "⋯" menu (Demo mode and the demo page live here now) and Sign out. The same app also opens in Chrome's **side panel**, full height, so the coach and replays get room.
+
+**How data flows.** `entrypoints/sidepanel/main.tsx` renders the very same `<Popup>` with `place="sidepanel"`. `ui/app/Shell.tsx` draws the header and shares `place` through `PlaceContext` (the Coach tab reads it to size the chat). The side-panel button calls `chrome.sidePanel.open()` for this window and closes the popup; Chrome only allows that straight from a click, so the window id is looked up when the popup opens. The manifest gained the `sidePanel` permission (no install warning).
+
+**Preview without the extension.** `pnpm --filter web preview:ui` opens http://localhost:5199 with the real popup and a fake background (`apps/web/preview/browser-mock.ts`, the demo trader's made-up data). Add `?place=sidepanel&w=360`, `?state=signedout|norules|loading`, or `?dark=1`.
+
+**Read first.** `apps/extension/ui/app/Shell.tsx`.
+
+**Change it yourself.** The popup's size is the `frame` line in `Shell.tsx` (`w-[420px] max-h-[600px]`).
