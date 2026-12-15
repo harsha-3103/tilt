@@ -50,14 +50,15 @@ export type DoorwayMessage =
   // Positions the doorway updated after a signed trade: used until the server catches up (lib/sync.ts).
   | { source: typeof FROM_DOORWAY; type: "positions"; positions: FactPosition[] }
   // A decision and what the trader did (released / cancelled / proceeded + reason).
-  | { source: typeof FROM_DOORWAY; type: "verdict"; report: VerdictReport };
+  | { source: typeof FROM_DOORWAY; type: "verdict"; report: VerdictReport }
+  // "An exit just went through: may I show the 'never stops an exit' note?" `day` is the trader's local date.
+  | { source: typeof FROM_DOORWAY; type: "exit-note"; day: string };
 
 /** Bridge -> page. */
-export interface BridgeMessage {
-  source: typeof FROM_BRIDGE;
-  type: "context";
-  context: DoorwayContext;
-}
+export type BridgeMessage =
+  | { source: typeof FROM_BRIDGE; type: "context"; context: DoorwayContext }
+  // The answer to "exit-note": sent only when the note hasn't been shown today.
+  | { source: typeof FROM_BRIDGE; type: "exit-note-show" };
 
 /** Bridge <-> background, and popup -> background (chrome.runtime messages). */
 export type RuntimeMessage =

@@ -6,6 +6,7 @@ import { defineContentScript } from "wxt/utils/define-content-script";
 import { APP_NAME, type Action, type FactPosition } from "@tilt/core";
 import { decide, pauseRuleIds, releases, type ActionResult, type Decision } from "../lib/decide";
 import { FROM_BRIDGE, FROM_DOORWAY, JUP_MATCHES, type BridgeMessage, type DoorwayContext, type DoorwayMessage } from "../lib/messages";
+import { localDay } from "../lib/exit-note";
 import { cardReceipt, firedViews } from "../lib/fired";
 import { unlockedText } from "../lib/labels";
 import { PassBook } from "../lib/pass";
@@ -32,9 +33,19 @@ export default defineContentScript({
     window.addEventListener("message", (ev) => {
       if (ev.source !== window) return;
       const msg = ev.data as BridgeMessage | undefined;
-      if (msg?.source !== FROM_BRIDGE || msg.type !== "context") return;
-      ctx = msg.context;
+      if (msg?.source !== FROM_BRIDGE) return;
+      if (msg.type === "context") ctx = msg.context;
+      // The bridge says the note hasn't been shown today (it keeps that in extension storage).
+      else if (msg.type === "exit-note-show") showCard({ kind: "toast", text: EXIT_NOTE, tone: "ok" });
     });
+    // Ask at most once per page load and day; the bridge makes the real once-a-day decision.
+    let askedDay = "";
+    const maybeExitNote = () => {
+      const day = localDay();
+      if (day === askedDay) return;
+      askedDay = day;
+      post({ source: FROM_DOORWAY, type: "exit-note", day });
+    };
     post({ source: FROM_DOORWAY, type: "hello" });
 
     // ---- verdict reports (the background POSTs them to /v1/verdicts) ----
@@ -79,8 +90,8 @@ export default defineContentScript({
         showCard({ kind: "remind", at: lastClick, items, receipt: receipt(items) });
       }
       else if (d.kind === "unreadable") showCard({ kind: "toast", text: `${APP_NAME} couldn't read this trade. It goes ahead unchecked.` });
-      // An exit or a tighter stop: a small friendly note, never a card.
-      else if (d.kind === "pass" && d.txs.length > 0 && d.txs.every((t) => t.class === "reduces_only")) showCard({ kind: "toast", text: EXIT_NOTE, tone: "ok" });
+      // An exit or a tighter stop: a small friendly note, never a card, and only once a day.
+      else if (d.kind === "pass" && d.txs.length > 0 && d.txs.every((t) => t.class === "reduces_only")) maybeExitNote();
 
       const result = await run(); // throws if the trader rejects in the wallet: then nothing changed
       trackPositions(d.results.map((r) => r.action));

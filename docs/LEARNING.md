@@ -397,3 +397,13 @@ Read first: `doRefresh` and `status` in `apps/extension/entrypoints/background.t
 **Read first.** `ui/coach/CoachChat.tsx` (the window, `Thinking`, `followUps`), then `ui/coach/markdown.tsx`. The keyframes are at the bottom of `ui/theme.css`.
 
 **Change it yourself.** The follow-up chips come from the fixed lists in `followUps()` in `CoachChat.tsx`; the three status lines are `COACH_STAGES`.
+
+## The exit note, once a day (ui-polish 10)
+
+**What it does.** "Tilt never stops an exit or a tighter stop." used to pop up on every close on jup.ag. Now it shows at most once per day, where a day runs from midnight to midnight in the trader's own browser time zone (nothing is hard-coded to one zone).
+
+**How data flows.** The doorway (in the page) can't use extension storage, so after an exit goes through it posts `exit-note` with today's local date. The bridge (`entrypoints/bridge.content.ts`) compares it with the date it saved in `chrome.storage.local`; if it's new, it saves it and replies `exit-note-show`, and the doorway shows the small toast. The trade itself never waits for any of this.
+
+**Read first.** `lib/exit-note.ts` (two tiny functions, with tests), then the `exit-note` case in the bridge.
+
+**Change it yourself.** To make it once a week instead of once a day, change what `localDay()` returns (for example the date of that week's Monday).
