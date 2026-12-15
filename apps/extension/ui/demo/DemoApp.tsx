@@ -2,29 +2,47 @@
 // Used twice: inside the extension (demo.html) and as the hosted /demo page. Nothing is signed or
 // sent; the network calls are GET /v1/weather (public market weather, with a bundled snapshot when
 // the server can't be reached) and the demo coach (POST /demo-api/coach, made-up trader only).
-import { useEffect, useRef, useState, type Ref } from "react";
+// Built for a judge with 10 seconds: one line, one button ("Try a revenge trade"), then three steps.
+import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { APP_NAME } from "@tilt/core/name";
 import { FACTS } from "@tilt/core/catalog";
-import { backtestRule, findingBadge, OBSERVATION_ONLY_NOTE, readback, type Findings, type PastTrade, type ReplayChart as Chart, type Rule } from "@tilt/core";
+import { backtestRule, findingBadge, OBSERVATION_ONLY_NOTE, readback, type Findings, type PastTrade, type ReplayChart as Chart, type Rule, type VerdictKind } from "@tilt/core";
 import { pauseRuleIds, releases, type Decision } from "../../lib/decide";
 import { cardReceipt, firedViews } from "../../lib/fired";
 import { PassBook } from "../../lib/pass";
 import { DEMO_PAGE_RULES } from "@tilt/core/demo-rules";
-import { DEMO_ACCOUNT_USD, SCENARIOS, runScenario, runTicket, type DemoMarket, type Scenario, type Ticket } from "../../lib/demo-page/scenarios";
+import { DEMO_ACCOUNT_USD, SCENARIOS, runScenario, runTicket, type DemoMarket, type Scenario, type ScenarioId, type Ticket } from "../../lib/demo-page/scenarios";
 import FINDINGS from "@tilt/core/demo/findings.json";
 import SNAPSHOT from "@tilt/core/demo/snapshot.json";
 import HISTORY from "@tilt/core/demo/history.json";
 import { BacktestView } from "../record/BacktestView";
 import { ReplayChart } from "../record/ReplayChart";
 import { Card, CardPlace, COINGECKO_CREDIT, EXIT_NOTE, OUTCOME, type CardSpec, type FiredView } from "../cards";
+import { Wordmark } from "../brand";
 import { DEMO_UNLOCKED_TEXT } from "../../lib/labels";
 import type { DoorwayContext } from "../../lib/messages";
 import { DemoCoach } from "./DemoCoach";
 import { DEMO_TICKET_LEVERAGE, DEMO_TICKET_MAX_SIZE_USD, DEMO_WEATHER_TIMEOUT_MS } from "../../lib/config";
 
+export const DEMO_HERO = `${APP_NAME} stops the risky trade before your wallet signs`;
+export const DEMO_HERO_BUTTON = "Try a revenge trade";
+export const DEMO_BANNER = "Demo: nothing is signed or sent";
+/** The guided strip: each step scrolls to its section. */
+export const DEMO_STEPS = [
+  { id: "try", label: "Try a trade" },
+  { id: "record", label: "See your record" },
+  { id: "coach", label: "Ask the coach" },
+] as const;
 const WALLET_LINE = "Demo: this would now go to your wallet.";
+/** The scenario the hero button runs: a 10x long 5 minutes after a loss. */
+const HERO_SCENARIO: ScenarioId = "a";
+/** One small symbol per scenario, so the grid scans at a glance. */
+const ICON: Record<ScenarioId, string> = { a: "↻", b: "%", c: "⊘", d: "⇤", e: "+", f: "✕", g: "⇥" };
+
 const fmtDate = (t: number) => new Date(t).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const money = (v: number) => `$${v.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
 /** The bundled snapshot, used when /v1/weather can't be reached. */
 export const snapshotMarket = (): DemoMarket => ({ from: "snapshot", at: SNAPSHOT.at, assets: SNAPSHOT.assets as DemoMarket["assets"] });
@@ -62,13 +80,13 @@ export function DemoApp({ weatherUrl, coachUrl }: { weatherUrl: string; coachUrl
   const [passReady, setPassReady] = useState(false);
   const passes = useRef(new PassBook());
   const lastClick = useRef({ x: window.innerWidth / 2, y: 200 });
-  // The result panel sits below the buttons: after each run, bring it into view and highlight it,
-  // so a judge sees the outcome without scrolling (the card pops up over the page as well).
+  // The result panel sits below the scenarios: after each run, bring it into view and highlight it,
+  // so a judge sees the outcome without scrolling (the card pops up in the corner as well).
   const resultRef = useRef<HTMLElement>(null);
   const [flash, setFlash] = useState(0);
   useEffect(() => {
     if (!flash) return;
-    resultRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    resultRef.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
     const t = setTimeout(() => setFlash(0), 1600);
     return () => clearTimeout(t);
   }, [flash]);
@@ -77,7 +95,8 @@ export function DemoApp({ weatherUrl, coachUrl }: { weatherUrl: string; coachUrl
     void loadMarket(weatherUrl).then(setMarket);
   }, [weatherUrl]);
 
-  function show(label: string, decide: () => { decision: Decision; ctx: Pick<DoorwayContext, "rules" | "receipts">; simulated?: boolean }, exit?: boolean) {
+  /** `stay`: don't scroll to the result (the hero button: the card in the corner already shows it). */
+  function show(label: string, decide: () => { decision: Decision; ctx: Pick<DoorwayContext, "rules" | "receipts">; simulated?: boolean }, exit?: boolean, stay = false) {
     const go = () => {
       const { decision, ctx, simulated } = decide();
       const again = () => go();
@@ -89,8 +108,7 @@ export function DemoApp({ weatherUrl, coachUrl }: { weatherUrl: string; coachUrl
       if (decision.kind === "block") {
         const items = views("block");
         setCard({ kind: "block", items, receipt: receipt(items) });
-      }
-      else if (decision.kind === "pause") {
+      } else if (decision.kind === "pause") {
         const paused = decision.results.filter((r) => r.verdict.verdict === "pause" && !r.passed);
         const items = views("pause");
         setCard({
@@ -109,47 +127,70 @@ export function DemoApp({ weatherUrl, coachUrl }: { weatherUrl: string; coachUrl
         const items = views("remind");
         setCard({ kind: "remind", at: lastClick.current, items, receipt: receipt(items) });
       }
-      // Nothing fired: no rule card, so a short pop-up says what would happen.
+      // Nothing fired: no rule card, so a short line says what would happen.
       else if (exit && releases(decision.kind)) setCard({ kind: "toast", text: EXIT_NOTE, tone: "ok" });
       else setCard({ kind: "toast", text: `${OUTCOME[decision.kind].label}. ${WALLET_LINE}`, tone: decision.kind === "pass" ? "ok" : "info" });
-      setFlash(Date.now());
+      if (!stay) setFlash(Date.now());
     };
     go();
   }
+  const runScenarioCard = (s: Scenario, stay = false) => show(s.title, () => runScenario(s, market!, passes.current, Date.now()), s.exit, stay);
+  const hero = SCENARIOS.find((s) => s.id === HERO_SCENARIO)!;
 
   return (
     <CardPlace.Provider value="demo">
       <div
-        className="min-h-screen bg-zinc-950 font-sans text-sm text-zinc-200"
+        className="min-h-screen bg-zinc-950 font-sans text-sm text-zinc-300 antialiased"
         onPointerDownCapture={(e) => (lastClick.current = { x: e.clientX, y: e.clientY })}
       >
-        <div className="sticky top-0 z-10 bg-amber-300 px-4 py-3 text-center text-base font-semibold text-zinc-900">Demo: nothing is signed or sent.</div>
-        <main className="mx-auto grid max-w-6xl gap-4 p-4 lg:grid-cols-[1fr_380px]">
-          <div className="flex flex-col gap-4">
-            <header>
-              <h1 className="text-2xl font-semibold text-zinc-100">{APP_NAME}: try it on a made-up trader</h1>
-              <p className="mt-1 text-zinc-400">
-                Each button builds a Jupiter Perps trade and runs it through the same checker the extension runs on jup.ag, before the wallet would
-                sign. Account: {money(DEMO_ACCOUNT_USD)}, SOL perps.
+        <div role="note" className="sticky top-0 z-20 bg-amber-300 px-4 py-1.5 text-center text-xs font-semibold text-zinc-900">
+          {DEMO_BANNER}
+        </div>
+        <main className="mx-auto flex max-w-5xl flex-col gap-10 px-4 pb-16 pt-6 sm:px-6">
+          <header className="flex flex-col gap-6">
+            <Wordmark className="text-base text-zinc-100" />
+            <div>
+              <h1 className="max-w-3xl text-3xl font-semibold leading-tight tracking-tight text-zinc-50 sm:text-4xl">{DEMO_HERO}</h1>
+              <p className="mt-3 max-w-2xl text-base text-zinc-400">
+                A made-up trader, the real checker from the extension. Click below and watch the trade get paused before a wallet would ever open.
               </p>
-            </header>
-            <MarketPanel market={market} />
-            <section className="rounded-xl bg-zinc-900 p-4">
-              <h2 className="mb-3 font-semibold text-zinc-100">Scenarios</h2>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {SCENARIOS.map((s) => (
-                  <ScenarioButton key={s.id} s={s} disabled={!market} onClick={() => show(s.title, () => runScenario(s, market!, passes.current, Date.now()), s.exit)} />
-                ))}
-              </div>
-            </section>
-            <TicketPanel disabled={!market} onRun={(t) => show(ticketLabel(t), () => runTicket(t, market!, passes.current, Date.now()))} />
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                disabled={!market}
+                onClick={() => runScenarioCard(hero, true)}
+                className="rounded-xl bg-accent-600 px-6 py-3 text-base font-semibold text-white shadow-lg shadow-accent-950/50 hover:bg-accent-500 disabled:opacity-50"
+              >
+                {market ? DEMO_HERO_BUTTON : "Loading market…"}
+              </button>
+              <span className="text-xs text-zinc-500">{hero.title}</span>
+            </div>
+            <Steps />
+            <MarketStrip market={market} />
+          </header>
+
+          <Section id="try" step={1} title="Try a trade" sub="Each one builds a real Jupiter Perps transaction and runs it through the checker. The badge shows what will happen.">
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {SCENARIOS.map((s) => (
+                <ScenarioButton key={s.id} s={s} disabled={!market} onClick={() => runScenarioCard(s)} />
+              ))}
+            </div>
             {run && <Result run={run} passReady={passReady} ref={resultRef} highlight={flash > 0} />}
-          </div>
-          <aside className="flex flex-col gap-4">
+            <TicketPanel disabled={!market} onRun={(t) => show(ticketLabel(t), () => runTicket(t, market!, passes.current, Date.now()))} />
             <RulesPanel rules={DEMO_PAGE_RULES} />
+          </Section>
+
+          <Section id="record" step={2} title="See your record" sub="What this trader's own history says, computed by the real engine. Observations, not proof.">
             <RecordPanel findings={FINDINGS.findings as unknown as Findings} />
+          </Section>
+
+          <Section id="coach" step={3} title="Ask the coach" sub="An AI coach that only uses this trader's numbers. It suggests rules as cards; nothing is saved.">
             <DemoCoach coachUrl={coachUrl} />
-          </aside>
+          </Section>
+
+          <footer className="border-t border-zinc-900 pt-6 text-xs text-zinc-500">
+            {APP_NAME} demo · made-up account of {money(DEMO_ACCOUNT_USD)} · {COINGECKO_CREDIT}
+          </footer>
         </main>
         {card && <Card key={card.key} spec={card.spec} onClose={() => setCard(undefined)} />}
       </div>
@@ -157,15 +198,80 @@ export function DemoApp({ weatherUrl, coachUrl }: { weatherUrl: string; coachUrl
   );
 }
 
-const ticketLabel = (t: Ticket) => `Custom: ${t.side} ${money(t.sizeUsd)} at ${t.leverage}x${t.stopPrice ? `, stop ${money(t.stopPrice)}` : ", no stop"}`;
+/** The guided strip: 1) Try a trade → 2) See your record → 3) Ask the coach. */
+function Steps() {
+  return (
+    <nav aria-label="Demo steps">
+      <ol className="flex flex-wrap items-center gap-2">
+        {DEMO_STEPS.map((s, i) => (
+          <li key={s.id} className="flex items-center gap-2">
+            <button onClick={() => scrollTo(s.id)} className="flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-900 py-1.5 pl-1.5 pr-4 text-zinc-200 hover:border-zinc-700 hover:bg-zinc-800">
+              <span className="grid size-6 place-items-center rounded-full bg-zinc-800 text-xs font-semibold text-zinc-300">{i + 1}</span>
+              {s.label}
+            </button>
+            {i < DEMO_STEPS.length - 1 && (
+              <span aria-hidden="true" className="hidden text-zinc-700 sm:inline">
+                →
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
+function Section({ id, step, title, sub, children }: { id: string; step: number; title: string; sub: string; children: ReactNode }) {
+  return (
+    <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-12">
+      <div className="mb-4">
+        <p className="text-xs font-semibold uppercase tracking-wider text-accent-400">Step {step}</p>
+        <h2 id={`${id}-title`} className="mt-1 text-xl font-semibold text-zinc-50">
+          {title}
+        </h2>
+        <p className="mt-1 text-zinc-400">{sub}</p>
+      </div>
+      <div className="flex flex-col gap-4">{children}</div>
+    </section>
+  );
+}
+
+/** "Why?": the long explanation stays one click away. */
+function Why({ children, label = "Why?" }: { children: ReactNode; label?: string }) {
+  return (
+    <details className="group mt-2 text-xs">
+      <summary className="inline-flex list-none items-center gap-1 rounded text-zinc-500 hover:text-zinc-300 [&::-webkit-details-marker]:hidden">
+        <span aria-hidden="true" className="transition-transform group-open:rotate-90">
+          ›
+        </span>
+        {label}
+      </summary>
+      <div className="mt-2 text-zinc-400">{children}</div>
+    </details>
+  );
+}
+
+export function OutcomeBadge({ kind }: { kind: VerdictKind }) {
+  const o = OUTCOME[kind];
+  return <span className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${o.badge}`}>{o.label}</span>;
+}
+
+const ticketLabel = (t: Ticket) => `Your trade: ${t.side} ${money(t.sizeUsd)} at ${t.leverage}x${t.stopPrice ? `, stop ${money(t.stopPrice)}` : ", no stop"}`;
 
 function ScenarioButton({ s, onClick, disabled }: { s: Scenario; onClick: () => void; disabled: boolean }) {
   return (
-    <button disabled={disabled} onClick={onClick} className="rounded-lg bg-zinc-800 p-3 text-left hover:bg-zinc-700 disabled:opacity-40">
-      <div className="font-medium text-zinc-100">
-        {s.id}) {s.title}
-      </div>
-      <div className="mt-1 text-xs text-zinc-400">{s.setup}</div>
+    <button
+      disabled={disabled}
+      onClick={onClick}
+      title={s.setup}
+      aria-label={`${s.title}. Expected: ${OUTCOME[s.expected].label}. ${s.setup}`}
+      className="flex items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-900 p-3 text-left hover:border-zinc-700 hover:bg-zinc-800/70 disabled:opacity-40"
+    >
+      <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg bg-zinc-800 text-base text-zinc-300">
+        {ICON[s.id]}
+      </span>
+      <span className="min-w-0 flex-1 font-medium leading-snug text-zinc-100">{s.title}</span>
+      <OutcomeBadge kind={s.expected} />
     </button>
   );
 }
@@ -173,36 +279,47 @@ function ScenarioButton({ s, onClick, disabled }: { s: Scenario; onClick: () => 
 function Result({ run, passReady, ref, highlight }: { run: Run; passReady: boolean; ref: Ref<HTMLElement>; highlight: boolean }) {
   const d = run.decision;
   const through = releases(d.kind);
-  const tone = d.kind === "block" ? "text-red-400" : d.kind === "pause" ? "text-amber-300" : d.kind === "remind" ? "text-sky-300" : "text-emerald-400";
   return (
-    <section ref={ref} className={`scroll-mb-4 rounded-xl bg-zinc-900 p-4 ring-2 transition-shadow duration-700 ${highlight ? "ring-amber-300" : "ring-transparent"}`}>
-      <h2 className="font-semibold text-zinc-100">{run.label}</h2>
-      {run.simulated && <p className="mt-1 text-xs text-amber-300">simulated (no real short transaction yet)</p>}
-      <p className={`mt-2 text-base font-semibold ${tone}`}>{OUTCOME[d.kind].label}{d.kind === "pass" && d.results.some((r) => r.passed) ? " (you unlocked it)" : ""}</p>
-      {run.exit && through && <p className="mt-1 text-emerald-400">{EXIT_NOTE}</p>}
-      {through && <p className="mt-1 font-medium text-zinc-100">{WALLET_LINE}</p>}
+    <section
+      ref={ref}
+      aria-live="polite"
+      className={`scroll-mb-4 scroll-mt-12 rounded-xl border border-zinc-800 bg-zinc-900 p-4 ring-2 transition-shadow duration-700 ${highlight ? OUTCOME[d.kind].ring : "ring-transparent"}`}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-xs text-zinc-500">Last run</p>
+          <h3 className="font-medium text-zinc-100">{run.label}</h3>
+        </div>
+        <OutcomeBadge kind={d.kind} />
+      </div>
+      {run.simulated && <p className="mt-2 text-xs text-amber-300">Simulated: no real short transaction yet.</p>}
+      {d.kind === "pass" && d.results.some((r) => r.passed) && <p className="mt-2 text-zinc-300">You unlocked it, so it goes ahead this once.</p>}
+      {run.exit && through && <p className="mt-2 text-emerald-400">{EXIT_NOTE}</p>}
+      {through && <p className="mt-2 text-zinc-300">{WALLET_LINE}</p>}
       {d.kind === "pause" && passReady && (
-        <button onClick={run.again} className="mt-3 rounded-lg bg-amber-300 px-3 py-2 font-medium text-zinc-900">
+        <button onClick={run.again} className="mt-3 rounded-lg bg-accent-600 px-3 py-2 font-medium text-white hover:bg-accent-500">
           Run the trade again
         </button>
       )}
-      <ul className="mt-3 flex flex-col gap-1 text-xs text-zinc-400">
-        {d.results.map((r, i) => (
-          <li key={i}>
-            {r.action.type} {r.action.asset ?? ""} {r.action.side ?? ""}
-            {r.action.sizeUsd !== undefined ? ` ${money(r.action.sizeUsd)}` : ""}
-            {r.action.leverage !== undefined ? ` ${r.action.leverage.toFixed(1)}x` : ""}
-            {r.action.stopPrice !== undefined ? ` stop ${money(r.action.stopPrice)}` : ""}: {r.passed ? "unlocked" : OUTCOME[r.verdict.verdict].label.toLowerCase()}
-            {r.verdict.safety ? ` (${r.verdict.safety})` : ""}
-          </li>
-        ))}
-        {d.txs.map((t, i) => (
-          <li key={`tx${i}`}>
-            transaction {i + 1}: {t.class}
-            {t.class !== "adds" ? ` (${t.reason})` : ""}
-          </li>
-        ))}
-      </ul>
+      <Why label="Details">
+        <ul className="flex flex-col gap-1">
+          {d.results.map((r, i) => (
+            <li key={i}>
+              {r.action.type.replace("_", " ")} {r.action.asset ?? ""} {r.action.side ?? ""}
+              {r.action.sizeUsd !== undefined ? ` ${money(r.action.sizeUsd)}` : ""}
+              {r.action.leverage !== undefined ? ` ${r.action.leverage.toFixed(1)}x` : ""}
+              {r.action.stopPrice !== undefined ? ` stop ${money(r.action.stopPrice)}` : ""}: {r.passed ? "unlocked" : OUTCOME[r.verdict.verdict].label.toLowerCase()}
+              {r.verdict.safety ? ` (${r.verdict.safety})` : ""}
+            </li>
+          ))}
+          {d.txs.map((t, i) => (
+            <li key={`tx${i}`}>
+              Transaction {i + 1}: {t.class.replace("_", " ")}
+              {t.class !== "adds" ? ` (${t.reason})` : ""}
+            </li>
+          ))}
+        </ul>
+      </Why>
     </section>
   );
 }
@@ -216,16 +333,16 @@ function TicketPanel({ onRun, disabled }: { onRun: (t: Ticket) => void; disabled
   const leverage = Number(lev);
   const stopPrice = stop.trim() === "" ? undefined : Number(stop);
   const valid = sizeUsd > 0 && sizeUsd <= DEMO_TICKET_MAX_SIZE_USD && leverage >= DEMO_TICKET_LEVERAGE.min && leverage <= DEMO_TICKET_LEVERAGE.max && (stopPrice === undefined || stopPrice > 0);
-  const input = "w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-zinc-100";
+  const input = "mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-zinc-100";
   return (
-    <section className="rounded-xl bg-zinc-900 p-4">
-      <h2 className="mb-3 font-semibold text-zinc-100">Your own ticket (SOL)</h2>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+    <details className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
+      <summary className="font-medium text-zinc-100">Build your own SOL trade</summary>
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
         <label className="text-xs text-zinc-400">
           Side
           <select value={side} onChange={(e) => setSide(e.target.value as "long" | "short")} className={input}>
-            <option value="long">long</option>
-            <option value="short">short</option>
+            <option value="long">Long</option>
+            <option value="short">Short</option>
           </select>
         </label>
         <label className="text-xs text-zinc-400">
@@ -241,53 +358,46 @@ function TicketPanel({ onRun, disabled }: { onRun: (t: Ticket) => void; disabled
           <input inputMode="decimal" value={stop} onChange={(e) => setStop(e.target.value)} className={input} />
         </label>
       </div>
-      {side === "short" && <p className="mt-2 text-xs text-amber-300">simulated (no real short transaction yet)</p>}
+      {side === "short" && <p className="mt-2 text-xs text-amber-300">Simulated: no real short transaction yet.</p>}
       <button
         disabled={disabled || !valid}
         onClick={() => onRun({ side, sizeUsd, leverage, ...(stopPrice !== undefined ? { stopPrice } : {}) })}
-        className="mt-3 rounded-lg bg-zinc-100 px-3 py-2 font-medium text-zinc-900 disabled:opacity-40"
+        className="mt-3 rounded-lg bg-zinc-100 px-3 py-2 font-medium text-zinc-900 hover:bg-white disabled:opacity-40"
       >
-        Run through the checker
+        Check this trade
       </button>
       {!valid && <p className="mt-1 text-xs text-zinc-500">Size above 0, leverage {DEMO_TICKET_LEVERAGE.min} to {DEMO_TICKET_LEVERAGE.max}, stop above 0 (or empty).</p>}
-    </section>
+    </details>
   );
 }
 
-function MarketPanel({ market }: { market?: DemoMarket }) {
-  if (!market) return <section className="rounded-xl bg-zinc-900 p-4 text-zinc-400">Loading market weather…</section>;
+/** Market weather as one slim live strip: SOL / ETH / BTC with price, volatility, trend and mood. */
+function MarketStrip({ market }: { market?: DemoMarket }) {
   return (
-    <section className="rounded-xl bg-zinc-900 p-4">
-      <h2 className="font-semibold text-zinc-100">Market weather</h2>
-      <p className="mt-1 text-xs text-zinc-400">
-        {market.from === "live"
-          ? `Live from the ${APP_NAME} server, hour of ${fmtDate(market.at)}.`
-          : `saved snapshot from ${fmtDate(market.at)}${SNAPSHOT.source === "synthetic" ? " (synthetic prices)" : ""}`}
-      </p>
-      <table className="mt-2 w-full text-left text-xs">
-        <thead className="text-zinc-500">
-          <tr>
-            <th className="py-1">Asset</th>
-            <th>Price</th>
-            <th>Volatility</th>
-            <th>Trend</th>
-            <th>Mood</th>
-          </tr>
-        </thead>
-        <tbody>
+    <div data-testid="market-strip" className="flex flex-col gap-2 rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-2.5 text-xs sm:flex-row sm:items-center sm:gap-5">
+      <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap font-medium text-zinc-400">
+        <span aria-hidden="true" className={`size-1.5 rounded-full ${market?.from === "live" ? "bg-emerald-400" : "bg-zinc-500"}`} />
+        {market ? (market.from === "live" ? "Live market" : "Saved market") : "Market…"}
+      </span>
+      {market && (
+        <ul className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:gap-5">
           {Object.entries(market.assets).map(([a, w]) => (
-            <tr key={a} className="border-t border-zinc-800">
-              <td className="py-1 font-medium text-zinc-100">{a}</td>
-              <td>{money(w.price)}</td>
-              <td>{w.volatility ?? "unknown"}</td>
-              <td>{w.trend ?? "unknown"}</td>
-              <td>{w.mood?.replace("_", " ") ?? "unknown"}</td>
-            </tr>
+            <li key={a} className="text-zinc-400">
+              <span className="font-semibold text-zinc-100">{a}</span> <span className="tabular-nums text-zinc-200">{money(w.price)}</span>
+              <span className="text-zinc-600"> · </span>
+              <span title="volatility">{w.volatility ?? "?"} vol</span>
+              <span className="text-zinc-600"> · </span>
+              <span title="trend">{w.trend ?? "no trend"}</span>
+              <span className="text-zinc-600"> · </span>
+              <span title="mood (Fear & Greed)">{w.mood?.replace("_", " ") ?? "?"}</span>
+            </li>
           ))}
-        </tbody>
-      </table>
-      <p className="mt-2 text-[11px] text-zinc-500">{COINGECKO_CREDIT}</p>
-    </section>
+        </ul>
+      )}
+      <span className="shrink-0 whitespace-nowrap text-zinc-500 sm:ml-auto" title={market ? (market.from === "live" ? `Hour of ${fmtDate(market.at)}` : `Saved ${fmtDate(market.at)}${SNAPSHOT.source === "synthetic" ? " (synthetic prices)" : ""}`) : undefined}>
+        {COINGECKO_CREDIT}
+      </span>
+    </div>
   );
 }
 
@@ -295,53 +405,60 @@ const OP_WORDS: Record<string, string> = { "<": "is under", "<=": "is at most", 
 
 function RulesPanel({ rules }: { rules: Rule[] }) {
   return (
-    <section className="rounded-xl bg-zinc-900 p-4">
-      <h2 className="mb-2 font-semibold text-zinc-100">Rules active</h2>
-      <ul className="flex flex-col gap-3">
+    <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
+      <h3 className="font-medium text-zinc-100">This trader's {rules.length} rules</h3>
+      <ul className="mt-3 flex flex-col divide-y divide-zinc-800">
         {rules.map((r) => (
-          <li key={r.id} className="rounded-lg bg-zinc-800 p-3 text-xs">
-            <div className="text-sm text-zinc-100">{readback(r)}</div>
-            <div className="mt-1 text-zinc-400">
-              <b className="text-zinc-300">WHEN</b> {r.when.join(" or ").replaceAll("_", " ")} · <b className="text-zinc-300">IF</b>{" "}
-              {r.if.map((c) => `${FACTS[c.fact].label} ${OP_WORDS[c.op] ?? c.op} ${String(c.value)}`).join(" and ")} · <b className="text-zinc-300">THEN</b> {r.then}
+          <li key={r.id} className="py-3 first:pt-0 last:pb-0">
+            <div className="flex items-start justify-between gap-3">
+              <p className="text-zinc-100">{readback(r)}</p>
+              <OutcomeBadge kind={r.then} />
             </div>
-            {/* Code's backtest on the demo trader's own (synthetic) past trades. */}
-            <BacktestView backtest={backtestRule(r, HISTORY.trades as PastTrade[], { marketSource: "synthetic" })} muted="text-zinc-400" />
+            <Why>
+              <p>
+                <b className="text-zinc-300">WHEN</b> {r.when.join(" or ").replaceAll("_", " ")} · <b className="text-zinc-300">IF</b>{" "}
+                {r.if.map((c) => `${FACTS[c.fact].label} ${OP_WORDS[c.op] ?? c.op} ${String(c.value)}`).join(" and ")} · <b className="text-zinc-300">THEN</b> {r.then}
+              </p>
+              {/* Code's backtest on the demo trader's own (synthetic) past trades. */}
+              <BacktestView backtest={backtestRule(r, HISTORY.trades as PastTrade[], { marketSource: "synthetic" })} muted="text-zinc-400" />
+            </Why>
           </li>
         ))}
       </ul>
-    </section>
+    </div>
   );
 }
 
 function RecordPanel({ findings }: { findings: Findings }) {
   return (
-    <section className="rounded-xl bg-zinc-900 p-4">
-      <h2 className="font-semibold text-zinc-100">Your record</h2>
-      <p className="mt-1 text-xs text-zinc-400">
-        A synthetic trader (made-up history, no real wallet): {findings.record.closedWithOutcome} closed trades, {findings.record.severeLoss} with a
-        severe-loss outcome ({findings.outcomeDefinition}). Computed by the real engine.
-      </p>
-      <ul className="mt-3 flex flex-col gap-2">
-        {findings.tests.map((t) => (
-          <li key={t.id} className="rounded-lg bg-zinc-800 p-3 text-xs">
-            <div className="flex justify-between gap-2">
-              <span className="font-medium text-zinc-100">{t.name}</span>
-              {findingBadge(t) === "observation only" ? (
-                <span className="text-zinc-400" title={OBSERVATION_ONLY_NOTE}>observation only</span>
-              ) : (
-                <span className="text-zinc-400">{findingBadge(t)}</span>
-              )}
-            </div>
-            <div className="mt-1 text-zinc-400">
-              {t.severe_loss_in} of {t.n_in} trades vs {t.severe_loss_out} of {t.n_out} otherwise
-            </div>
-            <div className="mt-1 text-zinc-300">{t.sentence}</div>
-          </li>
-        ))}
-      </ul>
+    <>
+      <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
+        <p className="text-zinc-300">
+          <span className="font-semibold text-zinc-100">{findings.record.closedWithOutcome}</span> closed trades,{" "}
+          <span className="font-semibold text-zinc-100">{findings.record.severeLoss}</span> ended in a severe loss.
+        </p>
+        <Why>
+          A made-up history (no real wallet). A severe loss means: {findings.outcomeDefinition}. Every number here comes from the same engine that reads a real trader's record.
+        </Why>
+        <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+          {findings.tests.map((t) => (
+            <li key={t.id} className="rounded-lg bg-zinc-800/60 p-3 text-xs">
+              <div className="flex justify-between gap-2">
+                <span className="font-medium text-zinc-100">{sentence(t.name)}</span>
+                <span className="text-zinc-400" title={findingBadge(t) === "observation only" ? OBSERVATION_ONLY_NOTE : undefined}>
+                  {findingBadge(t)}
+                </span>
+              </div>
+              <p className="mt-1 tabular-nums text-zinc-400">
+                Severe loss in {t.severe_loss_in} of {t.n_in}, vs {t.severe_loss_out} of {t.n_out} otherwise
+              </p>
+              <Why>{t.sentence}</Why>
+            </li>
+          ))}
+        </ul>
+      </div>
       <Replays charts={(HISTORY.replays as Chart[]).filter((c) => HISTORY.panel.includes(c.tradeId))} />
-    </section>
+    </>
   );
 }
 
@@ -351,21 +468,26 @@ const tradeDate = (t: number) => new Date(t).toLocaleString(undefined, { day: "n
 function Replays({ charts }: { charts: Chart[] }) {
   const [open, setOpen] = useState<string>();
   return (
-    <div className="mt-4">
-      <h3 className="text-xs font-semibold text-zinc-100">Replay a trade</h3>
-      <ul className="mt-2 flex flex-col gap-2">
+    <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
+      <h3 className="font-medium text-zinc-100">Replay a trade</h3>
+      <p className="mt-1 text-xs text-zinc-500">Watch the price around the entry and what happened after the exit.</p>
+      <ul className="mt-3 flex flex-col gap-2">
         {charts.map((c) => (
-          <li key={c.tradeId} className="rounded-lg bg-zinc-800 p-3 text-xs">
+          <li key={c.tradeId} className="rounded-lg bg-zinc-800/60 p-3 text-xs">
             <div className="flex items-center justify-between gap-2">
               <span className="text-zinc-100">
-                {c.asset} {c.side}, {tradeDate(c.openAt)}
+                {c.asset} <span className="capitalize">{c.side}</span>, {tradeDate(c.openAt)}
               </span>
-              <button onClick={() => setOpen(open === c.tradeId ? undefined : c.tradeId)} className="rounded-md border border-zinc-600 px-2 py-0.5 text-zinc-200 hover:bg-zinc-700">
+              <button
+                onClick={() => setOpen(open === c.tradeId ? undefined : c.tradeId)}
+                aria-expanded={open === c.tradeId}
+                className="rounded-md border border-zinc-700 px-2.5 py-1 text-zinc-200 hover:bg-zinc-700"
+              >
                 {open === c.tradeId ? "Hide" : "Replay"}
               </button>
             </div>
             {open === c.tradeId && (
-              <div className="mt-2 text-zinc-200">
+              <div className="mt-3 text-zinc-200">
                 <ReplayChart chart={c} tone="dark" />
               </div>
             )}

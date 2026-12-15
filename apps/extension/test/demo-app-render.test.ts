@@ -1,0 +1,71 @@
+// @vitest-environment happy-dom
+// The demo page a judge sees first: the one-line hero, the big "Try a revenge trade" button that shows
+// the Paused card, the 3-step strip, outcome badges on every scenario BEFORE any click, the market
+// strip with the CoinGecko credit, and the slim banner. The weather fetch fails here: snapshot used.
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SCENARIOS } from "../lib/demo-page/scenarios";
+import { OUTCOME } from "../ui/cards";
+
+const { DemoApp, DEMO_BANNER, DEMO_HERO, DEMO_HERO_BUTTON, DEMO_STEPS } = await import("../ui/demo/DemoApp");
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let root: Root;
+let host: HTMLElement;
+beforeEach(async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 503 })));
+  Element.prototype.scrollIntoView = () => {};
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  await act(async () => root.render(createElement(DemoApp, { weatherUrl: "/v1/weather", coachUrl: "/demo-api/coach" })));
+  await act(async () => new Promise((r) => setTimeout(r, 20)));
+});
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+  vi.unstubAllGlobals();
+});
+const button = (text: string) => [...host.querySelectorAll("button")].find((b) => b.textContent?.includes(text));
+
+describe("demo page", () => {
+  it("says what it does in one line, with one big button and a slim banner", () => {
+    expect(host.querySelector("h1")?.textContent).toBe(DEMO_HERO);
+    expect(DEMO_HERO).toMatch(/stops the risky trade before your wallet signs$/);
+    expect(button(DEMO_HERO_BUTTON)?.disabled).toBe(false);
+    expect(host.textContent).toContain(DEMO_BANNER);
+  });
+
+  it("the guided strip has the 3 steps, each pointing at its section", () => {
+    for (const s of DEMO_STEPS) {
+      expect(button(s.label)).toBeTruthy();
+      expect(host.querySelector(`section#${s.id}`)).toBeTruthy();
+    }
+  });
+
+  it("every scenario shows its outcome badge before any click", () => {
+    for (const s of SCENARIOS) {
+      const b = button(s.title)!;
+      expect(b.textContent).toContain(OUTCOME[s.expected].label);
+    }
+  });
+
+  it("market weather strip: SOL, ETH, BTC and the CoinGecko credit", () => {
+    const strip = host.querySelector("[data-testid=market-strip]")!.textContent!;
+    for (const a of ["SOL", "ETH", "BTC"]) expect(strip).toContain(a);
+    expect(strip).toContain("Data by Coingecko API");
+  });
+
+  it("'Try a revenge trade' shows the Paused card", async () => {
+    await act(async () => button(DEMO_HERO_BUTTON)!.click());
+    const card = host.querySelector("[role=alertdialog]")!;
+    expect(card.textContent).toContain("Paused");
+    expect(card.textContent).toContain("Proceed with this trade");
+  });
+
+  it("no 'pass' jargon or raw checker words on the page", () => {
+    // ("hasn't passed every check" in a finding is plain English and stays.)
+    expect(host.textContent).not.toMatch(/\bpass\b|one-time|Checker:|pass ready/i);
+  });
+});

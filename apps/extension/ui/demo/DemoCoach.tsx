@@ -30,10 +30,9 @@ export function DemoCoach({ coachUrl }: { coachUrl: string }) {
     [coachUrl],
   );
   return (
-    <section className="rounded-xl bg-zinc-900 p-4">
-      <h2 className="font-semibold text-zinc-100">{DEMO_COACH_LABEL}</h2>
-      <p className="mb-3 text-xs text-zinc-400">An AI coach that only uses this trader's numbers. It proposes rules as cards; nothing is saved.</p>
+    <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
+      <p className="mb-3 text-xs font-medium text-zinc-500">{DEMO_COACH_LABEL}</p>
       <CoachChat api={api} chips={COACH_CHIPS} tone="demo" heightClass="h-96" />
-    </section>
+    </div>
   );
 }
