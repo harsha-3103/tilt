@@ -62,8 +62,13 @@ interface Base {
   description: string;
   /** Noun phrase the readback uses, in the trader's voice: "my leverage after the trade". */
   subject: string;
-  /** Short name for the checker's reason line: "leverage after this trade is 7x". */
+  /** Short name for the checker's reason line: "leverage". Use factLabel() to word it for an action. */
   label: string;
+  /**
+   * Measured on the POSITION as it will be after the action, not on the trade alone. For an open
+   * that's the same thing; for an add it's the whole position. factLabel() words it per action.
+   */
+  position?: true;
   /**
    * The fact only has a value for these action types (e.g. stop_moved_away_pct only for move_stop).
    * Readback skips the "when I ..." part if a rule targets nothing else. Omitted = any action.
@@ -112,12 +117,12 @@ const defs: FactDef[] = [
   { id: "asset", category: "Exposure", label: "market", kind: "text", subject: "the market", description: "Market symbol, e.g. SOL. Missing if not in our list." },
   { id: "side", category: "Exposure", label: "side", kind: "text", values: ["long", "short"], subject: "the side", description: "Long or short." },
   {
-    id: "leverage", category: "Exposure", label: "leverage after this trade",
+    id: "leverage", category: "Exposure", label: "leverage", position: true,
     kind: "number",
     unit: "x",
     range: { min: 0, max: 500 },
-    subject: "my leverage after the trade",
-    description: "Leverage of the RESULTING position (position size / collateral after this action).",
+    subject: "my leverage",
+    description: "Open: leverage of this trade. Add: leverage of the whole position after the add (position size / collateral).",
   },
   {
     id: "size_usd", category: "Exposure", label: "trade size",
@@ -128,7 +133,7 @@ const defs: FactDef[] = [
     description: "USD size this action opens, adds or reduces (not the whole position).",
   },
   {
-    id: "risk_pct_of_account", category: "Exposure", legacy: true, label: "risk",
+    id: "risk_pct_of_account", category: "Exposure", legacy: true, label: "risk", position: true,
     kind: "number",
     unit: "pct",
     range: { min: 0, max: 100 },
@@ -235,20 +240,20 @@ const defs: FactDef[] = [
     description: "Minutes since the last position closed with a net loss after fees. Unknown if there's none on record.",
   },
   {
-    id: "risk_pct", category: "Exposure", verified: true, label: "risk",
+    id: "risk_pct", category: "Exposure", verified: true, label: "risk", position: true,
     kind: "number",
     unit: "pct",
     range: { min: 0, max: 100 },
     subject: "my planned risk",
-    description: "With a stop only: (size x distance from entry to stop + estimated fees) as % of account value.",
+    description: "With a stop only: (size x distance from entry to stop + estimated fees) as % of account value. Open: this trade. Add: the whole position after the add.",
   },
   {
-    id: "collateral_exposure_pct", category: "Exposure", verified: true, label: "capital committed",
+    id: "collateral_exposure_pct", category: "Exposure", verified: true, label: "capital committed", position: true,
     kind: "number",
     unit: "pct",
     range: { min: 0, max: 100 },
     subject: "the capital I commit",
-    description: "Without a stop only: collateral as % of account value. Capital committed, not risk.",
+    description: "Without a stop only: collateral as % of account value. Capital committed, not risk. Open: this trade. Add: the whole position after the add.",
   },
   {
     id: "size_ratio", category: "Exposure", verified: true, label: "size vs my usual",
@@ -327,6 +332,37 @@ const defs: FactDef[] = [
 ];
 
 export const FACTS: Record<FactId, FactDef> = Object.fromEntries(defs.map((d) => [d.id, d])) as Record<FactId, FactDef>;
+
+/**
+ * A fact's name worded for the action it is shown with. Position facts say what they measure:
+ *   open -> "leverage for this trade", add -> "position leverage after this add",
+ *   a stop/target change -> "position leverage after this change". No action known -> "leverage".
+ */
+export function factLabel(id: FactId, action?: ActionType): string {
+  const def = FACTS[id];
+  if (!def.position || !action) return def.label;
+  if (action === "open") return `${def.label} for this trade`;
+  if (action === "add") return `position ${def.label} after this add`;
+  if (action === "unknown") return def.label;
+  return `position ${def.label} after this change`;
+}
+
+/**
+ * The readback's noun phrase for a position fact, given the actions a rule watches:
+ * only opens -> "my leverage for the trade"; only adds -> "my position leverage after the add";
+ * both -> "my leverage (for an add: the whole position's after it)".
+ */
+export function factSubject(id: FactId, when: readonly ActionType[]): string {
+  const def = FACTS[id];
+  if (!def.position) return def.subject;
+  const opens = when.includes("open");
+  const adds = when.includes("add");
+  if (opens && !adds && when.length === 1) return `${def.subject} for the trade`;
+  if (adds && !opens && when.length === 1) return `my position ${def.label} after the add`;
+  const other = when.every((t) => t === "open" || t === "add") ? "an add" : "an add or change";
+  if (opens) return `${def.subject} (for ${other}: the whole position's after it)`;
+  return `my position ${def.label} after the ${adds && when.length === 1 ? "add" : "change"}`;
+}
 
 /** Facts grouped by category, in FACT_CATEGORIES order (catalog order inside each). */
 export function factsByCategory(include: (f: FactDef) => boolean = () => true): { category: FactCategory; facts: FactDef[] }[] {

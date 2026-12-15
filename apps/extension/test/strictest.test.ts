@@ -36,11 +36,15 @@ const rule = (id: string, fact: string, op: string, value: number | boolean) =>
 
 describe("firedViews: the number against the limit", () => {
   it("takes the value from the computed facts and the limit from the rule's own condition", () => {
-    const [f] = firedViews(result({ leverage: 4 }, [{ ruleId: "lev", then: "pause", reason: "x" }]), "pause", [rule("lev", "leverage", ">", 2)]);
-    expect(f!.title).toBe("Leverage after this trade above your 2x limit");
-    expect(f!.fact).toBe("Leverage after this trade 4x · your limit 2x");
+    const [f] = firedViews(result({ leverage: 4, action_type: "open" }, [{ ruleId: "lev", then: "pause", reason: "x" }]), "pause", [rule("lev", "leverage", ">", 2)]);
+    expect(f!.title).toBe("Leverage for this trade above your 2x limit");
+    expect(f!.fact).toBe("Leverage for this trade: 4x · your limit 2x");
     expect(f!.meter).toMatchObject({ value: 4, limit: 2, over: true, valueText: "4x", limitText: "2x" });
     expect(f!.strength).toBe("pause");
+  });
+  it("an add is worded as the whole position after it", () => {
+    const [f] = firedViews(result({ leverage: 6, action_type: "add" }, [{ ruleId: "lev", then: "pause", reason: "x" }]), "pause", [rule("lev", "leverage", ">", 5)]);
+    expect(f!.fact).toBe("Position leverage after this add: 6x · your limit 5x");
   });
   it("hides the bar when the fact is missing or the rule is yes/no", () => {
     const [a] = firedViews(result({}, [{ ruleId: "lev", then: "pause", reason: "no data" }]), "pause", [rule("lev", "leverage", ">", 2)]);

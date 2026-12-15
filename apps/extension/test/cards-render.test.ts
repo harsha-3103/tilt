@@ -25,7 +25,7 @@ const LEVERAGE: FiredView = {
   ruleId: "lev",
   rule: "Remind me if my leverage goes above 2x.",
   traderWords: "I get greedy",
-  reason: "leverage after this trade is 4x",
+  reason: "leverage for this trade is 4x",
   strength: "remind",
   title: "Leverage above your 2x limit",
   fact: "Leverage 4x · your limit 2x",

@@ -630,3 +630,20 @@ The refresh toast: the bridge (`bridge.content.ts`) notices `chrome.runtime.id` 
 **Read first:** `apps/extension/ui/cards.tsx`, then `lib/fired.ts`.
 
 **Change it yourself.** The toast's time on screen is `TOAST_MS` in `lib/config.ts`; the Paused sub-line "Take a breath." is in `Modal` in `cards.tsx`.
+
+## Rules-smart 1: "for this trade" vs "after this add"
+
+**What it does.** Leverage, risk and capital committed are measured on the POSITION as it will be after the
+action. For an open that is just the trade; for an add it is the whole position. The words now say which:
+"Leverage for this trade: 6x" on an open, "Position leverage after this add: 6x" on an add, "...after this change"
+on a stop or target change. Rule sentences follow the actions the rule watches ("my leverage for the trade",
+"my position leverage after the add", or both). The checker's decisions are unchanged: only words.
+
+**How data flows.** Facts marked `position: true` in `catalog.ts` → `factLabel(fact, action)` words the checker's
+reason line (`check.ts`), the card heading and fact line (`lib/fired.ts`) and the "couldn't check" note
+(`lib/unchecked.ts`) → `factSubject(fact, rule.when)` words the rule sentence (`readback.ts`), which the coach cards
+and My rules already use.
+
+**Read first:** `factLabel` and `factSubject` at the bottom of `packages/core/src/facts/catalog.ts`.
+
+**Change it yourself.** To word another fact per action, add `position: true` to it in `catalog.ts`.

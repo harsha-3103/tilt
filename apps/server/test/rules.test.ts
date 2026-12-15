@@ -141,7 +141,7 @@ describe("POST /v1/verdicts", () => {
   const verdict = {
     verdict: "pause",
     actions: [{ type: "open", asset: "SOL", side: "long", sizeUsd: 300, leverage: 7 }],
-    fired: [{ ruleId: "r1", then: "pause", reason: "leverage after this trade is 7x", traderWords: "" }],
+    fired: [{ ruleId: "r1", then: "pause", reason: "leverage for this trade is 7x", traderWords: "" }],
     decidedAt: "2026-12-09T15:00:00.000Z",
   };
 

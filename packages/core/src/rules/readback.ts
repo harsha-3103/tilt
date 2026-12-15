@@ -1,7 +1,7 @@
 // Rule -> one plain-English sentence, written by code (never by the AI), so what the trader
 // reads is exactly what the checker enforces. Example: "Stop me if I move my stop further away."
 import type { ActionType } from "../action";
-import { FACTS, RULE_ACTION_TYPES, formatValue } from "../facts/catalog";
+import { FACTS, RULE_ACTION_TYPES, factSubject, formatValue } from "../facts/catalog";
 import type { Condition, Outcome, Rule } from "./schema";
 
 const LEAD: Record<Outcome, string> = {
@@ -25,7 +25,7 @@ const DOING: Record<Exclude<ActionType, "unknown">, string> = {
 
 const OP_WORDS = { ">": "is above", ">=": "is at least", "<": "is below", "<=": "is at most", "=": "is", "!=": "is not" };
 
-function clause(c: Condition): string {
+function clause(c: Condition, when: Rule["when"]): string {
   const def = FACTS[c.fact];
 
   if (c.fact === "stop_moved_away_pct" && typeof c.value === "number") {
@@ -41,7 +41,7 @@ function clause(c: Condition): string {
     const isTrue = (c.op === "=") === (c.value === true);
     return isTrue ? def.whenTrue : def.whenFalse;
   }
-  return `${def.subject} ${OP_WORDS[c.op]} ${formatValue(c.fact, c.value)}`;
+  return `${factSubject(c.fact, when)} ${OP_WORDS[c.op]} ${formatValue(c.fact, c.value)}`;
 }
 
 function list(items: string[], joiner: string): string {
@@ -50,7 +50,7 @@ function list(items: string[], joiner: string): string {
 }
 
 export function readback(rule: Rule): string {
-  const parts = [`${LEAD[rule.then]} if ${list(rule.if.map(clause), "and")}`];
+  const parts = [`${LEAD[rule.then]} if ${list(rule.if.map((c) => clause(c, rule.when)), "and")}`];
 
   // Skip "when I ..." when it adds nothing: the rule covers every action, or every condition
   // already implies the action (stop_moved_away_pct only exists for move_stop).

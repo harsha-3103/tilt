@@ -47,7 +47,7 @@ describe("never silent", () => {
     const d = run(ELEVEN_X, c);
     expect(d.kind).toBe("pass");
     const note = uncheckedNote(d, c)!;
-    expect(note.text).toMatch(/couldn't check this trade against 1 of your rules \(leverage after this trade unknown\), so it was let through/);
+    expect(note.text).toMatch(/couldn't check this trade against 1 of your rules \(leverage for this trade unknown\), so it was let through/);
     expect(note.skipped.map((s) => s.ruleId)).toEqual(["lev-2"]);
     // ...and the verdict record keeps which rules were skipped.
     expect(verdictReport(d, "released", NOW, undefined, note.skipped).skipped).toEqual(note.skipped);
