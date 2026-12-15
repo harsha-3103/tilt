@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState, type Ref } from "react";
 import { APP_NAME } from "@tilt/core/name";
 import { FACTS } from "@tilt/core/catalog";
-import { findingBadge, OBSERVATION_ONLY_NOTE, readback, type Findings, type Rule } from "@tilt/core";
+import { backtestRule, findingBadge, OBSERVATION_ONLY_NOTE, readback, type Findings, type PastTrade, type ReplayChart as Chart, type Rule } from "@tilt/core";
 import { pauseRuleIds, releases, type Decision } from "../../lib/decide";
 import { cardReceipt, firedViews } from "../../lib/fired";
 import { PassBook } from "../../lib/pass";
@@ -13,6 +13,9 @@ import { DEMO_PAGE_RULES } from "@tilt/core/demo-rules";
 import { DEMO_ACCOUNT_USD, SCENARIOS, runScenario, runTicket, type DemoMarket, type Scenario, type Ticket } from "../../lib/demo-page/scenarios";
 import FINDINGS from "@tilt/core/demo/findings.json";
 import SNAPSHOT from "@tilt/core/demo/snapshot.json";
+import HISTORY from "@tilt/core/demo/history.json";
+import { BacktestView } from "../record/BacktestView";
+import { ReplayChart } from "../record/ReplayChart";
 import { Card, CardPlace, COINGECKO_CREDIT, type CardSpec, type FiredView } from "../cards";
 import type { DoorwayContext } from "../../lib/messages";
 import { DemoCoach } from "./DemoCoach";
@@ -301,6 +304,8 @@ function RulesPanel({ rules }: { rules: Rule[] }) {
               <b className="text-zinc-300">WHEN</b> {r.when.join(" or ").replaceAll("_", " ")} · <b className="text-zinc-300">IF</b>{" "}
               {r.if.map((c) => `${FACTS[c.fact].label} ${OP_WORDS[c.op] ?? c.op} ${String(c.value)}`).join(" and ")} · <b className="text-zinc-300">THEN</b> {r.then}
             </div>
+            {/* Code's backtest on the demo trader's own (synthetic) past trades. */}
+            <BacktestView backtest={backtestRule(r, HISTORY.trades as PastTrade[], { marketSource: "synthetic" })} muted="text-zinc-400" />
           </li>
         ))}
       </ul>
@@ -334,6 +339,38 @@ function RecordPanel({ findings }: { findings: Findings }) {
           </li>
         ))}
       </ul>
+      <Replays charts={(HISTORY.replays as Chart[]).filter((c) => HISTORY.panel.includes(c.tradeId))} />
     </section>
+  );
+}
+
+const tradeDate = (t: number) => new Date(t).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+/** "Replay" on a few of the demo trader's trades, drawn on the demo's own synthetic prices (never real ones). */
+function Replays({ charts }: { charts: Chart[] }) {
+  const [open, setOpen] = useState<string>();
+  return (
+    <div className="mt-4">
+      <h3 className="text-xs font-semibold text-zinc-100">Replay a trade</h3>
+      <ul className="mt-2 flex flex-col gap-2">
+        {charts.map((c) => (
+          <li key={c.tradeId} className="rounded-lg bg-zinc-800 p-3 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-zinc-100">
+                {c.asset} {c.side}, {tradeDate(c.openAt)}
+              </span>
+              <button onClick={() => setOpen(open === c.tradeId ? undefined : c.tradeId)} className="rounded-md border border-zinc-600 px-2 py-0.5 text-zinc-200 hover:bg-zinc-700">
+                {open === c.tradeId ? "Hide" : "Replay"}
+              </button>
+            </div>
+            {open === c.tradeId && (
+              <div className="mt-2 text-zinc-200">
+                <ReplayChart chart={c} tone="dark" />
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

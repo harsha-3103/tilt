@@ -1,6 +1,9 @@
 // Background service worker. It holds the session token (the page never sees it) and:
 //   - takes the session from the Connect page (onMessageExternal, our server's origin only)
-//   - syncs GET /v1/context every 60 s, and right away when a jup.ag tab loads
+//   - syncs GET /v1/context when it starts, every 60 s, when a jup.ag tab loads, and when the popup
+//     opens with nothing fresh. The sync needs ONLY /v1/context: newer endpoints (the coach, the
+//     Record tab) are called on demand by their own tab, so an older server that lacks them can
+//     never stop rules, positions or market data from syncing.
 //   - hands the context to every jup.ag tab (through the bridge)
 //   - POSTs every verdict the doorway reports to /v1/verdicts
 //   - in Demo mode, serves the made-up demo context instead (lib/demo.ts) and sends nothing
@@ -9,8 +12,8 @@ import { browser } from "wxt/browser";
 import { APP_NAME, type FactPosition } from "@tilt/core";
 import { CONNECT_PATH, SERVER_URL } from "@tilt/core/config";
 import { demoContext } from "../lib/demo";
-import { JUP_MATCHES, type CoachAnswer, type CoachCall, type DoorwayContext, type ExternalMessage, type RuntimeMessage, type Status } from "../lib/messages";
-import { coachCall, fetchContext, fetchMe, postVerdict, ServerError, SignedOutError, signOutOnServer } from "../lib/server";
+import { JUP_MATCHES, type CoachAnswer, type CoachCall, type DoorwayContext, type RecordCall, type ExternalMessage, type RuntimeMessage, type Status } from "../lib/messages";
+import { coachCall, recordCall, fetchContext, fetchMe, postVerdict, ServerError, SignedOutError, signOutOnServer } from "../lib/server";
 import { timeZone, toDoorwayContext, withLocalPositions, type LocalPositions } from "../lib/sync";
 import type { VerdictReport } from "../lib/verdict-report";
 import { CONTEXT_ALARM_MINUTES, MAX_CONTEXT_AGE_MS, MAX_QUEUED_VERDICTS, MIN_REFRESH_GAP_MS } from "../lib/config";
@@ -30,7 +33,6 @@ interface ServerCache {
   fetchStartedAt: number;
   lastSyncAt: number;
   activeRules: number;
-  error?: string;
   freshness?: Status["freshness"];
 }
 interface DemoState {
@@ -44,6 +46,8 @@ interface Stored {
 }
 interface Cached {
   server?: ServerCache;
+  /** Why the last sync failed; cleared by the next one that works. Kept even before any sync worked. */
+  syncError?: string;
   local?: LocalPositions;
   demo?: DemoState;
 }
@@ -111,16 +115,17 @@ async function doRefresh() {
     const { local } = await getCached();
     const server: ServerCache = { context, fetchStartedAt: started, lastSyncAt: fetched, activeRules: body.rules.length, freshness: body.freshness };
     await browser.storage.session.set({ server });
+    await browser.storage.session.remove("syncError");
     // The server has caught up with the last signed trade: its positions are the truth now.
     if (local && !withLocalPositions(context, started, local).keepLocal) await browser.storage.session.remove("local");
   } catch (e) {
     if (e instanceof SignedOutError) {
       await forgetSession();
     } else {
-      const { server } = await getCached();
       const error = e instanceof ServerError ? e.message : "server unreachable";
       console.warn(`[${APP_NAME}] sync failed: ${error}`);
-      if (server) await browser.storage.session.set({ server: { ...server, error } });
+      // Stored on its own, not on the cache: the FIRST sync failing must show too, not "…" forever.
+      await browser.storage.session.set({ syncError: error });
     }
   }
   await pushToAllTabs();
@@ -129,7 +134,7 @@ async function doRefresh() {
 
 async function forgetSession() {
   await browser.storage.local.remove(["session", "verdictQueue"]);
-  await browser.storage.session.remove(["server", "local"]);
+  await browser.storage.session.remove(["server", "local", "syncError"]);
 }
 
 // ---- verdicts ----
@@ -175,13 +180,16 @@ function flushVerdicts() {
 // ---- popup ----
 async function status(): Promise<Status> {
   const { session, demoMode } = await getLocal();
-  const { server } = await getCached();
+  const { server, syncError } = await getCached();
+  // The popup is open and has nothing fresh to show (e.g. right after the extension was reloaded,
+  // which empties the cache): sync now instead of waiting for the alarm. refresh() limits how often.
+  if (session && !demoMode && (!server || Date.now() - server.lastSyncAt > MAX_CONTEXT_AGE_MS)) void refresh(false);
   return {
     wallet: session?.wallet,
     demo: demoMode === true,
     activeRules: session ? server?.activeRules : undefined,
     lastSyncAt: session ? server?.lastSyncAt : undefined,
-    error: session ? server?.error : undefined,
+    error: session ? syncError : undefined,
     freshness: session && !demoMode ? server?.freshness : undefined,
   };
 }
@@ -193,12 +201,15 @@ async function signOut() {
   await pushToAllTabs();
 }
 
-// ---- the coach: the popup asks, the background adds the token ----
-async function coach(c: CoachCall): Promise<CoachAnswer> {
+// ---- the coach and the Record tab: the popup asks, the background adds the token ----
+const coach = (c: CoachCall) => authed("Connect your wallet to use the coach.", (token) => coachCall(token, c, timeZone()));
+const record = (c: RecordCall) => authed("Connect your wallet to see your record.", (token) => recordCall(token, c));
+
+async function authed(signedOut: string, run: (token: string) => Promise<unknown>): Promise<CoachAnswer> {
   const { session } = await getLocal();
-  if (!session) return { ok: false, error: "Connect your wallet to use the coach." };
+  if (!session) return { ok: false, error: signedOut };
   try {
-    return { ok: true, data: await coachCall(session.token, c, timeZone()) };
+    return { ok: true, data: await run(session.token) };
   } catch (e) {
     if (e instanceof SignedOutError) {
       await forgetSession();
@@ -216,7 +227,7 @@ async function acceptSession(token: string): Promise<{ ok: true; wallet: string 
     // Ask the server whose token this is, rather than trusting what the page says.
     const { wallet } = await fetchMe(token);
     await browser.storage.local.set({ session: { token, wallet } satisfies Session, verdictQueue: [] });
-    await browser.storage.session.remove(["server", "local"]); // the previous wallet's data
+    await browser.storage.session.remove(["server", "local", "syncError"]); // the previous wallet's data
     void refresh();
     return { ok: true, wallet };
   } catch (e) {
@@ -225,10 +236,16 @@ async function acceptSession(token: string): Promise<{ ok: true; wallet: string 
 }
 
 export default defineBackground(() => {
-  browser.alarms.create(ALARM, { periodInMinutes: CONTEXT_ALARM_MINUTES });
+  // Only when missing: create() replaces an existing alarm and restarts its clock, so a worker that
+  // keeps restarting would otherwise push the next sync back every time.
+  void browser.alarms.get(ALARM).then(async (a) => {
+    if (!a) await browser.alarms.create(ALARM, { periodInMinutes: CONTEXT_ALARM_MINUTES });
+  });
   browser.alarms.onAlarm.addListener((a) => {
     if (a.name === ALARM) void refresh();
   });
+  // A (re)started worker syncs right away: reloading the extension empties the session cache.
+  void refresh(false);
 
   browser.runtime.onMessageExternal.addListener((raw, sender, sendResponse) => {
     // The manifest lets only our server's pages reach us; check the exact origin and page anyway.
@@ -277,6 +294,9 @@ export default defineBackground(() => {
         return true;
       case "coach":
         coach(msg.call).then(sendResponse);
+        return true;
+      case "record":
+        record(msg.call).then(sendResponse);
         return true;
       default:
         return false;

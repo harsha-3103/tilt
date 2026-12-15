@@ -11,7 +11,11 @@ import { freshnessNow, type AssetFreshness } from "@tilt/core/freshness";
 import type { RuntimeMessage, Status } from "../../lib/messages";
 import { COINGECKO_CREDIT } from "../../ui/cards";
 import { Coach } from "./Coach";
+import { Record } from "./Record";
 import { POPUP_POLL_MS } from "../../lib/config";
+
+/** The Status tab in Demo mode, in place of "Active rules" and "Synced". */
+export const DEMO_STATUS = "Demo mode: using made-up data, not synced";
 
 const ask = (msg: RuntimeMessage) => browser.runtime.sendMessage(msg) as Promise<Status>;
 const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
@@ -30,7 +34,7 @@ const FACT_GROUPS = factsByCategory((f) => !f.legacy);
 
 export function Popup() {
   const [status, setStatus] = useState<Status>();
-  const [tab, setTab] = useState<"status" | "coach">("status");
+  const [tab, setTab] = useState<Tab>("status");
 
   useEffect(() => {
     void ask({ type: "status" }).then(setStatus);
@@ -42,11 +46,11 @@ export function Popup() {
   if (!status) return <Shell />;
 
   // The coach needs a session (its history and rules are the trader's own).
-  if (status.wallet && tab === "coach")
+  if (status.wallet && tab !== "status")
     return (
       <Shell wide>
         <Tabs tab={tab} setTab={setTab} />
-        <Coach />
+        {tab === "coach" ? <Coach /> : <Record />}
       </Shell>
     );
 
@@ -56,9 +60,16 @@ export function Popup() {
       {status.wallet ? (
         <>
           <Row label="Wallet" value={short(status.wallet)} />
-          <Row label="Active rules" value={status.activeRules === undefined ? "…" : String(status.activeRules)} />
-          <Row label="Synced" value={status.lastSyncAt ? ago(status.lastSyncAt) : "…"} />
-          {status.error && <p className="mt-2 text-xs text-red-600 dark:text-red-400">Last sync failed: {status.error}</p>}
+          {status.demo ? (
+            // Demo mode doesn't sync (made-up account and rules): say so instead of an endless "…".
+            <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">{DEMO_STATUS}</p>
+          ) : (
+            <>
+              <Row label="Active rules" value={status.activeRules === undefined ? "…" : String(status.activeRules)} />
+              <Row label="Synced" value={status.lastSyncAt ? ago(status.lastSyncAt) : "…"} />
+              {status.error && <p className="mt-2 text-xs text-red-600 dark:text-red-400">Last sync failed: {status.error}</p>}
+            </>
+          )}
           <Freshness freshness={status.freshness} />
           <Facts />
           <button
@@ -100,7 +111,9 @@ export function Popup() {
   );
 }
 
-function Tabs({ tab, setTab }: { tab: "status" | "coach"; setTab: (t: "status" | "coach") => void }) {
+type Tab = "status" | "coach" | "record";
+
+function Tabs({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
   const cls = (on: boolean) => `flex-1 rounded-md px-2 py-1 text-xs font-medium ${on ? "bg-white shadow-sm dark:bg-zinc-700" : "text-zinc-500"}`;
   return (
     <div className="mb-3 flex gap-1 rounded-lg bg-zinc-100 p-1 dark:bg-zinc-800">
@@ -109,6 +122,9 @@ function Tabs({ tab, setTab }: { tab: "status" | "coach"; setTab: (t: "status" |
       </button>
       <button className={cls(tab === "coach")} onClick={() => setTab("coach")}>
         Coach
+      </button>
+      <button className={cls(tab === "record")} onClick={() => setTab("record")}>
+        Record
       </button>
     </div>
   );

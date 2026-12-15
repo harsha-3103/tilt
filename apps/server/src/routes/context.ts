@@ -22,6 +22,7 @@ import type { SnapshotJob } from "../jobs/marketSnapshot";
 import { WEATHER_MAX_AGE_MS, weatherInput, type WeatherJob } from "../jobs/marketWeather";
 import type { RecordJob } from "../jobs/record";
 import type { DayStart } from "../services/dayStart";
+import type { PriceHours } from "../services/priceHours";
 import type { Account } from "../services/account";
 import { COIN_IDS, withAttribution } from "../services/coingecko";
 import { toFactPosition, type Positions, type WalletPositions } from "../services/positions";
@@ -37,6 +38,8 @@ export interface LiveServices {
   /** The v3-minimal engine services. Each is optional: missing = its inputs are left out, with a note. */
   weather?: WeatherJob;
   record?: RecordJob;
+  /** Hourly prices for trade replays (stored once). Missing = replays say "No price data for this period". */
+  priceHours?: PriceHours;
   dayStart?: DayStart;
 }
 

@@ -7,12 +7,14 @@
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { z } from "zod";
-import { COACH_RESTING, type CoachTurn, type Findings } from "@tilt/core";
+import { COACH_RESTING, type CoachTurn, type Findings, type PastTrade, type ReplayChart } from "@tilt/core";
 import DEMO_FINDINGS from "@tilt/core/demo/findings.json";
 import DEMO_SNAPSHOT from "@tilt/core/demo/snapshot.json";
+import DEMO_PAST from "@tilt/core/demo/history.json";
 import { DEMO_PAGE_RULES } from "@tilt/core/demo-rules";
 import { runTurn } from "../coach/coach";
-import { buildContext, type WeatherSummary } from "../coach/context";
+import { withBacktests } from "../coach/backtest";
+import { buildContext, type ReplayableGroup, type WeatherSummary } from "../coach/context";
 import { weatherSummary, type CoachDeps } from "./coach";
 import { DEMO_BODY_MAX_MESSAGES, DEMO_BODY_MESSAGE_CHARS, DEMO_HISTORY, DEMO_PER_IP_PER_DAY, MAX_MESSAGE_CHARS, coachLimits } from "../config";
 import { ipOf, rateLimiter } from "./weather";
@@ -28,6 +30,20 @@ const Body = z.object({
     .max(DEMO_BODY_MAX_MESSAGES)
     .default([]),
 });
+
+/**
+ * What the demo coach may show with show_replay: only the bundled demo charts, each already checked
+ * self-consistent (replayProblems) and drawn on the demo's own synthetic prices.
+ */
+const DEMO_CHARTS = new Map((DEMO_PAST.replays as ReplayChart[]).map((c) => [c.tradeId, c]));
+const DEMO_SEVERE = new Map((DEMO_PAST.trades as PastTrade[]).map((t) => [t.id, t.severeLoss]));
+export const DEMO_REPLAYABLE: ReplayableGroup[] = Object.entries(DEMO_PAST.examples as Record<string, string[]>).map(([test, ids]) => ({
+  test,
+  trades: ids.flatMap((id) => {
+    const c = DEMO_CHARTS.get(id);
+    return c ? [{ episodeId: id, market: c.asset, side: c.side, opened: c.openAt, severeLoss: DEMO_SEVERE.get(id) ?? null }] : [];
+  }),
+}));
 
 /** The demo trader's starter answers: none (they have a long history). */
 const DEMO_DECLARATIONS: Record<string, string> = {};
@@ -74,17 +90,21 @@ export function demoCoachRoutes(deps: CoachDeps, now: () => number) {
       rules: DEMO_PAGE_RULES,
       weather: (await weatherSummary(deps.weather)) ?? snapshotWeather(),
       declarations: DEMO_DECLARATIONS,
+      replayable: DEMO_REPLAYABLE,
     });
     const history = parsed.data.history
       .slice(-DEMO_HISTORY)
       .filter((m) => m.text !== COACH_RESTING)
       .map((m) => ({ role: m.role === "user" ? ("user" as const) : ("assistant" as const), text: m.text }));
-    const r = await runTurn({ model: deps.model, route: "demo", context, history, userText: parsed.data.text, activeRules: DEMO_PAGE_RULES, newId: randomUUID });
+    const r = await runTurn({ model: deps.model, route: "demo", context, history, userText: parsed.data.text, activeRules: DEMO_PAGE_RULES, newId: randomUUID, replayable: new Set(DEMO_REPLAYABLE.flatMap((g) => g.trades.map((t) => t.episodeId))) });
     if (r.resting) return c.json(resting());
     // Demo: logs only, no database. Never the visitor's text.
     if (r.guard.removed.length) console.log(JSON.stringify({ coach_guard: { route: "demo", removed: r.guard.removed.length } }));
     if (r.cantTrack.length) console.log(JSON.stringify({ coach_cant_track: { route: "demo", count: r.cantTrack.length } }));
-    return c.json({ reply: r.reply, cards: r.cards } satisfies CoachTurn);
+    // The backtest line, by code, on the demo trader's own (synthetic) past trades.
+    const cards = withBacktests(r.cards, DEMO_PAST.trades as PastTrade[], { marketSource: "synthetic" });
+    const replay = r.replayId ? DEMO_CHARTS.get(r.replayId) : undefined;
+    return c.json({ reply: r.reply, cards, ...(replay ? { replay } : {}) } satisfies CoachTurn);
   });
   return app;
 }

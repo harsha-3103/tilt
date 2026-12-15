@@ -29,6 +29,20 @@
       "when": 1797277881449,
       "tag": "0003_coach",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797289984520,
+      "tag": "0004_backtest_replay",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797290620524,
+      "tag": "0005_coach_replay",
+      "breakpoints": true
     }
   ]
 }

@@ -19,6 +19,7 @@
     "./coach-types": "./src/coach-types.ts",
     "./readback": "./src/rules/readback.ts",
     "./limits": "./src/limits.ts",
-    "./demo-rules": "./demo/rules.ts"
+    "./demo-rules": "./demo/rules.ts",
+    "./trade-replay": "./src/engine/trade-replay.ts"
   }
 }

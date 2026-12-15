@@ -10,7 +10,7 @@ import { randomUUID } from "node:crypto";
 import { and, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { COACH_RESTING, STARTER_LIMITS, STARTER_QUESTIONS, type CoachCard, type CoachMessage, type CoachTurn, type Findings, type Rule } from "@tilt/core";
+import { COACH_RESTING, STARTER_LIMITS, STARTER_QUESTIONS, type CoachCard, type CoachMessage, type CoachTurn, type Findings, type RecordTrade, type ReplayChart, type Rule } from "@tilt/core";
 import type { AuthVars } from "../auth";
 import type { Db } from "../db/client";
 import { coachGuardLog, coachMessages, coachProposals, missingFactRequests, recordFindings, ruleChanges, rules, userDeclarations, verdicts } from "../db/schema";
@@ -18,7 +18,10 @@ import type { WeatherJob } from "../jobs/marketWeather";
 import { weatherInput } from "../jobs/marketWeather";
 import { startOfDay } from "../services/today";
 import { runTurn, type TurnResult } from "../coach/coach";
-import { ACTIVITY_DAYS, ACTIVITY_MAX, buildContext, type ActivityInput, type WeatherSummary } from "../coach/context";
+import { withBacktests } from "../coach/backtest";
+import { ACTIVITY_DAYS, ACTIVITY_MAX, buildContext, type ActivityInput, type ReplayableGroup, type WeatherSummary } from "../coach/context";
+import type { PriceHours } from "../services/priceHours";
+import { chartFor } from "../services/replay";
 import type { CoachModel } from "../coach/model";
 import { changeRule, createRule } from "./rules";
 
@@ -28,6 +31,21 @@ export { COACH_DAILY_LIMIT, MAX_MESSAGE_CHARS };
 export interface CoachDeps {
   model?: CoachModel;
   weather?: WeatherJob;
+  /** Hourly prices for show_replay charts. Missing = the chart says "No price data for this period". */
+  priceHours?: PriceHours;
+}
+
+/** The trader's trades the coach may show: each record test's example trades (severe-loss first), if still in the record. */
+export function replayableFrom(findings: Findings | null | undefined, trades: readonly RecordTrade[] | null | undefined): ReplayableGroup[] {
+  if (!findings?.tests || !trades) return [];
+  const byId = new Map(trades.map((t) => [t.id, t]));
+  return findings.tests.map((t) => ({
+    test: t.id,
+    trades: (t.example_episode_ids ?? []).flatMap((id) => {
+      const x = byId.get(id);
+      return x ? [{ episodeId: x.id, market: x.asset, side: x.side, opened: x.openAt, severeLoss: x.severeLoss }] : [];
+    }),
+  }));
 }
 
 const MessageBody = z.object({ text: z.string().trim().min(1).max(MAX_MESSAGE_CHARS), tz: z.string().optional() });
@@ -100,11 +118,13 @@ export function coachRoutes(db: Db, deps: CoachDeps, now: () => number) {
     const ids = rows.flatMap((r) => r.cardIds);
     const props = ids.length ? await db.select().from(coachProposals).where(and(eq(coachProposals.userId, userId), inArray(coachProposals.id, ids))) : [];
     const byId = new Map(props.map((p) => [p.id, p]));
+    const charts = await replayCharts(userId, rows.flatMap((r) => (r.replayId ? [r.replayId] : [])));
     const t = now();
     return rows.map((r) => ({
       role: r.role,
       text: r.text,
       at: r.createdAt.getTime(),
+      ...(r.replayId && charts.has(r.replayId) ? { replay: charts.get(r.replayId)! } : {}),
       cards: r.cardIds.flatMap((id) => {
         const p = byId.get(id);
         if (!p) return [];
@@ -112,6 +132,18 @@ export function coachRoutes(db: Db, deps: CoachDeps, now: () => number) {
         return [{ ...p.card, status } satisfies CoachCard];
       }),
     }));
+  }
+
+  /** Charts for the trades the coach showed, rebuilt from the latest record (a trade no longer in it is left out). */
+  async function replayCharts(userId: string, ids: string[]): Promise<Map<string, ReplayChart>> {
+    const out = new Map<string, ReplayChart>();
+    if (!ids.length) return out;
+    const [rec] = await db.select({ trades: recordFindings.trades }).from(recordFindings).where(eq(recordFindings.userId, userId)).orderBy(desc(recordFindings.computedAt)).limit(1);
+    for (const id of new Set(ids)) {
+      const trade = rec?.trades?.find((x) => x.id === id);
+      if (trade) out.set(id, await chartFor(trade, deps.priceHours));
+    }
+    return out;
   }
 
   /** One turn for this user: limit, context, model, then save everything it produced. */
@@ -125,7 +157,7 @@ export function coachRoutes(db: Db, deps: CoachDeps, now: () => number) {
       history(userId),
       db.select().from(rules).where(and(eq(rules.userId, userId), eq(rules.status, "active"))),
       db
-        .select({ json: recordFindings.json, inputs: recordFindings.inputs, computedAt: recordFindings.computedAt })
+        .select({ json: recordFindings.json, inputs: recordFindings.inputs, computedAt: recordFindings.computedAt, trades: recordFindings.trades })
         .from(recordFindings)
         .where(eq(recordFindings.userId, userId))
         .orderBy(desc(recordFindings.computedAt))
@@ -156,6 +188,7 @@ export function coachRoutes(db: Db, deps: CoachDeps, now: () => number) {
       weather,
       declarations: Object.fromEntries(decl.map((d) => [d.key, d.value])),
       activity,
+      replayable: replayableFrom(rec?.json as Findings | undefined, rec?.trades),
     });
 
     const result: TurnResult = await runTurn({
@@ -167,6 +200,8 @@ export function coachRoutes(db: Db, deps: CoachDeps, now: () => number) {
       userText: text,
       activeRules,
       newId: randomUUID,
+      // show_replay may only name this trader's own trades.
+      replayable: new Set((rec?.trades ?? []).map((x) => x.id)),
     });
 
     const at = now();
@@ -175,12 +210,17 @@ export function coachRoutes(db: Db, deps: CoachDeps, now: () => number) {
       await db.insert(coachMessages).values({ userId, role: "coach", text: COACH_RESTING, resting: 1, createdAt: new Date(at + 1) });
       return { reply: COACH_RESTING, cards: [], left: dailyLimit - used, resting: true };
     }
-    if (result.cards.length)
-      await db.insert(coachProposals).values(result.cards.map((card) => ({ id: card.id, userId, card, expiresAt: new Date(at + PROPOSAL_TTL_MS) })));
-    await db.insert(coachMessages).values({ userId, role: "coach", text: result.reply, cardIds: result.cards.map((c) => c.id), createdAt: new Date(at + 1) });
+    // The backtest line is code's, added after the AI is done and stored with the card.
+    const cards = withBacktests(result.cards, rec?.trades);
+    if (cards.length)
+      await db.insert(coachProposals).values(cards.map((card) => ({ id: card.id, userId, card, expiresAt: new Date(at + PROPOSAL_TTL_MS) })));
+    // The chart is code's: stored events + stored hourly prices. The AI only named the trade.
+    const trade = result.replayId ? rec?.trades?.find((x) => x.id === result.replayId) : undefined;
+    const replay = trade ? await chartFor(trade, deps.priceHours) : undefined;
+    await db.insert(coachMessages).values({ userId, role: "coach", text: result.reply, cardIds: cards.map((c) => c.id), replayId: trade?.id ?? null, createdAt: new Date(at + 1) });
     if (result.cantTrack.length) await db.insert(missingFactRequests).values(result.cantTrack.map((m) => ({ userId, wish: m.wish, closestFact: m.closestFact })));
     if (result.guard.removed.length) await db.insert(coachGuardLog).values(result.guard.removed.map((r) => ({ userId, numbers: r.numbers, removed: r.sentence })));
-    return { reply: result.reply, cards: result.cards, left: dailyLimit - used - 1 };
+    return { reply: result.reply, cards, ...(replay ? { replay } : {}), left: dailyLimit - used - 1 };
   }
 
   app.get("/history", async (c) => c.json({ messages: await history(c.get("userId")), starter: STARTER_QUESTIONS }));

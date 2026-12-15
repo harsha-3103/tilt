@@ -6,6 +6,8 @@
 import { useEffect, useRef, useState } from "react";
 import { COACH_RESTING, STARTER_QUESTIONS, type CoachCard, type CoachMessage, type CoachTurn, type Outcome, type StarterAnswers } from "@tilt/core/coach-types";
 import { COINGECKO_CREDIT } from "../cards";
+import { BacktestView } from "../record/BacktestView";
+import { ReplayChart } from "../record/ReplayChart";
 
 export interface CoachApi {
   /** Earlier messages (popup). Absent: the chat starts empty (demo). */
@@ -61,7 +63,12 @@ export function CoachChat({ api, chips = [], tone = "popup", heightClass = "h-80
       .catch(() => setMessages([{ role: "coach", text: COACH_RESTING, cards: [], at: Date.now() }]))
       .finally(() => setLoaded(true));
   }, [api]);
-  useEffect(() => end.current?.scrollIntoView({ block: "end" }), [messages, busy]);
+  // Braces on purpose: an effect may only return a cleanup function. Newer Chrome (159+) makes
+  // scrollIntoView return a Promise, and React then tried to call that Promise on the next render
+  // ("l is not a function" in the popup).
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "end" });
+  }, [messages, busy]);
 
   async function run(userText: string, call: () => Promise<CoachTurn>) {
     const mine: CoachMessage = { role: "user", text: userText, cards: [], at: Date.now() };
@@ -75,7 +82,7 @@ export function CoachChat({ api, chips = [], tone = "popup", heightClass = "h-80
     }
     setBusy(false);
     if (turn.left !== undefined) setLeft(turn.left);
-    setMessages((m) => [...m, { role: "coach", text: turn.reply, cards: turn.cards, at: Date.now() }]);
+    setMessages((m) => [...m, { role: "coach", text: turn.reply, cards: turn.cards, ...(turn.replay ? { replay: turn.replay } : {}), at: Date.now() }]);
   }
 
   const ask = (q: string) => {
@@ -101,6 +108,12 @@ export function CoachChat({ api, chips = [], tone = "popup", heightClass = "h-80
         {messages.map((m, i) => (
           <div key={i} className={`mb-2 flex flex-col ${m.role === "user" ? "items-end" : "items-start"}`}>
             <p className={`max-w-[90%] whitespace-pre-wrap rounded-xl px-3 py-2 ${m.role === "user" ? t.bubbleUser : t.bubbleCoach}`}>{m.text}</p>
+            {m.replay && (
+              <div className={`mt-1 w-[95%] rounded-xl border p-3 ${t.card}`}>
+                <p className={`mb-1 text-[11px] font-semibold uppercase tracking-wide ${t.muted}`}>Trade replay</p>
+                <ReplayChart chart={m.replay} tone={tone === "demo" ? "dark" : "auto"} />
+              </div>
+            )}
             {m.cards.map((c) => (
               <RuleCard key={c.id} card={c} t={t} api={api} onChange={(p) => setCard(c.id, p)} />
             ))}
@@ -184,6 +197,7 @@ function RuleCard({ card, t, api, onChange }: { card: CoachCard; t: Tone; api: C
         <span className="font-medium">{card.readbacks[choice]}</span>
       </p>
       {card.why && <p className={`mt-1 text-xs ${t.muted}`}>{card.why}</p>}
+      {card.backtest && <BacktestView backtest={card.backtest} muted={t.muted} />}
 
       {!done && (
         <>

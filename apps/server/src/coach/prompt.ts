@@ -1,4 +1,4 @@
-// The coach's fixed instructions and its two tools. Kept byte-stable (no dates, no user data) so the
+// The coach's fixed instructions and its three tools. Kept byte-stable (no dates, no user data) so the
 // prompt cache can reuse it: tools + this text + the catalog form one cached prefix.
 import type Anthropic from "@anthropic-ai/sdk";
 import { APP_NAME, OPS, OUTCOMES, RULE_ACTION_TYPES } from "@tilt/core";
@@ -42,6 +42,10 @@ RECENT ACTIVITY (CONTEXT.recentActivity)
 - liveState: minutes since the last losing close and any cooldown still running, from the stored record (it can miss a loss newer than the record: say so if it matters).
 - notAvailable lists what you don't have (today's damage, open positions, how a trade ended after a pause). If asked about those, say you can't see them; don't estimate.
 
+SHOWING A PAST TRADE
+- To show one past trade on a price chart, call show_replay with an episodeId from CONTEXT.replayableTrades. Use it when it helps, e.g. the clearest example of a pattern you're explaining (the first one listed for that test).
+- At most one per reply. The chart is drawn by code from stored data: don't describe prices or moves you haven't been given.
+
 STARTER PLAN
 - starterAnswers holds what a new trader told the starter plan (style, max_risk_pct, pause_after_loss_min, hours). When asked for starter rules, propose 2-3 rules that follow those answers exactly, using their numbers.
 
@@ -82,6 +86,17 @@ export const TOOLS: Anthropic.Tool[] = [
         replacesRuleId: { type: "string", description: "Only to make an existing active rule stricter." },
         why: { type: "string", description: "One line: why this rule fits what the trader asked." },
       },
+    },
+  },
+  {
+    name: "show_replay",
+    description: "Attach one past trade's price chart to your reply. The server checks the trade is in CONTEXT.replayableTrades and draws the chart itself.",
+    strict: true,
+    input_schema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["episodeId"],
+      properties: { episodeId: { type: "string", description: "An episodeId from CONTEXT.replayableTrades." } },
     },
   },
   {

@@ -22,3 +22,5 @@ export * as engine from "./engine/index";
 export { ENGINE_VERSION, DESCRIPTIVE_ONLY, OBSERVATION_ONLY_NOTE, MAX_HISTORY_TXS, buildFindings, bhAdjusted, findingBadge, type FindingBadge, type Findings, type TestFinding, type HistoryInfo } from "./engine/findings";
 export { RECEIPT_OBSERVATION_ONLY, RECEIPT_TESTS, receiptLine, receiptsByFact } from "./engine/receipts";
 export { parseTx, positionPdas, type RawTx, type PositionPda } from "./adapters/jupiter/parse-tx";
+export * from "./rules/backtest";
+export * from "./engine/trade-replay";

@@ -1,7 +1,7 @@
 // Every call the extension makes to the server, in one file. Only the background imports it:
 // the session token must never reach the jup.ag page.
 import { SERVER_URL } from "@tilt/core/config";
-import type { CoachCall } from "./messages";
+import type { CoachCall, RecordCall } from "./messages";
 import type { ServerContext } from "./sync";
 import type { VerdictReport } from "./verdict-report";
 
@@ -54,5 +54,17 @@ export function coachCall(token: string, c: CoachCall, tz: string): Promise<unkn
       return post(token, `/v1/coach/proposals/${encodeURIComponent(c.id)}/confirm`, { outcome: c.outcome });
     case "dismiss":
       return post(token, `/v1/coach/proposals/${encodeURIComponent(c.id)}/dismiss`, {});
+  }
+}
+
+// ---- the Record tab (pure computation on the server's stored record; no AI) ----
+export function recordCall(token: string, c: RecordCall): Promise<unknown> {
+  switch (c.kind) {
+    case "rules":
+      return call(token, "/v1/record/rules");
+    case "trades":
+      return call(token, "/v1/record/trades");
+    case "replay":
+      return call(token, `/v1/record/trades/${encodeURIComponent(c.id)}/replay`);
   }
 }

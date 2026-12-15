@@ -1,6 +1,8 @@
 // What the coach sends to a chat window (extension popup, demo page). Types only: the coach itself
 // runs on the server (apps/server/src/coach), so the AI key and SDK never reach a client bundle.
 import type { Outcome, Rule } from "./rules/schema";
+import type { Backtest } from "./rules/backtest";
+import type { ReplayChart } from "./engine/trade-replay";
 import { STARTER_LIMITS } from "./limits";
 
 export type { Outcome };
@@ -31,6 +33,11 @@ export interface CoachCard {
   readbacks: Partial<Record<Outcome, string>>;
   /** The AI's one-line reason, shown small under the card. */
   why: string;
+  /**
+   * The rule run over the trader's past trades, added by CODE when the card is proposed (never by
+   * the AI). Absent when there is no stored record yet.
+   */
+  backtest?: Backtest;
   /** In history: what happened to it. Absent on a fresh card (= pending). */
   status?: "pending" | "confirmed" | "dismissed" | "expired";
 }
@@ -38,6 +45,8 @@ export interface CoachCard {
 export interface CoachTurn {
   reply: string;
   cards: CoachCard[];
+  /** One past trade the coach chose to show (show_replay). The chart is built by code from stored data. */
+  replay?: ReplayChart;
   /** Coach messages left today (absent in the demo). */
   left?: number;
   /** True when the coach couldn't answer (no key, API down, out of credit, refusal, limit). */
@@ -48,6 +57,7 @@ export interface CoachMessage {
   role: "user" | "coach";
   text: string;
   cards: CoachCard[];
+  replay?: ReplayChart;
   at: number;
 }
 

@@ -1,13 +1,14 @@
 // Layer 3, the trader's record: episodes → T1-T8 facts → discovery → the findings JSON the coach reads.
 // All the maths is core's engine (the math lab's code, parity-tested); this file only gathers inputs
-// and stores the result in record_findings, with its engine version, seed and time.
+// and stores the result in record_findings, with its engine version, seed and time, plus each closed
+// trade's facts and events (for the rule backtest and the trade replay).
 //
 // When it runs (checked on each /v1/context call, then run in the background, never awaited):
 //   - no record yet, or the trader signed in since the last one (a new session row), or
 //   - a trade closed after the last record's newest close (the today service saw it),
 //   and never more often than once per RECORD_MIN_GAP_MS per trader.
 import { desc, eq, max } from "drizzle-orm";
-import { buildFindings, engine, type Findings } from "@tilt/core";
+import { buildFindings, engine, recordTrades, type Findings } from "@tilt/core";
 import type { Db } from "../db/client";
 import { recordFindings, sessions, type RecordInputs } from "../db/schema";
 import { SOL_CANDLES_FROM, type PricePoints } from "../services/pricePoints";
@@ -72,6 +73,8 @@ export function createRecordJob(opts: RecordJobOptions) {
       computedAt: new Date(findings.computedAt),
       json: findings,
       inputs: recordInputs(eps),
+      // Per closed trade: the facts at its open + its events, for the rule backtest and the replay.
+      trades: recordTrades(eps, facts),
     });
     log(`${eps.length} episodes from ${h.txs.length} transactions in ${now() - t0} ms${h.notes.length ? ` (${h.notes.join("; ")})` : ""}`);
     return findings;

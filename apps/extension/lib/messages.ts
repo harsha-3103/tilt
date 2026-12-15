@@ -70,7 +70,12 @@ export type RuntimeMessage =
   | { type: "set-demo"; demo: boolean }
   | { type: "sign-out" }
   // popup: the coach (the background adds the token; the AI is only ever called by our server)
-  | { type: "coach"; call: CoachCall };
+  | { type: "coach"; call: CoachCall }
+  // popup: the Record tab (backtests, trades, replays: computed by our server from stored data, no AI)
+  | { type: "record"; call: RecordCall };
+
+/** Record calls the popup asks the background to make. */
+export type RecordCall = { kind: "rules" } | { kind: "trades" } | { kind: "replay"; id: string };
 
 /** Coach calls the popup asks the background to make. */
 export type CoachCall =

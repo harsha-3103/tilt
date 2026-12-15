@@ -1,0 +1,179 @@
+// Rule backtests, the trade list and trade replays over HTTP, on the real app + in-memory Postgres
+// (PGlite) with the real migrations. CoinGecko is a counting fake: no test touches the network.
+// The trader's stored trades are the SYNTHETIC demo wallet's (no real wallet, price or amount).
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { engine, recordTrades, REPLAY_COINGECKO, REPLAY_NO_DATA, replayWindow, type CoachTurn, type ReplayChart, type RecordTrade } from "@tilt/core";
+import { DEMO_PAGE_RULES } from "@tilt/core/demo-rules";
+import DEMO from "@tilt/core/demo/findings.json";
+import { contextOf, type WalletInput } from "../../../packages/core/test/helpers/engine";
+import { coachProposals, priceHours, recordFindings, rules, users } from "../src/db/schema";
+import { createPriceHours, fetchWindows } from "../src/services/priceHours";
+import type { CoinGecko } from "../src/services/coingecko";
+import type { LiveServices } from "../src/routes/context";
+import { NO_TRADES_YET } from "../src/routes/record";
+import { DEMO_COACH_PATH } from "../src/routes/demo-coach";
+import { PRICE_HOURS_MIN_RANGE_MS } from "../src/config";
+import { FakeModel } from "./coach-fake";
+import { post, signIn, testApp } from "./helpers";
+import type { Db } from "../src/db/client";
+
+const H = 3_600_000;
+const W = JSON.parse(readFileSync(new URL("../../../packages/core/test/fixtures/engine/demo-wallet.json", import.meta.url), "utf8")) as WalletInput;
+const eps = engine.buildEpisodes(W.input.txs, W.input.meta);
+const ctx = contextOf(W);
+const facts = Object.fromEntries(eps.map((e) => [e.id, engine.episodeFacts(e, eps, ctx)]));
+const TRADES: RecordTrade[] = recordTrades(eps, facts);
+const cooldown = DEMO_PAGE_RULES.find((r) => r.id === "demo-cooldown")!;
+const risk = DEMO_PAGE_RULES.find((r) => r.id === "demo-risk-5pct")!;
+
+/** A CoinGecko stand-in: hourly points a few seconds after each hour, like the real API. Counts calls. */
+function fakeCg(opts: { fail?: boolean } = {}) {
+  const calls: { from: number; to: number }[] = [];
+  const cg = {
+    rangeHourly: async (_id: string, fromSec: number, toSec: number) => {
+      calls.push({ from: fromSec * 1000, to: toSec * 1000 });
+      if (opts.fail) throw new Error("CoinGecko 503");
+      const prices: [number, number][] = [];
+      for (let t = Math.ceil((fromSec * 1000) / H) * H; t <= toSec * 1000; t += H) prices.push([t + 23_000, 100 + (t / H) % 7]);
+      return { prices };
+    },
+  } as unknown as CoinGecko;
+  return { cg, calls };
+}
+
+async function setup(opts: { fail?: boolean; withPrices?: boolean; trades?: RecordTrade[] | null; model?: FakeModel } = { withPrices: true }) {
+  const fake = fakeCg(opts);
+  let ph: ReturnType<typeof createPriceHours> | undefined;
+  const live = opts.withPrices === false ? undefined : (db: Db, clock: { t: number }) => {
+    ph = createPriceHours(db, fake.cg, () => clock.t, () => {});
+    return { priceHours: ph } as unknown as LiveServices;
+  };
+  const t = await testApp(live, { coach: { model: opts.model } });
+  const token = await signIn(t.app);
+  const userId = (await t.db.select().from(users))[0]!.id;
+  const get = async <T>(path: string) => {
+    const res = await t.app.request(path, { headers: { authorization: `Bearer ${token}` } });
+    return { status: res.status, body: (await res.json()) as T };
+  };
+  if (opts.trades !== null)
+    await t.db.insert(recordFindings).values({
+      userId, engineVersion: "v3-minimal", seed: 1, computedAt: new Date(t.clock.t - H), json: DEMO.findings as never,
+      inputs: { lastLosingCloseAt: null, previousOpenings: [], lastCloseAt: null }, trades: opts.trades ?? TRADES,
+    });
+  return { ...t, token, userId, get, calls: fake.calls };
+}
+
+describe("GET /v1/record/rules: each active rule with its backtest", () => {
+  it("the cooldown rule on the demo trader: would have fired on 17, 13 severe (the record's T1)", async () => {
+    const s = await setup();
+    await s.db.insert(rules).values([cooldown, risk].map((r) => ({ id: r.id, userId: s.userId, rule: r })));
+    const { body } = await s.get<{ note: string | null; rules: { id: string; backtest: { ok: boolean; fired?: unknown; lines: string[] } }[] }>("/v1/record/rules");
+    const cd = body.rules.find((r) => r.id === "demo-cooldown")!;
+    expect(cd.backtest).toMatchObject({ ok: true, fired: { n: 17, severe: 13 } });
+    expect(cd.backtest.lines[0]).toMatch(/^Would have fired on 17 of your \d+ past trades\.$/);
+    expect(body.rules.find((r) => r.id === "demo-risk-5pct")!.backtest).toMatchObject({ ok: false });
+    expect(body.note).toBeNull();
+  });
+
+  it("no stored trades yet: a calm note, no backtest, never an error", async () => {
+    const s = await setup({ trades: null, withPrices: true });
+    await s.db.insert(rules).values({ id: cooldown.id, userId: s.userId, rule: cooldown });
+    const { status, body } = await s.get<{ note: string; rules: { backtest: null }[] }>("/v1/record/rules");
+    expect(status).toBe(200);
+    expect(body).toEqual({ note: NO_TRADES_YET, rules: [{ id: cooldown.id, readback: expect.any(String), backtest: null }] });
+  });
+});
+
+describe("GET /v1/record/trades", () => {
+  it("the latest closed trades, newest first, at most 30", async () => {
+    const s = await setup();
+    const { body } = await s.get<{ trades: { id: string; closeAt: number }[] }>("/v1/record/trades");
+    expect(body.trades).toHaveLength(30);
+    expect(body.trades.map((t) => t.closeAt)).toEqual([...body.trades.map((t) => t.closeAt)].sort((a, b) => b - a));
+    expect(Object.keys(body.trades[0]!).sort()).toEqual(["asset", "closeAt", "id", "liquidated", "netPnl", "openAt", "severeLoss", "side"]);
+  });
+});
+
+describe("GET /v1/record/trades/:id/replay", () => {
+  const trade = TRADES.find((t) => t.asset === "SOL" && t.events.some((e) => e.kind === "stop_move"))!;
+  const path = `/v1/record/trades/${encodeURIComponent(trade.id)}/replay`;
+
+  it("hourly prices from 24 h before entry to 72 h after exit, events, stop steps, CoinGecko credit", async () => {
+    const s = await setup();
+    const { status, body } = await s.get<ReplayChart>(path);
+    expect(status).toBe(200);
+    const w = replayWindow(trade);
+    expect(body).toMatchObject({ tradeId: trade.id, asset: "SOL", from: w.from, to: w.to, source: "coingecko", credit: REPLAY_COINGECKO, empty: null });
+    expect(body.prices.length).toBe((w.to - w.from) / H + 1);
+    expect(body.prices.every((p) => p.t % H === 0)).toBe(true);
+    expect(body.events.map((e) => e.kind)).toEqual(trade.events.map((e) => e.kind));
+    expect(body.stopSteps.at(-1)).toEqual({ t: trade.closeAt, price: null });
+  });
+
+  it("stores the hours once: a second replay makes no CoinGecko call", async () => {
+    const s = await setup();
+    await s.get(path);
+    const after1 = s.calls.length;
+    expect(after1).toBe(1);
+    expect((await s.db.select().from(priceHours)).length).toBe((replayWindow(trade).to - replayWindow(trade).from) / H + 1);
+    const again = await s.get<ReplayChart>(path);
+    expect(s.calls.length).toBe(after1);
+    expect(again.body.prices.length).toBeGreaterThan(0);
+  });
+
+  it("hours already stored are never refetched; only the missing ones are", async () => {
+    const s = await setup();
+    const w = replayWindow(trade);
+    // Everything but the last 3 hours is already stored.
+    const stored = [];
+    for (let t = w.from; t <= w.to - 3 * H; t += H) stored.push({ asset: "SOL", hourAt: t, price: 50 });
+    await s.db.insert(priceHours).values(stored);
+    const { body } = await s.get<ReplayChart>(path);
+    expect(s.calls).toHaveLength(1);
+    expect(s.calls[0]!.from).toBeGreaterThan(w.to - 3 * H - PRICE_HOURS_MIN_RANGE_MS - H); // asks around the gap only
+    expect(body.prices.filter((p) => p.p === 50)).toHaveLength(stored.length); // stored values kept as they were
+  });
+
+  it("CoinGecko down: 'No price data for this period', 200, nothing stored", async () => {
+    const s = await setup({ fail: true });
+    const { status, body } = await s.get<ReplayChart>(path);
+    expect(status).toBe(200);
+    expect(body.empty).toBe(REPLAY_NO_DATA);
+    expect(await s.db.select().from(priceHours)).toHaveLength(0);
+  });
+
+  it("no price service at all: the same calm line", async () => {
+    const s = await setup({ withPrices: false });
+    expect((await s.get<ReplayChart>(path)).body.empty).toBe(REPLAY_NO_DATA);
+  });
+
+  it("a trade that isn't in your record: 404", async () => {
+    const s = await setup();
+    expect((await s.get("/v1/record/trades/nope/replay")).status).toBe(404);
+  });
+
+  it("fetch windows are at least 2 days (CoinGecko's hourly range) and never span past its limit", () => {
+    const ws = fetchWindows([0, H, 200 * 24 * H]);
+    expect(ws).toHaveLength(2);
+    for (const w of ws) expect(w.to - w.from).toBeGreaterThanOrEqual(PRICE_HOURS_MIN_RANGE_MS);
+  });
+});
+
+describe("coach cards carry the backtest, added by code", () => {
+  const cooldownProposal = { when: ["open", "add"], if: [{ fact: "cooldown_min", op: "<", value: 15 }], then: "pause", traderWords: "Wait after a loss.", why: "Your cooldown pattern." };
+
+  it("signed in: computed at proposal time and stored with the card", async () => {
+    const s = await setup({ withPrices: true, model: new FakeModel([{ text: "Here.", tools: [{ name: "propose_rule", input: cooldownProposal }] }, { text: "Tap Confirm." }]) });
+    const turn = (await (await post(s.app, "/v1/coach/message", { text: "cooldown rule" }, s.token)).json()) as CoachTurn;
+    expect(turn.cards[0]!.backtest).toMatchObject({ ok: true, fired: { n: 17, severe: 13 } });
+    const [stored] = await s.db.select().from(coachProposals);
+    expect(stored!.card.backtest).toEqual(turn.cards[0]!.backtest);
+  });
+
+  it("demo coach: on the demo trader's own trades, same counts", async () => {
+    const t = await testApp(undefined, { coach: { model: new FakeModel([{ text: "Here.", tools: [{ name: "propose_rule", input: cooldownProposal }] }, { text: "Tap Confirm." }]) } });
+    const turn = (await (await post(t.app, DEMO_COACH_PATH, { text: "cooldown rule" })).json()) as CoachTurn;
+    expect(turn.cards[0]!.backtest).toMatchObject({ ok: true, fired: { n: 17, severe: 13 } });
+  });
+});

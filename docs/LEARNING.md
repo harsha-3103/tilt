@@ -306,3 +306,67 @@ When a rule fires, the card can add ONE line from your own record about the same
 
 Read first: `packages/core/src/engine/receipts.ts`, then `cardReceipt` in `apps/extension/lib/fired.ts`.
 Try it: drop `"early sign"` from `SHOWN` in `receipts.ts`, so only patterns and observations get a receipt. The early-sign test in `packages/core/test/receipts.test.ts` fails and shows you what changed.
+
+## Rule backtest: "would have fired on" your past trades
+
+Every rule card from the coach, every rule on the demo page and every rule in the popup's new **Record** tab shows how the rule would have done on your own closed trades. For example, the demo cooldown rule: "Would have fired on 17 of your 230 past trades. Of those 17, 13 (76%) ended in a severe loss, vs 25 of 213 (12%) of the rest." It always carries the label "Backtest on your history: hindsight, not a guarantee." and never says "would have saved you $X".
+
+- **No guessing.** Each rule fact maps to a value stored per past trade, measured at the trade's open with only data from before it: cooldown_min (T1), size_ratio (T2), chase_z (T3), no_stop_at_open (T4), losses_today (T5), volatility/trend/mood (T6–T8), plus asset, side, opening size and opening leverage (`BACKTEST_FACTS`). Any other fact (risk_pct needs your account value back then; added_to_loser is checked on adds, not opens) gives "Can't backtest this rule on your history: …" with the reason. A trade whose value is unknown is left out and counted ("4 past trades left out: data missing").
+- **Same answer as the checker.** Each past trade's values go through the real `check()`, so "would have fired" means exactly what it means on jup.ag.
+- **Who writes it:** code. The server adds `card.backtest` AFTER the AI is done and stores it with the card. The AI never sees or writes it.
+- **CoinGecko:** "Data by Coingecko API" is added when a market fact (chase, volatility, trend, mood) is used. The demo trader's market data is made up, so the demo says "Market data: synthetic (demo)" instead.
+- **Data flow:** record job → `recordTrades(episodes, facts)` → `record_findings.trades` (new column) → `backtestRule(rule, trades)` (coach routes at proposal time; `GET /v1/record/rules`) → `<BacktestView>`.
+
+Read first: `packages/core/src/rules/backtest.ts`.
+Try it: add `"us_market_open"` to `BACKTEST_FACTS` (with a value in `pastTradeOf`, computed from `openAt`). The "every catalog fact is either mapped or has no equivalent" test in `packages/core/test/backtest.test.ts` shows you it's now backtestable.
+
+## Trade replay: one trade on a price chart
+
+"Replay" on a trade draws its hourly price from 24 h before the entry to 72 h after the exit (see "The replay chart" below for what it shows). Below it: "Data by Coingecko API" and the list of events (a text version of the chart).
+
+- **Prices:** `price_hours` table (asset, hour, price). The server reads what's stored, asks CoinGecko ONCE for any missing hours (the existing CoinGecko client: retries, 429 back-off), and stores them, including "no point near this hour" as null. A stored hour is never fetched again. Hours from the last 2 h aren't stored (CoinGecko's newest point can still move).
+- **Fails open:** CoinGecko down or no data = "No price data for this period", never an error.
+- **Where:** popup **Record** tab (your latest 30 closed trades) and the demo page's record panel (3 demo trades). The demo charts use the demo trader's OWN made-up price path, labelled "Synthetic prices (demo), not market data." A synthetic trade on real prices would be a lie.
+- **The chart:** plain SVG in `apps/extension/ui/record/ReplayChart.tsx`, no chart library, so the popup stays small.
+- **Data flow:** `GET /v1/record/trades/:id/replay` → stored trade events + `priceHours.series()` → `buildReplay()` (core) → `<ReplayChart>`.
+
+Read first: `packages/core/src/engine/trade-replay.ts`, then `apps/server/src/services/priceHours.ts`.
+Try it: change `REPLAY_BEFORE_MS` in `trade-replay.ts` from 24 h to 12 h. The window test in `packages/core/test/backtest.test.ts` fails, and the charts start closer to the entry.
+
+### The replay chart
+
+It looks like a trading app's line chart: price axis on the right, time axis at the bottom, faint gridlines, one 1.5 px line with a soft fill under it. Entry and Exit are horizontal price lines with tags on the price axis. The stop is a dashed red line with its own tag, and it glides to its new level when it's moved. During the trade, the area between the entry line and the price is green while in profit and red while losing. The trade's period is a faint band, marked "zoomed" when a short trade was stretched so it can be seen.
+
+**After you exited is the point of the chart.** A "You exited here" line, then the price as a brighter dashed "ghost" line for 72 h, with a live tag ("+8.4% since you left"). Under the chart: "After you exited: price went +X% in 24h, +Y% in 72h." and "Hindsight, not a verdict."
+
+- **The numbers come from core, not the chart:** `afterExit()` in `packages/core/src/engine/trade-replay.ts` works out the move at 24 h and 72 h, the peak (best for you) and the trough (worst). "For you" is side-adjusted: up is good for a long, down is good for a short. The summary sentence gives plain price changes ("price went"), and for a short it adds "For a short, a fall is in your favour." The chart marks the peak, and the trough too when it's bigger. Tested in `packages/core/test/after-exit.test.ts`.
+- **72 h of data:** the server's price-hours store fetches any missing hours once (as before, just a longer window). Recent trades show what exists so far ("in the 30h since"). The demo uses its own made-up prices up to the end of the demo history (27 Nov), and the panel picks trades with the full 72 h.
+- **Playback** (`apps/extension/ui/record/playback.ts`, plain functions with tests): it plays once when it first appears, in 3 s at 1x, and stops on the last frame without looping. "1x" and "2x" restart it at that speed. Clicking the chart while it plays switches to 2x from where it is. With "reduce motion" on, it shows the last frame.
+- **One number drives the picture:** `progress` (0 to 1). Everything drawn is worked out from it each frame, so the price tags and "since you left" move smoothly. One `requestAnimationFrame` loop; no chart library.
+- **Speed:** measured on the demo page in headless Chrome: 60 fps at 1x and 2x, frames within 16.8 ms after the first, about 2.8 ms of main-thread work per frame.
+
+Read first: `apps/extension/ui/record/ReplayChart.tsx` (the top comment lists the parts), then `afterExit` in core.
+Try it: change `BASE_MS` in `playback.ts` from 3000 to 5000. The replay slows down, and the "1x takes BASE_MS" test still passes because it reads the constant.
+
+### The coach can show a trade: show_replay
+
+The coach has a third tool, `show_replay {episodeId}`. It can attach ONE past trade's chart to its reply, for example the clearest example of a pattern it's explaining. The AI only names the trade. The server checks that the trade is on the allowed list (your own trades, or on the demo the demo trader's charts) and builds the chart itself from stored data. The chat shows it under the reply, and the history brings it back (`coach_messages.replay_id`, migration 0005).
+
+- **What the coach can pick from:** `CONTEXT.replayableTrades`, each record test's example trades, worst first.
+- **Demo:** asked about the cooldown pattern, the demo coach is offered the cooldown trades that ended in a severe loss, biggest loss first. The first is SOL long, 22 Jun 2026 12:52 (lost 89.7% of its collateral).
+- **Demo charts must make sense:** the demo trades are made up, and some synthetic exits land below a long's stop. `replayProblems()` (core) finds a price beyond the active stop before the exit, or an exit beyond it that isn't a liquidation. Those trades are never shown or offered. The history and every count stay as they were: 7 of the 13 cooldown trades pass.
+
+Read first: the `show_replay` branch in `apps/server/src/coach/coach.ts`, then `replayProblems` in `packages/core/src/engine/trade-replay.ts`.
+Try it: in `apps/extension/lib/demo-page/history.ts`, sort the T1 examples newest first instead of by biggest loss, then regenerate the demo data. The test "the coach's T1 examples are the consistent rest" fails and shows the new order.
+
+### When the background syncs (and why the popup could sit on "…")
+
+Reloading the extension empties `storage.session`, where the background keeps the last `/v1/context` answer. The Status tab only reads that cache. Before this fix, a fresh worker waited for the 1-minute alarm or a jup.ag tab before syncing. A failed first sync left no message, because the error was stored on the cache and there wasn't one yet. Every worker start also re-created the alarm, which restarts its clock.
+
+Now the background syncs when the worker starts, and again when the popup asks for status with nothing fresh. A failed sync stores its reason on its own (`syncError`), so the popup shows "Last sync failed: …". The alarm is only created when it's missing.
+
+The sync needs only `/v1/context`. Newer endpoints (the coach, `/v1/record/*`) are called by their own tab when it's opened, so an older server without them can't stop rules or market data from syncing. `apps/extension/test/background-sync.test.ts` runs the real background against such a server.
+
+In Demo mode there's no sync at all: the background serves the made-up demo context. The Status tab used to show "…" for Active rules and Synced anyway, which looked like a stall. It now says "Demo mode: using made-up data, not synced" (`DEMO_STATUS` in `entrypoints/popup/Popup.tsx`).
+
+Read first: `doRefresh` and `status` in `apps/extension/entrypoints/background.ts`.

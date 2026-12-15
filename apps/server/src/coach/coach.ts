@@ -20,12 +20,16 @@ export interface TurnInput {
   userText: string;
   activeRules: readonly Rule[];
   newId: () => string;
+  /** Trades show_replay may name: this trader's own (or the demo trader's consistent ones). Absent = none. */
+  replayable?: ReadonlySet<string>;
 }
 
 export interface TurnResult {
   reply: string;
   cards: CoachCard[];
   cantTrack: { wish: string; closestFact: string | null }[];
+  /** The one trade the coach chose to show (checked against `replayable`), or null. The route builds its chart. */
+  replayId: string | null;
   /** What the honesty guard did. */
   guard: { retried: boolean; removed: { numbers: string[]; sentence: string }[] };
   resting: boolean;
@@ -35,6 +39,7 @@ interface Attempt {
   text: string;
   cards: CoachCard[];
   cantTrack: TurnResult["cantTrack"];
+  replayId: string | null;
 }
 
 class Resting extends Error {}
@@ -44,7 +49,7 @@ async function attempt(i: TurnInput, model: CoachModel, correction?: string): Pr
   if (correction) userContent.push({ type: "text", text: correction });
   const messages: Anthropic.MessageParam[] = [...i.history.map((h) => ({ role: h.role, content: h.text })), { role: "user", content: userContent }];
   const system = systemBlocks(i.context);
-  const out: Attempt = { text: "", cards: [], cantTrack: [] };
+  const out: Attempt = { text: "", cards: [], cantTrack: [], replayId: null };
   const texts: string[] = [];
 
   for (let round = 0; round < MAX_ROUNDS; round++) {
@@ -70,6 +75,19 @@ async function attempt(i: TurnInput, model: CoachModel, correction?: string): Pr
         const wish = typeof input.wish === "string" ? input.wish.slice(0, CANT_TRACK_WISH_CHARS) : "";
         if (wish) out.cantTrack.push({ wish, closestFact: typeof input.closestFact === "string" ? input.closestFact : null });
         results.push({ type: "tool_result", tool_use_id: b.id, content: "Logged for the team." });
+      } else if (b.name === "show_replay") {
+        const id = (b.input as { episodeId?: unknown } | null)?.episodeId;
+        // Code decides: only a trade on the allowed list, and only one per reply. The chart is built by the route.
+        let content: string;
+        let isError = true;
+        if (out.replayId !== null) content = "Not shown: one replay per reply, and one is already attached.";
+        else if (typeof id !== "string" || !i.replayable?.has(id)) content = "Not shown: that isn't one of this trader's replayable trades. Use an episodeId from CONTEXT.replayableTrades.";
+        else {
+          out.replayId = id;
+          isError = false;
+          content = "Replay attached below your reply (drawn by code from stored data). Don't describe prices from it.";
+        }
+        results.push({ type: "tool_result", tool_use_id: b.id, is_error: isError, content });
       } else {
         results.push({ type: "tool_result", tool_use_id: b.id, is_error: true, content: "Unknown tool." });
       }
@@ -92,7 +110,7 @@ function allowedFor(i: TurnInput, cards: CoachCard[]): Allowed {
   return new Allowed(sources);
 }
 
-const RESTING: TurnResult = { reply: "", cards: [], cantTrack: [], guard: { retried: false, removed: [] }, resting: true };
+const RESTING: TurnResult = { reply: "", cards: [], cantTrack: [], replayId: null, guard: { retried: false, removed: [] }, resting: true };
 
 export async function runTurn(i: TurnInput): Promise<TurnResult> {
   if (!i.model) return RESTING;
@@ -136,4 +154,4 @@ export function relatedCards(cards: CoachCard[], cantTrack: TurnResult["cantTrac
   return cards.filter((c) => c.rule.if.some((cond) => closest.has(cond.fact)));
 }
 
-const pick = (a: Attempt) => ({ cards: relatedCards(a.cards, a.cantTrack), cantTrack: a.cantTrack });
+const pick = (a: Attempt) => ({ cards: relatedCards(a.cards, a.cantTrack), cantTrack: a.cantTrack, replayId: a.replayId });
