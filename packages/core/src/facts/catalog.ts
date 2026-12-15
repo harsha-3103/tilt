@@ -60,7 +60,7 @@ interface Base {
   id: FactId;
   category: FactCategory;
   description: string;
-  /** Noun phrase the readback uses, in the trader's voice: "my leverage after the trade". */
+  /** Noun phrase the readback uses, in the trader's voice: "my leverage". Use factSubject() to word it for a rule. */
   subject: string;
   /** Short name for the checker's reason line: "leverage". Use factLabel() to word it for an action. */
   label: string;
