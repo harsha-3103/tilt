@@ -530,7 +530,7 @@ function RuleCard({ card, t, api, onChange }: { card: CoachCard; t: Tone; api: C
   return (
     <div className={`w-full rounded-xl border p-3 ${t.card}`}>
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] font-semibold text-faint">
+        <p className={`${card.kind === "strength" ? "text-xs" : "text-[11px]"} font-semibold text-faint`}>
           {card.number ? `${card.number}. ` : ""}
           {card.kind === "delete" ? "Delete a rule" : card.kind === "tighten" ? "Replace a rule" : card.kind === "strength" ? "Make a rule stricter" : covered && !done ? <RedundantBadge /> : "New rule"}
         </p>
@@ -551,7 +551,8 @@ function RuleCard({ card, t, api, onChange }: { card: CoachCard; t: Tone; api: C
           )}
           {card.kind === "strength" && card.from && (
             <p data-testid="strength-change" className="mt-1 text-xs font-semibold text-muted">
-              {LABEL[card.from]} → {LABEL[card.selected]}
+              <span className={`font-medium ${TONE[card.from].text}`}>{LABEL[card.from]}</span> <span className="font-normal">→</span>{" "}
+              <span className={`font-medium ${TONE[card.selected].text}`}>{LABEL[card.selected]}</span>
             </p>
           )}
           <p className={`mt-1 text-body font-semibold ${covered && !done ? "text-muted" : "text-ink"}`}>{card.readbacks[choice]}</p>
