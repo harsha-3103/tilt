@@ -14,6 +14,9 @@ import { Coach } from "./Coach";
 import { Record } from "./Record";
 import { POPUP_POLL_MS } from "../../lib/config";
 
+/** The Status tab in Demo mode, in place of "Active rules" and "Synced". */
+export const DEMO_STATUS = "Demo mode: using made-up data, not synced";
+
 const ask = (msg: RuntimeMessage) => browser.runtime.sendMessage(msg) as Promise<Status>;
 const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 
@@ -57,9 +60,16 @@ export function Popup() {
       {status.wallet ? (
         <>
           <Row label="Wallet" value={short(status.wallet)} />
-          <Row label="Active rules" value={status.activeRules === undefined ? "…" : String(status.activeRules)} />
-          <Row label="Synced" value={status.lastSyncAt ? ago(status.lastSyncAt) : "…"} />
-          {status.error && <p className="mt-2 text-xs text-red-600 dark:text-red-400">Last sync failed: {status.error}</p>}
+          {status.demo ? (
+            // Demo mode doesn't sync (made-up account and rules): say so instead of an endless "…".
+            <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">{DEMO_STATUS}</p>
+          ) : (
+            <>
+              <Row label="Active rules" value={status.activeRules === undefined ? "…" : String(status.activeRules)} />
+              <Row label="Synced" value={status.lastSyncAt ? ago(status.lastSyncAt) : "…"} />
+              {status.error && <p className="mt-2 text-xs text-red-600 dark:text-red-400">Last sync failed: {status.error}</p>}
+            </>
+          )}
           <Freshness freshness={status.freshness} />
           <Facts />
           <button
