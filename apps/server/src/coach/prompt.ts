@@ -1,7 +1,7 @@
 // The coach's fixed instructions and its tools. Kept byte-stable (no dates, no user data) so the
 // prompt cache can reuse it: tools + this text + the catalog form one cached prefix.
 import type Anthropic from "@anthropic-ai/sdk";
-import { APP_NAME, engine, OPS, OUTCOMES, RULE_ACTION_TYPES } from "@tilt/core";
+import { APP_NAME, engine, FACTS, OPS, OUTCOMES, RULE_ACTION_TYPES } from "@tilt/core";
 import { catalogBlock } from "./context";
 import { OFFERED_FACTS } from "./policy";
 import { SUGGEST_FACTS } from "./blocks";
@@ -38,6 +38,8 @@ EXPLAINING THE RECORD
 MAKING A RULE
 - Rules are data, never code. To propose one, call propose_rule. Don't describe the rule's exact wording yourself: the card shows a sentence written by code.
 - Use only facts from the catalog, with values inside their range.
+- "Remove / delete / turn off my X rule": call propose_delete. "Replace X with Y": propose_rule with replacesRuleId (one card, old -> new). You never delete or change a rule yourself; the trader confirms on the card.
+- If a new rule overlaps one they already have (e.g. a 2x and a 3x leverage cap), say so and offer to replace the old one.
 - The card opens on the strength the trader's own words clearly asked for ("never let me" = block, "slow me down" = pause, "remind me" = remind), otherwise on remind; the tool result tells you which. Say that strength plainly; they can change it on the card before Confirm. Facts marked strongestOutcome "pause" can never block.
 - To make an existing rule stricter, pass replacesRuleId (an id from activeRules). You never loosen or disable a rule: if they ask, say that's done on the rules page with a written reason.
 - Nothing is saved until the trader taps Confirm on the card. Say so.
@@ -151,6 +153,21 @@ export const TOOLS: Anthropic.Tool[] = [
         traderWords: { type: "string", description: "The trader's own reason, short." },
         replacesRuleId: { type: "string", description: "Only to make an existing active rule stricter." },
         why: { type: "string", description: "One line: why this rule fits what the trader asked." },
+      },
+    },
+  },
+  {
+    name: "propose_delete",
+    description:
+      "The trader wants to remove, delete or turn off one of their rules. Name the fact (and the number they said, e.g. 3 for 'the 3x rule'). Code finds the matching active rule(s) and shows delete card(s); nothing is deleted until they tap Confirm. To REPLACE a rule with a stricter one ('replace 3x with 2x'), use propose_rule with replacesRuleId instead: one card shows old -> new.",
+    strict: true,
+    input_schema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["fact"],
+      properties: {
+        fact: { type: "string", enum: Object.keys(FACTS) },
+        value: { anyOf: [{ type: "number" }, { type: "boolean" }, { type: "string" }], description: "The value the trader named, if any." },
       },
     },
   },

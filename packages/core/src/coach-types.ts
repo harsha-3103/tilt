@@ -18,8 +18,13 @@ export type RuleDraft = Omit<Rule, "id" | "createdAt" | "updatedAt">;
  */
 export interface CoachCard {
   id: string;
-  kind: "new" | "tighten";
-  /** For "tighten": the rule this replaces, and its sentence today. */
+  /**
+   * new      a rule to add
+   * tighten  replace an active rule with a stricter one (old -> new on one card)
+   * delete   delete an active rule (`replacesRuleId`); Confirm deletes it, logged with the trader's words
+   */
+  kind: "new" | "tighten" | "delete";
+  /** For "tighten" and "delete": the rule this replaces or deletes, and its sentence today. */
   replacesRuleId?: string;
   oldReadback?: string;
   rule: RuleDraft;
@@ -31,6 +36,10 @@ export interface CoachCard {
    * policy; otherwise the weakest option. The trader can change it before Confirm.
    */
   selected: Outcome;
+  /** Several delete cards for one request ("which one?"): this card's number, from 1. */
+  number?: number;
+  /** For "new": active rules that test the same thing on the same actions (the coach offers to replace them). */
+  overlaps?: { ruleId: string; readback: string }[];
   /** Why the card opened on `selected`: the trader's words that set it. Absent = the default (weakest). */
   intent?: { outcome: Outcome; words: string };
   /** The strongest outcome the policy allows for these facts. */

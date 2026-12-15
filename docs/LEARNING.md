@@ -565,3 +565,13 @@ Read first: `doRefresh` and `status` in `apps/extension/entrypoints/background.t
 **Read first.** The "turn back on, and delete" tests in `apps/server/test/rules.test.ts`.
 
 **Change it yourself.** The reason length is `LOOSEN_REASON_CHARS` on the server and `RULE_REASON_CHARS` in the popup; change both together.
+
+## Rules-critical 5: the coach removes and replaces rules
+
+**What it does.** Say "remove the 3x leverage rule" and the coach shows a card: **Delete: Stop me if my leverage after the trade is above 3x…?** with **Confirm delete**. If two rules could match ("turn off my leverage rule" when you have 2x and 3x), it shows them as numbered cards and asks which. "Replace 3x with 2x" gives ONE card with the old rule crossed out → the new one. If you ask for a rule that overlaps one you already have, the coach says so: when the new rule is stricter than exactly one old rule, the card simply becomes a replace card; otherwise the card lists the overlaps and the coach offers to delete them. Nothing changes until you tap Confirm. A delete is logged with your own words from the chat.
+
+**How data flows.** The AI only names the fact and the number (`propose_delete {fact, value}`). CODE finds the rules: `buildDeleteCards` and `overlapping` in `apps/server/src/coach/proposals.ts`. Confirm goes through the same `confirmStored` as every card; a delete card calls `deleteRule` (module 4).
+
+**Read first.** `apps/server/test/coach-delete.test.ts`.
+
+**Change it yourself.** What counts as an overlap is in `overlapping()`: same fact, at least one shared action, and shared markets.

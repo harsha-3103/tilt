@@ -438,11 +438,32 @@ function RuleCard({ card, t, api, onChange }: { card: CoachCard; t: Tone; api: C
   return (
     <div className={`w-full rounded-xl border p-3 ${t.card}`}>
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] font-semibold text-faint">{card.kind === "tighten" ? "Make a rule stricter" : "New rule"}</p>
-        {done && <Pill tone={status === "confirmed" ? "pass" : "neutral"}>{status === "confirmed" ? "Saved" : status === "dismissed" ? "Not saved" : "Expired"}</Pill>}
+        <p className="text-[11px] font-semibold text-faint">
+          {card.number ? `${card.number}. ` : ""}
+          {card.kind === "delete" ? "Delete a rule" : card.kind === "tighten" ? "Replace a rule" : "New rule"}
+        </p>
+        {done && (
+          <Pill tone={status === "confirmed" ? "pass" : "neutral"}>
+            {status === "confirmed" ? (card.kind === "delete" ? "Deleted" : "Saved") : status === "dismissed" ? "Not saved" : "Expired"}
+          </Pill>
+        )}
       </div>
-      <p className="mt-1 text-body font-semibold text-ink">{card.readbacks[choice]}</p>
-      {!done && (
+      {card.kind === "delete" ? (
+        <p className="mt-1 text-body font-semibold text-ink">Delete: {card.oldReadback}?</p>
+      ) : (
+        <>
+          {card.kind === "tighten" && card.oldReadback && (
+            <p className="mt-1 text-xs text-faint">
+              <span className="line-through">{card.oldReadback}</span> →
+            </p>
+          )}
+          <p className="mt-1 text-body font-semibold text-ink">{card.readbacks[choice]}</p>
+        </>
+      )}
+      {!done && card.overlaps?.length ? (
+        <p className="mt-1 text-xs text-muted">Overlaps your rule{card.overlaps.length > 1 ? "s" : ""}: {card.overlaps.map((o) => o.readback).join(" · ")}</p>
+      ) : null}
+      {!done && card.kind !== "delete" && (
         <p className="mt-1 text-xs text-muted">
           Strength: <span className={`font-semibold ${TONE[STRENGTH[choice].tone].text}`}>{LABEL[choice]}</span>
           {card.intent && choice === card.intent.outcome ? <> · set from your words “{card.intent.words}”</> : null}
@@ -451,6 +472,7 @@ function RuleCard({ card, t, api, onChange }: { card: CoachCard; t: Tone; api: C
 
       {!done && (
         <div className="mt-2.5 flex flex-wrap items-center gap-2">
+          {card.kind !== "delete" && (
           <div className="flex gap-1 rounded-lg bg-sunken p-0.5" role="radiogroup" aria-label="What should happen">
             {card.options.map((o) => (
               <button
@@ -464,6 +486,7 @@ function RuleCard({ card, t, api, onChange }: { card: CoachCard; t: Tone; api: C
               </button>
             ))}
           </div>
+          )}
           <span className="ml-auto flex gap-1.5">
             {api.dismiss && (
               <Button size="sm" kind="quiet" disabled={saving} onClick={() => void api.dismiss!(card).then(() => onChange({ status: "dismissed" }))}>
@@ -471,7 +494,7 @@ function RuleCard({ card, t, api, onChange }: { card: CoachCard; t: Tone; api: C
               </Button>
             )}
             <Button size="sm" kind="primary" busy={saving} onClick={() => void confirm()}>
-              Confirm
+              {card.kind === "delete" ? "Confirm delete" : "Confirm"}
             </Button>
           </span>
         </div>

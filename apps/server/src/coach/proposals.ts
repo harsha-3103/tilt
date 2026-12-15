@@ -32,6 +32,19 @@ export function buildCard(raw: unknown, active: readonly Rule[], id: string, int
     return { ok: false, error: i ? `${i.path.join(".") || "input"}: ${i.message}` : "invalid rule" };
   }
   const { replacesRuleId, why, ...draft } = parsed.data;
+
+  // A new rule that overlaps active ones (same fact, same actions). Exactly one that it can provably
+  // tighten: it becomes a replace card (old -> new), so 2x doesn't sit next to 3x. Otherwise the card
+  // lists the overlaps and the coach offers to replace them.
+  let overlaps: { ruleId: string; readback: string }[] | undefined;
+  if (!replacesRuleId) {
+    const same = overlapping(draft, active);
+    if (same.length === 1) {
+      const asReplace = buildCard({ ...(raw as object), replacesRuleId: same[0]!.id }, active, id, intent);
+      if (asReplace.ok) return asReplace;
+    }
+    if (same.length) overlaps = same.map((r) => ({ ruleId: r.id, readback: readback(r) }));
+  }
   const legacy = draft.if.find((c) => FACTS[c.fact].legacy || FACTS[c.fact].hidden);
   if (legacy) return { ok: false, error: `${legacy.fact} is an older fact the coach doesn't offer: use a fact from the catalog` };
 
@@ -68,6 +81,7 @@ export function buildCard(raw: unknown, active: readonly Rule[], id: string, int
       readbacks,
       why,
       ...(intent ? { intent: { outcome: selected, words: intent.words } } : {}),
+      ...(overlaps ? { overlaps } : {}),
     },
   };
 }
@@ -75,3 +89,53 @@ export function buildCard(raw: unknown, active: readonly Rule[], id: string, int
 /** Numbers a card puts on screen (rule values). The honesty guard allows these in the reply. */
 export const cardNumbers = (card: CoachCard): number[] =>
   card.rule.if.flatMap((c) => (typeof c.value === "number" ? [c.value] : []));
+
+/** Active rules that test any of the same facts on any of the same actions (and markets). */
+export function overlapping(draft: Pick<RuleDraft, "if" | "when" | "assets">, active: readonly Rule[]): Rule[] {
+  const facts = new Set(draft.if.map((c) => c.fact));
+  return active.filter(
+    (r) =>
+      r.if.some((c) => facts.has(c.fact)) &&
+      r.when.some((w) => (draft.when as readonly string[]).includes(w)) &&
+      (!r.assets || !draft.assets || r.assets.some((a) => draft.assets!.includes(a))),
+  );
+}
+
+/** What the coach passes to propose_delete: which rule the trader means, in catalog terms. */
+export const DeleteInput = z.object({
+  fact: z.string().min(1),
+  /** The number the trader named ("the 3x rule" -> 3). Optional: "remove my leverage rule". */
+  value: z.union([z.number(), z.string(), z.boolean()]).optional(),
+});
+
+/**
+ * Delete cards for the active rules the trader means. CODE does the matching: rules on that fact;
+ * with a value, those whose condition has that value (if none has it, every rule on the fact, so the
+ * trader picks). One match = one card; several = numbered cards, and the coach asks which.
+ */
+export function buildDeleteCards(raw: unknown, active: readonly Rule[], newId: () => string): { ok: true; cards: CoachCard[] } | { ok: false; error: string } {
+  const parsed = DeleteInput.safeParse(raw);
+  if (!parsed.success) return { ok: false, error: "fact is required" };
+  const { fact, value } = parsed.data;
+  const onFact = active.filter((r) => r.if.some((c) => c.fact === fact));
+  if (!onFact.length) return { ok: false, error: `no active rule tests ${fact}: tell the trader which rules they have` };
+  const exact = value === undefined ? onFact : onFact.filter((r) => r.if.some((c) => c.fact === fact && c.value === value));
+  const matches = exact.length ? exact : onFact;
+  return {
+    ok: true,
+    cards: matches.map((r, i) => ({
+      id: newId(),
+      kind: "delete",
+      replacesRuleId: r.id,
+      oldReadback: readback(r),
+      rule: { when: r.when, if: r.if, then: r.then, traderWords: r.traderWords, ...(r.assets ? { assets: r.assets } : {}) },
+      options: [r.then],
+      selected: r.then,
+      ceiling: r.then,
+      capped: false,
+      readbacks: { [r.then]: readback(r) },
+      why: "",
+      ...(matches.length > 1 ? { number: i + 1 } : {}),
+    })),
+  };
+}
