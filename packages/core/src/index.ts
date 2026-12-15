@@ -3,7 +3,7 @@ export { APP_NAME } from "./name";
 export * from "./action";
 export { decodeTransaction, type DecodedTx, type DecodeOptions, type TxInput } from "./adapters/jupiter/decode";
 export { normalize, type NormalizeOptions, type PositionContext } from "./adapters/jupiter/normalize";
-export { CUSTODIES, PERPS_PROGRAM, identifyPosition, custodyByAddress } from "./adapters/jupiter/markets";
+export { CUSTODIES, PERPS_PROGRAM, identifyPosition, custodyByAddress, paidValueUsd } from "./adapters/jupiter/markets";
 export * from "./adapters/jupiter/accounts";
 export * from "./adapters/jupiter/history";
 export * from "./facts/catalog";

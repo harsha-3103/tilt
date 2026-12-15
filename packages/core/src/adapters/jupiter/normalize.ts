@@ -5,7 +5,7 @@ import { JUPITER_USD_SCALE } from "./units";
 import type { Action, RawInstruction, Side } from "../../action";
 import type { DecodedTx } from "./decode";
 import { triggerKind } from "./accounts";
-import { custodyByAddress, identifyPosition, type PositionKey } from "./markets";
+import { custodyByAddress, identifyPosition, paidValueUsd, type PositionKey } from "./markets";
 
 /** One open position the trader holds, as the extension knows it (mirrored from the server). */
 export interface PositionContext {
@@ -25,6 +25,11 @@ export interface NormalizeOptions {
   positions?: PositionContext[];
   /** USD price per symbol, used only to value non-stablecoin collateral (e.g. SOL). */
   prices?: Record<string, number>;
+  /**
+   * USD price per token MINT (CoinGecko onchain, Solana), the fallback when a paid token has no
+   * symbol price. Missing too = the collateral stays unknown (and the doorway says so).
+   */
+  tokenPrices?: Record<string, number>;
 }
 
 // Jupiter Perps stores USD amounts and prices as integers with 6 decimals: 58_000_000 = $58.
@@ -50,7 +55,9 @@ function positionOf(ix: RawInstruction): PositionKey | undefined {
 }
 
 export function normalize(tx: DecodedTx, opts: NormalizeOptions = {}): Action[] {
-  const { positions, prices = {} } = opts;
+  const { positions, prices = {}, tokenPrices = {} } = opts;
+  /** USD price of one token of this custody: stablecoins are $1, others by symbol, then by mint. */
+  const priceOf = (c: { symbol: string; mint: string; stable: boolean }) => (c.stable ? 1 : prices[c.symbol] ?? tokenPrices[c.mint]);
   const actions: Action[] = [];
 
   const base = (raw: RawInstruction[], key: PositionKey | undefined) => ({
@@ -98,17 +105,32 @@ export function normalize(tx: DecodedTx, opts: NormalizeOptions = {}): Action[] 
         let collateralAmount: number | undefined;
         let collateralUsd: number | undefined;
         if (preSwap) {
-          // Collateral paid in another token (normally USDC) and swapped first.
-          const paid = custodyByAddress(preSwap.accounts.dispensingCustody ?? "");
+          // Collateral paid in another token (normally USDC) and swapped first. The pool RECEIVES
+          // the token the trader pays (receivingCustody) and DISPENSES the position's collateral
+          // token (dispensingCustody). Reading the dispensing side was the 15 Dec bug: USDC amounts
+          // were read as SOL, so leverage was unknown and every leverage rule was skipped.
+          const pp = paramsOf(preSwap);
+          const paid = custodyByAddress(preSwap.accounts.receivingCustody ?? "");
           if (paid) {
             collateralToken = paid.symbol;
-            collateralAmount = tokens(paramsOf(preSwap).amountIn, paid.decimals);
-            if (paid.stable) collateralUsd = collateralAmount;
+            collateralAmount = tokens(pp.amountIn, paid.decimals);
+            const price = priceOf(paid);
+            if (price !== undefined) collateralUsd = collateralAmount * price;
+          } else if (key) {
+            // The paid token's custody sits in a lookup table we can't read: work it out from the
+            // swap's minimum output, which is in the position's collateral token (see paidValueUsd).
+            const outPrice = priceOf(key.collateral);
+            const minOutUsd = outPrice !== undefined ? tokens(pp.minAmountOut, key.collateral.decimals) * outPrice : undefined;
+            const v = minOutUsd !== undefined ? paidValueUsd(Number(pp.amountIn), minOutUsd, priceOf) : undefined;
+            if (v) {
+              collateralToken = v.token;
+              collateralUsd = v.usd;
+            }
           }
         } else if (p.collateralTokenDelta != null && key) {
           collateralToken = key.collateral.symbol;
           collateralAmount = tokens(p.collateralTokenDelta, key.collateral.decimals);
-          const price = key.collateral.stable ? 1 : prices[key.collateral.symbol];
+          const price = priceOf(key.collateral);
           if (price !== undefined) collateralUsd = collateralAmount * price;
         }
         preSwap = undefined;

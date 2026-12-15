@@ -29,6 +29,8 @@ export interface DoorwayContext {
   demo: boolean;
   accountValueUsd?: number;
   prices?: Record<string, number>;
+  /** USD price per token mint (CoinGecko onchain): values collateral paid in a token with no symbol price. */
+  tokenPrices?: Record<string, number>;
   today?: TodaySummary;
   market?: MarketSnapshot;
   /** Open positions. Absent = unknown. */

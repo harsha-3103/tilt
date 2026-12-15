@@ -90,7 +90,7 @@ async function currentContext(): Promise<DoorwayContext> {
   if (now - server.lastSyncAt > MAX_CONTEXT_AGE_MS) {
     // Server unreachable for a while: keep rules and positions, drop the fast-moving numbers,
     // so rules needing them are skipped instead of judged on old prices.
-    ctx = { ...ctx, prices: undefined, market: undefined, accountValueUsd: undefined };
+    ctx = { ...ctx, prices: undefined, tokenPrices: undefined, market: undefined, accountValueUsd: undefined };
   }
   return ctx;
 }

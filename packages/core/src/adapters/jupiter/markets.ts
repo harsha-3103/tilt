@@ -77,3 +77,41 @@ export function identifyPosition(owner: string, position: string): PositionKey |
   }
   return table.get(position);
 }
+
+// ---- which token did the trader pay with? ----
+/** Most a pre-swap's minimum output may sit below what was paid (Jupiter's slippage setting tops out well below this). */
+export const PRE_SWAP_MAX_SLIPPAGE = 0.2;
+/** Candidates that fit must agree on the USD paid within this, or we say "unknown". */
+const AGREE = 0.01;
+
+/**
+ * The USD value of what the trader paid into a pre-swap, when the paid token's custody account is
+ * hidden in a lookup table the doorway can't read (Jupiter does this for USDC-paid opens).
+ *
+ * The pre-swap's minAmountOut is in the position's collateral token, which we DO know (from the
+ * position address), so `minOutUsd` is a floor on the value paid: amountIn, valued as the right
+ * token, lands between minOutUsd and minOutUsd / (1 - max slippage). We try every pool token;
+ * wrong ones miss by orders of magnitude (different decimals or prices). If every token that fits
+ * gives the same USD value (USDC, USDT and JUPUSD all do), that's the answer. Otherwise: undefined.
+ */
+export function paidValueUsd(
+  amountIn: number,
+  minOutUsd: number,
+  priceOf: (c: Custody) => number | undefined,
+  candidates: readonly Custody[] = CUSTODIES,
+): { usd: number; token: string } | undefined {
+  if (!(amountIn > 0) || !(minOutUsd > 0)) return undefined;
+  const fits: { usd: number; token: string }[] = [];
+  for (const c of candidates) {
+    const price = priceOf(c);
+    if (price === undefined) continue;
+    const usd = (amountIn / 10 ** c.decimals) * price;
+    if (usd >= minOutUsd * (1 - AGREE) && usd <= minOutUsd / (1 - PRE_SWAP_MAX_SLIPPAGE)) fits.push({ usd, token: c.symbol });
+  }
+  if (!fits.length) return undefined;
+  const lo = Math.min(...fits.map((f) => f.usd));
+  const hi = Math.max(...fits.map((f) => f.usd));
+  if (hi - lo > lo * AGREE) return undefined;
+  const tokens = [...new Set(fits.map((f) => f.token))];
+  return { usd: lo, token: tokens.length === 1 ? tokens[0]! : tokens.join("/") };
+}

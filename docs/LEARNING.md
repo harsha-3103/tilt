@@ -523,3 +523,13 @@ Read first: `doRefresh` and `status` in `apps/extension/entrypoints/background.t
 **Read first.** `placeLabel` and `exitVerdict`.
 
 **Change it yourself.** The gap between labels and the line is `LABEL_GAP` (6) in `ReplayChart.tsx`; the room above and below the price range is the `0.2` in `padY`.
+
+## Rules-critical 1: leverage on opens paid in USDC
+
+**What was wrong (15 Dec).** When you open a SOL long paying in USDC, Jupiter sends three instructions: `setTokenLedger`, `instantIncreasePositionPreSwap` (USDC → SOL inside the pool), `instantIncreasePosition`. The custody accounts that say which token you paid are kept in an address lookup table, which the doorway can't read without a network call. So the collateral came out unknown, leverage was unknown, and every leverage rule was skipped without a word. Your real 11.8x open went through a 2x block rule that way.
+
+**How it works now.** `paidValueUsd` in `packages/core/src/adapters/jupiter/markets.ts`. The pre-swap carries `amountIn` (what you paid, in an unknown token) and `minAmountOut` (the least it may give back, in the position's collateral token, which we DO know from the position address). `minAmountOut × price` is a floor on what you paid. We value `amountIn` as each pool token in turn: the right one lands just above the floor (within 20% slippage), the wrong ones miss by 100x or more (different decimals or price). If all the tokens that fit agree on the dollar value (USDC, USDT and JUPUSD always do), that's the collateral; otherwise it stays unknown. Prices come from the synced context: by symbol, else by mint from CoinGecko onchain (`tokenPrices` in `/v1/context`, only fetched for pool tokens with no symbol price).
+
+**Read first.** `packages/core/test/preswap.test.ts` (your two real trades from 15 Dec), then the `instantIncreasePosition` case in `normalize.ts`.
+
+**Change it yourself.** `PRE_SWAP_MAX_SLIPPAGE` (0.2) is how far below the paid value the minimum output may sit before a token stops counting as a fit.
