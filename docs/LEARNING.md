@@ -356,3 +356,13 @@ The coach has a third tool, `show_replay {episodeId}`. It can attach ONE past tr
 
 Read first: the `show_replay` branch in `apps/server/src/coach/coach.ts`, then `replayProblems` in `packages/core/src/engine/trade-replay.ts`.
 Try it: in `apps/extension/lib/demo-page/history.ts`, sort the T1 examples newest first instead of by biggest loss, then regenerate the demo data. The test "the coach's T1 examples are the consistent rest" fails and shows the new order.
+
+### When the background syncs (and why the popup could sit on "…")
+
+Reloading the extension empties `storage.session`, where the background keeps the last `/v1/context` answer. The Status tab only reads that cache. Before this fix, a fresh worker waited for the 1-minute alarm or a jup.ag tab before syncing. A failed first sync left no message, because the error was stored on the cache and there wasn't one yet. Every worker start also re-created the alarm, which restarts its clock.
+
+Now the background syncs when the worker starts, and again when the popup asks for status with nothing fresh. A failed sync stores its reason on its own (`syncError`), so the popup shows "Last sync failed: …". The alarm is only created when it's missing.
+
+The sync needs only `/v1/context`. Newer endpoints (the coach, `/v1/record/*`) are called by their own tab when it's opened, so an older server without them can't stop rules or market data from syncing. `apps/extension/test/background-sync.test.ts` runs the real background against such a server.
+
+Read first: `doRefresh` and `status` in `apps/extension/entrypoints/background.ts`.
