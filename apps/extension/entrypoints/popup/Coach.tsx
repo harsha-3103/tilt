@@ -26,8 +26,8 @@ export function Coach() {
         try {
           await ask({ kind: "confirm", id: card.id, outcome });
           return { ok: true, note: "Saved. It protects your next trade." };
-        } catch (e) {
-          return { ok: false, error: `Not saved: ${e instanceof Error ? e.message : "try again"}` };
+        } catch {
+          return { ok: false, error: "Not saved. Try again in a moment." };
         }
       },
       dismiss: async (card) => {

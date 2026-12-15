@@ -8,7 +8,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { COACH_RESTING, type CoachCard, type CoachMessage, type CoachTurn } from "@tilt/core/coach-types";
+import { COACH_CHIPS, COACH_RESTING, type CoachCard, type CoachMessage, type CoachTurn } from "@tilt/core/coach-types";
 import { backtestRule, type PastTrade, type ReplayChart } from "@tilt/core";
 import { DEMO_PAGE_RULES } from "@tilt/core/demo-rules";
 import HISTORY from "@tilt/core/demo/history.json";
@@ -38,7 +38,7 @@ const CARD: CoachCard = {
   backtest: backtestRule(cooldown, HISTORY.trades as PastTrade[], { marketSource: "synthetic" }),
 };
 const PAST: CoachMessage[] = [
-  { role: "user", text: "Why does Tilt flag my cooldown?", cards: [], at: 1 },
+  { role: "user", text: COACH_CHIPS[1]!, cards: [], at: 1 },
   { role: "coach", text: "Here is your clearest example.", cards: [], replay: REPLAY, at: 2 },
   { role: "coach", text: "A rule for it:", cards: [CARD], at: 3 },
 ];

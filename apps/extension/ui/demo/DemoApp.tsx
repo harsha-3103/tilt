@@ -152,7 +152,7 @@ export function DemoApp({ weatherUrl, coachUrl }: { weatherUrl: string; coachUrl
             <div>
               <h1 className="max-w-3xl text-3xl font-semibold leading-tight tracking-tight text-zinc-50 sm:text-4xl">{DEMO_HERO}</h1>
               <p className="mt-3 max-w-2xl text-base text-zinc-400">
-                A made-up trader, the real checker from the extension. Click below and watch the trade get paused before a wallet would ever open.
+                A made-up trader, the same checks as the extension. Click below and watch the trade get paused before a wallet would ever open.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
@@ -169,7 +169,7 @@ export function DemoApp({ weatherUrl, coachUrl }: { weatherUrl: string; coachUrl
             <MarketStrip market={market} />
           </header>
 
-          <Section id="try" step={1} title="Try a trade" sub="Each one builds a real Jupiter Perps transaction and runs it through the checker. The badge shows what will happen.">
+          <Section id="try" step={1} title="Try a trade" sub={`Each one builds a real Jupiter Perps trade and checks it exactly as ${APP_NAME} does on jup.ag. The badge shows what will happen.`}>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {SCENARIOS.map((s) => (
                 <ScenarioButton key={s.id} s={s} disabled={!market} onClick={() => runScenarioCard(s)} />

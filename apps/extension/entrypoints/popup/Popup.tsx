@@ -18,6 +18,8 @@ import { POPUP_POLL_MS } from "../../lib/config";
 
 /** The Status tab in Demo mode, in place of "Active rules" and "Synced". */
 export const DEMO_STATUS = "Demo mode: using made-up data, not synced";
+/** A sync failed. Calm: the rules already on this computer keep working. */
+export const SYNC_FAILED = "Couldn't sync just now. Your saved rules still protect you; it tries again every minute.";
 
 const ask = (msg: RuntimeMessage) => browser.runtime.sendMessage(msg) as Promise<Status>;
 const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
@@ -102,8 +104,9 @@ export function Popup() {
                 <Row label="Active rules" value={status.activeRules === undefined ? undefined : String(status.activeRules)} />
                 <Row label="Synced" value={status.lastSyncAt ? ago(status.lastSyncAt) : undefined} />
                 {status.error && (
-                  <p role="alert" className="mt-2 rounded-md bg-red-50 px-2 py-1.5 text-xs text-red-700 dark:bg-red-500/10 dark:text-red-300">
-                    Couldn't sync: {status.error}. Your saved rules still protect you; it tries again every minute.
+                  // The technical reason is in the tooltip; the words stay plain.
+                  <p role="alert" title={status.error} className="mt-2 rounded-md bg-red-50 px-2 py-1.5 text-xs text-red-700 dark:bg-red-500/10 dark:text-red-300">
+                    {SYNC_FAILED}
                   </p>
                 )}
                 {status.activeRules === 0 && (

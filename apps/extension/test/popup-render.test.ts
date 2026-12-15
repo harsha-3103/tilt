@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const sendMessage = vi.fn();
 vi.mock("wxt/browser", () => ({ browser: { runtime: { sendMessage: (m: unknown) => sendMessage(m), getURL: (p: string) => p }, tabs: { create: () => {} } } }));
-const { Popup } = await import("../entrypoints/popup/Popup");
+const { Popup, SYNC_FAILED } = await import("../entrypoints/popup/Popup");
 const { NO_RULES, UNREACHABLE } = await import("../entrypoints/popup/Record");
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -68,8 +68,8 @@ describe("popup states", () => {
     sendMessage.mockResolvedValue({ wallet: WALLET, demo: false, activeRules: 2, lastSyncAt: Date.now() - 300_000, error: "server answered 502" });
     await render();
     const alert = host.querySelector("[role=alert]")!;
-    expect(alert.textContent).toContain("Couldn't sync: server answered 502.");
-    expect(alert.textContent).toContain("Your saved rules still protect you");
+    expect(alert.textContent).toBe(SYNC_FAILED);
+    expect(alert.getAttribute("title")).toBe("server answered 502"); // the detail, on hover only
   });
 
   it("tabs are labelled for screen readers", async () => {

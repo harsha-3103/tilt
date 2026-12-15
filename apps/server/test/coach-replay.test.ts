@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { engine, recordTrades, replayProblems, REPLAY_SYNTHETIC, type CoachMessage, type CoachTurn } from "@tilt/core";
+import { COACH_CHIPS } from "@tilt/core/coach-types";
 import DEMO from "@tilt/core/demo/findings.json";
 import DEMO_PAST from "@tilt/core/demo/history.json";
 import { contextOf, type WalletInput } from "../../../packages/core/test/helpers/engine";
@@ -29,7 +30,7 @@ describe("demo coach: show_replay", () => {
   const demo = async (steps: Step[]) => {
     const model = new FakeModel(steps);
     const t = await testApp(undefined, { coach: { model } });
-    const turn = (await (await post(t.app, DEMO_COACH_PATH, { text: "Why does Tilt flag my cooldown?" })).json()) as CoachTurn;
+    const turn = (await (await post(t.app, DEMO_COACH_PATH, { text: COACH_CHIPS[1] })).json()) as CoachTurn;
     return { turn, model };
   };
 

@@ -4,6 +4,7 @@ import type { Outcome, Rule } from "./rules/schema";
 import type { Backtest } from "./rules/backtest";
 import type { ReplayChart } from "./engine/trade-replay";
 import { STARTER_LIMITS } from "./limits";
+import { APP_NAME } from "./name";
 
 export type { Outcome };
 
@@ -77,7 +78,7 @@ export type StarterAnswers = Partial<Record<StarterKey, string | number>>;
 /** Suggested-question chips (demo page and popup). */
 export const COACH_CHIPS = [
   "Explain my record",
-  "Why does Tilt flag my cooldown?",
+  `Why does ${APP_NAME} flag my cooldown?`,
   "Make me a rule: no new trade within 15 minutes of a loss",
   "Block me above 10x leverage",
   "Stop me trading on Fridays",
