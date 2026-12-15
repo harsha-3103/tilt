@@ -493,3 +493,15 @@ Read first: `doRefresh` and `status` in `apps/extension/entrypoints/background.t
 **Read first.** `Ideas` and `RuleCard` in `apps/extension/ui/coach/CoachChat.tsx`.
 
 **Change it yourself.** Edit `COACH_IDEAS` to change the four questions (the product name comes from APP_NAME).
+
+## The demo page: a scenario library (ui-v2, item 5)
+
+**What it does.** "Try a trade" is now a library with five shelves: **Revenge & tilt**, **Risk & size**, **Stops**, **Market conditions**, **Exits (always allowed)**. There are 11 real-life scenarios, and each shows its outcome badge before you click. Four are new: *third trade after 2 losses today*, *3x your usual size*, *chase a fast pump*, *open in high volatility and extreme fear*. The page now follows your light/dark setting like the rest of the app (the cards on it stay dark), uses the same tokens with fewer borders, and the coach box starts at half the screen and grows with the conversation.
+
+**How data flows.** Same as before: each scenario builds a REAL Jupiter transaction (from the bundled fixtures, amounts patched) and runs it through the same `decide()` the doorway uses. The new ones change only the made-up account around the trade (`DemoSetup` in `lib/demo-page/scenarios.ts` gained `today`, `previousOpenings`, `sol60mAgo`, `solWeather`), and each has a demo-only rule in `DEMO_SCENARIO_RULES` (`packages/core/demo/rules.ts`), kept apart from the demo trader's six so the demo coach is unchanged.
+
+**Not in yet.** "Cancel your only stop" and "partial close" need transaction fixtures the demo doesn't bundle yet (`packages/core/demo/txs.json` has open, move-stop, set-stop and close).
+
+**Read first.** `SCENARIOS` in `lib/demo-page/scenarios.ts`, then `Library` in `ui/demo/DemoApp.tsx`.
+
+**Change it yourself.** Add a scenario: copy one entry in `SCENARIOS`, give it a `category`, and run `pnpm test`. The demo-page test checks every scenario gives its `expected` badge through the real checker.

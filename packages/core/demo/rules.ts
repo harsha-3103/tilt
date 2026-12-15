@@ -48,3 +48,41 @@ export const DEMO_PAGE_RULES: Rule[] = [
     traderWords: "I don't add to a trade that's going against me.",
   },
 ].map((r) => RuleSchema.parse({ ...r, createdAt: T, updatedAt: T }));
+
+/**
+ * Extra rules for the demo page's scenario library only (DEMO DATA). Kept out of DEMO_PAGE_RULES so the
+ * demo coach and its record stay exactly as before; the scenarios check against both lists.
+ */
+export const DEMO_SCENARIO_RULES: Rule[] = [
+  {
+    id: "demo-day-loss-3pct",
+    when: ["open", "add"],
+    if: [{ fact: "day_loss_pct", op: ">", value: 3 }],
+    then: "pause",
+    traderWords: "After a bad day I stop. Two losses and I'm trading angry.",
+  },
+  {
+    id: "demo-size-3x",
+    when: ["open"],
+    if: [{ fact: "size_ratio", op: ">", value: 3 }],
+    then: "pause",
+    traderWords: "When I go 3x my usual size, I'm not trading my plan.",
+  },
+  {
+    id: "demo-no-chasing",
+    when: ["open", "add"],
+    if: [{ fact: "chase_z", op: ">", value: 3 }],
+    then: "pause",
+    traderWords: "If it already ripped, I missed it. I don't chase.",
+  },
+  {
+    id: "demo-calm-markets",
+    when: ["open"],
+    if: [
+      { fact: "volatility", op: "=", value: "high" },
+      { fact: "mood", op: "=", value: "extreme_fear" },
+    ],
+    then: "pause",
+    traderWords: "Wild market plus panic: I wait for it to settle.",
+  },
+].map((r) => RuleSchema.parse({ ...r, createdAt: T, updatedAt: T }));

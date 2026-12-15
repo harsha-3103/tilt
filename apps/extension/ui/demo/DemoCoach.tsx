@@ -30,9 +30,9 @@ export function DemoCoach({ coachUrl }: { coachUrl: string }) {
     [coachUrl],
   );
   return (
-    <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
-      <p className="mb-3 text-xs font-medium text-zinc-400">{DEMO_COACH_LABEL}</p>
-      <CoachChat api={api} chips={COACH_IDEAS} tone="demo" heightClass="h-96" />
+    <div className="rounded-xl border border-line bg-surface p-4">
+      <p className="mb-3 text-xs font-medium text-faint">{DEMO_COACH_LABEL}</p>
+      <CoachChat api={api} chips={COACH_IDEAS} tone="demo" heightClass="min-h-[45vh] max-h-[80vh]" />
     </div>
   );
 }
