@@ -79,7 +79,15 @@ export const STARTER_QUESTIONS = [
 export type StarterKey = (typeof STARTER_QUESTIONS)[number]["key"];
 export type StarterAnswers = Partial<Record<StarterKey, string | number>>;
 
-/** Suggested-question chips (demo page and popup). */
+/** The coach's "Ideas" drop-up (popup, side panel, demo): a mix for new and experienced traders. */
+export const COACH_IDEAS = [
+  "Explain my record",
+  "What should my first rules be?",
+  `Why does ${APP_NAME} flag my cooldown?`,
+  "Show my worst trade",
+] as const;
+
+/** Suggested questions used by tests and the demo coach's scripted turns. */
 export const COACH_CHIPS = [
   "Explain my record",
   `Why does ${APP_NAME} flag my cooldown?`,

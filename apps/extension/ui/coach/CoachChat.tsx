@@ -6,12 +6,13 @@
 // Look: like the big chat apps. Coach replies are plain full-width text (no bubble) with a small mark;
 // the trader's messages are a quiet pill on the right.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { COACH_CHIPS, COACH_RESTING, STARTER_QUESTIONS, type CoachCard, type CoachMessage, type CoachTurn, type Outcome, type StarterAnswers } from "@tilt/core/coach-types";
+import { COACH_RESTING, STARTER_QUESTIONS, type CoachCard, type CoachMessage, type CoachTurn, type Outcome, type StarterAnswers } from "@tilt/core/coach-types";
 import { COINGECKO_CREDIT } from "../cards";
 import { Mark } from "../brand";
 import { BacktestView } from "../record/BacktestView";
 import { ReplayChart } from "../record/ReplayChart";
 import { Markdown, revealFor } from "./markdown";
+import { Button, Collapse, Chevron, Pill, STRENGTH, TONE } from "../kit";
 import { BlockView } from "./Blocks";
 import { StarterPack, type StarterAdd } from "./StarterPack";
 
@@ -56,15 +57,6 @@ const STAGE_MS = 2600;
 const BLOCK_STAGGER_MS = 120;
 const wantsRule = (text: string) => /\b(rule|block|pause|remind|stop me|make me|limit|cooldown)\b/i.test(text);
 
-/** Two follow-up chips that fit the last reply, from a fixed list (no extra server call). */
-export function followUps(messages: CoachMessage[]): string[] {
-  const last = messages[messages.length - 1];
-  if (!last || last.role !== "coach" || last.text === COACH_RESTING) return [];
-  const asked = new Set(messages.filter((m) => m.role === "user").map((m) => m.text));
-  const pool = last.cards.length > 0 ? [COACH_CHIPS[0], COACH_CHIPS[3], COACH_CHIPS[4]] : last.blocks?.length ? [COACH_CHIPS[1], COACH_CHIPS[3], COACH_CHIPS[2]] : last.replay ? ["Make me a rule for that", COACH_CHIPS[0], COACH_CHIPS[2]] : [COACH_CHIPS[1], COACH_CHIPS[2], COACH_CHIPS[0]];
-  return pool.filter((c) => !asked.has(c)).slice(0, 2);
-}
-
 /** Honours the system "reduce motion" setting, and follows it if it changes. */
 function useReducedMotion(): boolean {
   const query = () => (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")) || undefined;
@@ -77,6 +69,59 @@ function useReducedMotion(): boolean {
     return () => q.removeEventListener("change", on);
   }, []);
   return reduced;
+}
+
+/** The "Ideas" drop-up beside the input: a few good questions, one tap to ask. Escape or a click outside closes it. */
+function Ideas({ ideas, disabled, onPick, onStarter }: { ideas: readonly string[]; disabled: boolean; onPick: (q: string) => void; onStarter?: () => void }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("pointerdown", outside);
+    window.addEventListener("keydown", esc);
+    return () => {
+      window.removeEventListener("pointerdown", outside);
+      window.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+  if (!ideas.length && !onStarter) return null;
+  const pick = (f: () => void) => () => {
+    setOpen(false);
+    f();
+  };
+  return (
+    <div ref={box} className="relative shrink-0">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        disabled={disabled}
+        onClick={() => setOpen(!open)}
+        className="flex h-9 items-center gap-1 rounded-full border border-line-strong bg-surface px-3 text-xs font-semibold text-muted transition duration-150 hover:bg-sunken hover:text-ink active:scale-95 disabled:opacity-40 motion-reduce:active:scale-100"
+      >
+        <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden="true">
+          <path d="M8 1.75a4.25 4.25 0 0 0-2.5 7.7V11h5V9.45A4.25 4.25 0 0 0 8 1.75zM6 13h4M6.75 14.75h2.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        Ideas
+      </button>
+      {open && (
+        <div role="menu" className="tilt-enter absolute bottom-11 left-0 z-20 w-64 rounded-xl border border-line bg-raised p-1 shadow-float">
+          {ideas.map((q) => (
+            <button key={q} type="button" role="menuitem" onClick={pick(() => onPick(q))} className="block w-full rounded-lg px-3 py-2 text-left text-body text-ink hover:bg-sunken">
+              {q}
+            </button>
+          ))}
+          {onStarter && (
+            <button type="button" role="menuitem" onClick={pick(onStarter)} className="block w-full rounded-lg border-t border-line px-3 py-2 text-left text-body text-muted hover:bg-sunken">
+              New here? Starter plan
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function CoachChat({
@@ -192,9 +237,7 @@ export function CoachChat({
       })),
     );
 
-  // Starter chips only on an empty chat; after a reply, up to two that fit it.
   const empty = loaded && messages.length === 0;
-  const shownChips = busy || !loaded ? [] : empty ? chips : followUps(messages);
 
   return (
     <div className="flex flex-col gap-2 text-sm">
@@ -247,20 +290,6 @@ export function CoachChat({
         />
       ) : (
         <>
-          {(shownChips.length > 0 || (empty && api.starter)) && (
-            <div className="flex flex-wrap gap-1">
-              {shownChips.map((c) => (
-                <button key={c} disabled={busy} onClick={() => ask(c)} className={`rounded-full border px-2.5 py-1 text-xs disabled:opacity-40 ${t.chip}`}>
-                  {c}
-                </button>
-              ))}
-              {empty && api.starter && (
-                <button disabled={busy} onClick={() => setShowStarter(true)} className={`rounded-full border px-2.5 py-1 text-xs disabled:opacity-40 ${t.chip}`}>
-                  New here? Starter plan
-                </button>
-              )}
-            </div>
-          )}
           <form
             className="flex items-end gap-1.5"
             onSubmit={(e) => {
@@ -268,6 +297,12 @@ export function CoachChat({
               ask(text);
             }}
           >
+            <Ideas
+              ideas={chips}
+              disabled={busy}
+              onPick={ask}
+              {...(api.starter ? { onStarter: () => setShowStarter(true) } : {})}
+            />
             <textarea
               ref={field}
               rows={1}
@@ -380,11 +415,15 @@ function Thinking({ t, rule, reduced }: { t: Tone; rule: boolean; reduced: boole
   );
 }
 
-/** One proposed rule: old → new in code-written sentences, the outcome choice (weakest pre-selected), Confirm. */
+/**
+ * One proposed rule, short by default: ONE sentence (code-written readback for the chosen strength), the
+ * strength picker, Confirm. "Details" opens the before/after, the why and the backtest.
+ */
 function RuleCard({ card, t, api, onChange }: { card: CoachCard; t: Tone; api: CoachApi; onChange: (p: Partial<CoachCard>) => void }) {
   const [choice, setChoice] = useState<Outcome>(card.selected);
   const [note, setNote] = useState<string>();
   const [saving, setSaving] = useState(false);
+  const [details, setDetails] = useState(false);
   const status = card.status ?? "pending";
   const done = status !== "pending";
 
@@ -398,53 +437,61 @@ function RuleCard({ card, t, api, onChange }: { card: CoachCard; t: Tone; api: C
 
   return (
     <div className={`w-full rounded-xl border p-3 ${t.card}`}>
-      <p className={`text-[11px] font-semibold uppercase tracking-wide ${t.muted}`}>{card.kind === "tighten" ? "Make a rule stricter" : "New rule"}</p>
-      <p className="mt-1">
-        <span className={t.muted}>Before: </span>
-        {card.oldReadback ?? "no rule"}
-      </p>
-      <p className="mt-0.5">
-        <span className={t.muted}>After: </span>
-        <span className="font-medium">{card.readbacks[choice]}</span>
-      </p>
-      {card.why && <p className={`mt-1 text-xs ${t.muted}`}>{card.why}</p>}
-      {card.backtest && <BacktestView backtest={card.backtest} muted={t.muted} />}
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[11px] font-semibold text-faint">{card.kind === "tighten" ? "Make a rule stricter" : "New rule"}</p>
+        {done && <Pill tone={status === "confirmed" ? "pass" : "neutral"}>{status === "confirmed" ? "Saved" : status === "dismissed" ? "Not saved" : "Expired"}</Pill>}
+      </div>
+      <p className="mt-1 text-body font-semibold text-ink">{card.readbacks[choice]}</p>
 
       {!done && (
-        <>
-          <div className="mt-2 flex gap-1" role="radiogroup" aria-label="What should happen">
+        <div className="mt-2.5 flex flex-wrap items-center gap-2">
+          <div className="flex gap-1 rounded-lg bg-sunken p-0.5" role="radiogroup" aria-label="What should happen">
             {card.options.map((o) => (
               <button
                 key={o}
                 role="radio"
                 aria-checked={choice === o}
                 onClick={() => setChoice(o)}
-                className={`rounded-lg border px-2 py-1 text-xs ${choice === o ? t.primary : t.chip}`}
+                className={`rounded-md px-2.5 py-1 text-xs font-semibold transition duration-150 ${choice === o ? `bg-surface shadow-soft ring-1 ring-line ${TONE[STRENGTH[o].tone].text}` : "text-faint hover:text-ink"}`}
               >
                 {LABEL[o]}
               </button>
             ))}
           </div>
-          {card.capped && <p className={`mt-1 text-xs ${t.muted}`}>Market data can only pause you, never block: this card stops at {LABEL[card.ceiling].toLowerCase()}.</p>}
-          <div className="mt-2 flex gap-2">
-            <button disabled={saving} onClick={() => void confirm()} className={`rounded-lg px-3 py-1 text-xs font-medium disabled:opacity-40 ${t.primary}`}>
-              {saving ? "Saving…" : "Confirm"}
-            </button>
+          <span className="ml-auto flex gap-1.5">
             {api.dismiss && (
-              <button
-                disabled={saving}
-                onClick={() => void api.dismiss!(card).then(() => onChange({ status: "dismissed" }))}
-                className={`rounded-lg border px-3 py-1 text-xs ${t.chip}`}
-              >
+              <Button size="sm" kind="quiet" disabled={saving} onClick={() => void api.dismiss!(card).then(() => onChange({ status: "dismissed" }))}>
                 Not now
-              </button>
+              </Button>
             )}
-          </div>
-        </>
+            <Button size="sm" kind="primary" busy={saving} onClick={() => void confirm()}>
+              Confirm
+            </Button>
+          </span>
+        </div>
       )}
-      {(note || done) && (
-        <p className={`mt-2 text-xs font-medium ${t.muted}`}>{note ?? (status === "confirmed" ? "Saved." : status === "dismissed" ? "Not saved." : "Expired: ask the coach again.")}</p>
-      )}
+      {card.capped && !done && <p className="mt-1.5 text-xs text-faint">Market data can only pause you, never block: this card stops at {LABEL[card.ceiling].toLowerCase()}.</p>}
+      {note && <p className="mt-2 text-xs font-semibold text-muted">{note}</p>}
+      {!note && status === "expired" && <p className="mt-2 text-xs text-muted">Expired: ask the coach again.</p>}
+
+      <button type="button" aria-expanded={details} onClick={() => setDetails(!details)} className="mt-2 flex items-center gap-1 text-xs font-semibold text-faint hover:text-ink">
+        Details
+        <Chevron open={details} />
+      </button>
+      <Collapse open={details}>
+        <div className="pt-1.5 text-xs">
+          <p>
+            <span className="text-faint">Before: </span>
+            {card.oldReadback ?? "no rule"}
+          </p>
+          <p className="mt-0.5">
+            <span className="text-faint">After: </span>
+            {card.readbacks[choice]}
+          </p>
+          {card.why && <p className="mt-1 text-muted">{card.why}</p>}
+          {card.backtest && <BacktestView backtest={card.backtest} />}
+        </div>
+      </Collapse>
     </div>
   );
 }

@@ -75,7 +75,17 @@ function answer(m: { type: string; call?: { kind: string; id?: string } }): unkn
     const c = m.call!;
     if (c.kind === "history") return { ok: true, data: { messages: [] } };
     if (c.kind === "starter-pack") return { ok: true, data: { cards: [] } };
-    return { ok: true, data: { reply: "Preview: the coach isn't connected here.", cards: [], resting: true } };
+    if (c.kind === "send") {
+      const rule = (DEMO_PAGE_RULES as Rule[])[0]!;
+      const card = {
+        id: "preview-card", kind: "new", rule, options: ["remind", "pause", "block"], selected: "remind", ceiling: "block", capped: false,
+        readbacks: { remind: "Remind me if I open within 15 minutes of a losing close.", pause: "Pause me if I open within 15 minutes of a losing close.", block: "Block me if I open within 15 minutes of a losing close." },
+        why: "13 of your 17 quick re-entries ended in a severe loss.",
+        backtest: backtestRule(rule, HISTORY.trades as never),
+      };
+      return new Promise((res) => setTimeout(() => res({ ok: true, data: { reply: "Your quick re-entries after a loss stand out. A short **cooldown** would have skipped most of them.", cards: [card] } }), 600));
+    }
+    return { ok: true, data: {} };
   }
   return { demo: false };
 }

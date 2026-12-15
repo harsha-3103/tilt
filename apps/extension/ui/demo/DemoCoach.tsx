@@ -1,7 +1,7 @@
 // The coach on the demo page: the made-up trader, no sign-in. It calls our server's public demo
 // endpoint (rate-limited); the server holds the AI key, never this page. Confirm saves nothing.
 import { useMemo } from "react";
-import { COACH_CHIPS, COACH_RESTING, type CoachTurn } from "@tilt/core/coach-types";
+import { COACH_IDEAS, COACH_RESTING, type CoachTurn } from "@tilt/core/coach-types";
 import { CoachChat, type CoachApi } from "../coach/CoachChat";
 import { DEMO_COACH_TIMEOUT_MS } from "../../lib/config";
 
@@ -32,7 +32,7 @@ export function DemoCoach({ coachUrl }: { coachUrl: string }) {
   return (
     <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
       <p className="mb-3 text-xs font-medium text-zinc-400">{DEMO_COACH_LABEL}</p>
-      <CoachChat api={api} chips={COACH_CHIPS} tone="demo" heightClass="h-96" />
+      <CoachChat api={api} chips={COACH_IDEAS} tone="demo" heightClass="h-96" />
     </div>
   );
 }

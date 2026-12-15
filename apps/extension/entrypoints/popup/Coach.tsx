@@ -3,7 +3,7 @@
 // Every call goes popup -> background (adds the session token) -> our server -> the AI.
 import { useMemo } from "react";
 import { browser } from "wxt/browser";
-import { COACH_CHIPS, COACH_RESTING, type CoachCard, type CoachMessage, type CoachTurn } from "@tilt/core/coach-types";
+import { COACH_IDEAS, COACH_RESTING, type CoachCard, type CoachMessage, type CoachTurn } from "@tilt/core/coach-types";
 import type { CoachAnswer, CoachCall, RuntimeMessage } from "../../lib/messages";
 import { CoachChat, type CoachApi } from "../../ui/coach/CoachChat";
 import type { StarterAdd } from "../../ui/coach/StarterPack";
@@ -58,5 +58,5 @@ export function Coach({ openStarter = false }: { openStarter?: boolean }) {
     }),
     [],
   );
-  return <CoachChat api={api} chips={COACH_CHIPS.slice(0, 4)} heightClass={height} openStarter={openStarter} />;
+  return <CoachChat api={api} chips={COACH_IDEAS} heightClass={height} openStarter={openStarter} />;
 }

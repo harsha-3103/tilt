@@ -483,3 +483,13 @@ Read first: `doRefresh` and `status` in `apps/extension/entrypoints/background.t
 **Read first.** `apps/extension/entrypoints/popup/Record.tsx`, then `ui/record/Sparkline.tsx`.
 
 **Change it yourself.** Rename a title in `TITLE` in `lib/rule-title.ts` (the test lists the demo rules' titles). To widen the sparkline, change `W` in Sparkline.tsx.
+
+## Coach: Ideas, and shorter rule cards (ui-v2, item 4)
+
+**What it does.** The suggestion chips are gone from the chat. A small **Ideas** button beside the input opens four questions (`COACH_IDEAS` in `packages/core/src/coach-types.ts`: "Explain my record", "What should my first rules be?", "Why does Tilt flag my cooldown?", "Show my worst trade"), plus "New here? Starter plan" when it's available. A rule card from the coach is now one sentence, a Remind / Pause / Block picker, and Confirm (Not now beside it). **Details** opens the before/after, the coach's one-line why and the backtest.
+
+**How data flows.** Unchanged: the sentence is still `readback()` from code for the strength you pick, and nothing is saved until Confirm.
+
+**Read first.** `Ideas` and `RuleCard` in `apps/extension/ui/coach/CoachChat.tsx`.
+
+**Change it yourself.** Edit `COACH_IDEAS` to change the four questions (the product name comes from APP_NAME).
