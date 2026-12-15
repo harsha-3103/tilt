@@ -153,6 +153,21 @@ describe("popup Status tab", () => {
     expect(host.textContent).not.toContain("Synced");
   });
 
+  it("in Demo mode: the market rows show the live prices and freshness from /v1/weather, not 'never'", async () => {
+    const at = Date.now() - 20 * 60_000;
+    const f = { updatedAt: at, source: "CoinGecko", status: "usable", parts: { price: { at, limitMs: 10_800_000, ok: true }, weather: { at, limitMs: 10_800_000, ok: true } } };
+    sendMessage.mockResolvedValue({ wallet: "So11111111111111111111111111111111111111112", demo: true, freshness: { SOL: f, ETH: f, BTC: f }, prices: { SOL: 151.25, ETH: 3010.5, BTC: 97000 } });
+    await act(async () => root.render(createElement(Popup)));
+    await act(async () => new Promise((r) => setTimeout(r, 10)));
+    const text = host.textContent!;
+    expect(text).toContain("$151.25");
+    expect(text).toMatch(/\$3,010\.5/);
+    expect(text).toMatch(/\$97,000/);
+    expect(text).toContain("20 min ago");
+    expect(text).not.toContain("never");
+    expect(text).toContain(DEMO_STATUS);
+  });
+
   it("not in Demo mode: the rows as before", async () => {
     sendMessage.mockResolvedValue({ wallet: "So11111111111111111111111111111111111111112", demo: false, activeRules: 3, lastSyncAt: Date.now() });
     await act(async () => root.render(createElement(Popup)));

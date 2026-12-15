@@ -70,7 +70,7 @@ export function Popup() {
               {status.error && <p className="mt-2 text-xs text-red-600 dark:text-red-400">Last sync failed: {status.error}</p>}
             </>
           )}
-          <Freshness freshness={status.freshness} />
+          <Freshness freshness={status.freshness} prices={status.prices} />
           <Facts />
           <button
             onClick={() => void ask({ type: "sign-out" }).then(setStatus)}
@@ -149,7 +149,8 @@ function Row({ label, value }: { label: string; value: string }) {
 }
 
 /** Per asset: last updated, source, and usable ✓ / stale ⚠ / unavailable ✗ (the server's staleness limits). */
-function Freshness({ freshness }: { freshness?: Record<string, AssetFreshness> }) {
+/** Demo mode passes `prices` (public /v1/weather): each row then shows the asset's latest price too. */
+function Freshness({ freshness, prices }: { freshness?: Record<string, AssetFreshness>; prices?: Record<string, number> }) {
   return (
     <div className="mt-3 border-t border-zinc-200 pt-2 dark:border-zinc-800">
       <p className="mb-1 text-xs font-semibold text-zinc-500">Market data</p>
@@ -158,15 +159,33 @@ function Freshness({ freshness }: { freshness?: Record<string, AssetFreshness> }
         const m = MARK[f?.status ?? "unavailable"];
         return (
           <div key={a} className="py-0.5 text-sm" title={f?.reason ?? (f ? "" : "no answer from the server yet")}>
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="font-medium">{a}</span>
-              <span className="text-xs text-zinc-500">
-                {f?.updatedAt ? ago(f.updatedAt) : "never"} · {f?.source ?? "CoinGecko"}
-              </span>
-              <span className={`text-xs font-medium ${m.cls}`}>
-                {m.icon} {m.text}
-              </span>
-            </div>
+            {prices?.[a] !== undefined ? (
+              // Demo mode: the price (the latest stored hour's close) up front, its age underneath.
+              <>
+                <div className="flex items-baseline justify-between gap-2">
+                  <span>
+                    <span className="font-medium">{a}</span>
+                    <span className="ml-1.5 tabular-nums">${prices[a].toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
+                  </span>
+                  <span className={`text-xs font-medium ${m.cls}`}>
+                    {m.icon} {m.text}
+                  </span>
+                </div>
+                <p className="text-xs text-zinc-500">
+                  hourly close · {f?.updatedAt ? ago(f.updatedAt) : "never"} · {f?.source ?? "CoinGecko"}
+                </p>
+              </>
+            ) : (
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="font-medium">{a}</span>
+                <span className="text-xs text-zinc-500">
+                  {f?.updatedAt ? ago(f.updatedAt) : "never"} · {f?.source ?? "CoinGecko"}
+                </span>
+                <span className={`text-xs font-medium ${m.cls}`}>
+                  {m.icon} {m.text}
+                </span>
+              </div>
+            )}
             {f?.reason && f.status !== "usable" && <p className="text-xs text-zinc-500">{f.reason}</p>}
           </div>
         );

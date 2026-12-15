@@ -1,6 +1,7 @@
 // Every call the extension makes to the server, in one file. Only the background imports it:
 // the session token must never reach the jup.ag page.
 import { SERVER_URL } from "@tilt/core/config";
+import type { AssetFreshness } from "@tilt/core/freshness";
 import type { CoachCall, RecordCall } from "./messages";
 import type { ServerContext } from "./sync";
 import type { VerdictReport } from "./verdict-report";
@@ -27,6 +28,20 @@ async function call<T>(token: string, path: string, init: RequestInit = {}): Pro
   const body = (await res.json().catch(() => ({}))) as T & { error?: string };
   if (!res.ok) throw new ServerError(body.error ?? `server answered ${res.status}`, res.status);
   return body;
+}
+
+/** GET /v1/weather: public market weather (no token, no user data). Gives up after `timeoutMs`. */
+export async function fetchWeather(timeoutMs: number): Promise<PublicWeather> {
+  const res = await fetch(`${SERVER_URL}/v1/weather`, { signal: AbortSignal.timeout(timeoutMs) });
+  if (!res.ok) throw new ServerError(`server answered ${res.status}`, res.status);
+  return (await res.json()) as PublicWeather;
+}
+
+/** What GET /v1/weather sends (the parts the extension reads). `price` is the latest stored hour's close. */
+export interface PublicWeather {
+  at: number;
+  assets: Record<string, { price: number; hourAt: number }>;
+  freshness: Record<string, AssetFreshness>;
 }
 
 export const fetchMe = (token: string) => call<{ wallet: string }>(token, "/v1/me");

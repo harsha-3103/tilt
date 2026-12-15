@@ -13,10 +13,10 @@ import { APP_NAME, type FactPosition } from "@tilt/core";
 import { CONNECT_PATH, SERVER_URL } from "@tilt/core/config";
 import { demoContext } from "../lib/demo";
 import { JUP_MATCHES, type CoachAnswer, type CoachCall, type DoorwayContext, type RecordCall, type ExternalMessage, type RuntimeMessage, type Status } from "../lib/messages";
-import { coachCall, recordCall, fetchContext, fetchMe, postVerdict, ServerError, SignedOutError, signOutOnServer } from "../lib/server";
+import { coachCall, recordCall, fetchContext, fetchMe, fetchWeather, postVerdict, ServerError, SignedOutError, signOutOnServer } from "../lib/server";
 import { timeZone, toDoorwayContext, withLocalPositions, type LocalPositions } from "../lib/sync";
 import type { VerdictReport } from "../lib/verdict-report";
-import { CONTEXT_ALARM_MINUTES, MAX_CONTEXT_AGE_MS, MAX_QUEUED_VERDICTS, MIN_REFRESH_GAP_MS } from "../lib/config";
+import { CONTEXT_ALARM_MINUTES, DEMO_MARKET_REFRESH_MS, DEMO_WEATHER_TIMEOUT_MS, MAX_CONTEXT_AGE_MS, MAX_QUEUED_VERDICTS, MIN_REFRESH_GAP_MS } from "../lib/config";
 
 const ALARM = "sync-context";
 
@@ -35,6 +35,12 @@ interface ServerCache {
   activeRules: number;
   freshness?: Status["freshness"];
 }
+interface DemoMarketCache {
+  /** When we asked (success or not): limits how often we ask. */
+  askedAt: number;
+  freshness?: Status["freshness"];
+  prices?: Record<string, number>;
+}
 interface DemoState {
   startedAt: number;
   positions: FactPosition[];
@@ -48,6 +54,8 @@ interface Cached {
   server?: ServerCache;
   /** Why the last sync failed; cleared by the next one that works. Kept even before any sync worked. */
   syncError?: string;
+  /** Demo mode: the last answer from the public GET /v1/weather, for the popup's market rows. */
+  demoMarket?: DemoMarketCache;
   local?: LocalPositions;
   demo?: DemoState;
 }
@@ -178,9 +186,30 @@ function flushVerdicts() {
 }
 
 // ---- popup ----
+// Demo mode still shows REAL market data in the popup: the public GET /v1/weather (no token, no user
+// data), asked at most every DEMO_MARKET_REFRESH_MS. A failure leaves the rows as they were ("never").
+let marketInFlight: Promise<DemoMarketCache> | undefined;
+function demoMarket(): Promise<DemoMarketCache> {
+  return (marketInFlight ??= (async () => {
+    const { demoMarket: cached } = await getCached();
+    if (cached && Date.now() - cached.askedAt < DEMO_MARKET_REFRESH_MS) return cached;
+    let next: DemoMarketCache = { ...cached, askedAt: Date.now() };
+    try {
+      const w = await fetchWeather(DEMO_WEATHER_TIMEOUT_MS);
+      next = { askedAt: next.askedAt, freshness: w.freshness, prices: Object.fromEntries(Object.entries(w.assets ?? {}).map(([a, v]) => [a, v.price])) };
+    } catch (e) {
+      console.warn(`[${APP_NAME}] demo market data: ${e instanceof Error ? e.message : "server unreachable"}`);
+    }
+    await browser.storage.session.set({ demoMarket: next });
+    return next;
+  })().finally(() => (marketInFlight = undefined)));
+}
+
 async function status(): Promise<Status> {
   const { session, demoMode } = await getLocal();
   const { server, syncError } = await getCached();
+  // Only when the rows are shown (signed in); signed out, the popup has no market rows.
+  const market = demoMode && session ? await demoMarket() : undefined;
   // The popup is open and has nothing fresh to show (e.g. right after the extension was reloaded,
   // which empties the cache): sync now instead of waiting for the alarm. refresh() limits how often.
   if (session && !demoMode && (!server || Date.now() - server.lastSyncAt > MAX_CONTEXT_AGE_MS)) void refresh(false);
@@ -190,7 +219,8 @@ async function status(): Promise<Status> {
     activeRules: session ? server?.activeRules : undefined,
     lastSyncAt: session ? server?.lastSyncAt : undefined,
     error: session ? syncError : undefined,
-    freshness: session && !demoMode ? server?.freshness : undefined,
+    freshness: demoMode ? market?.freshness : session ? server?.freshness : undefined,
+    ...(demoMode && market?.prices ? { prices: market.prices } : {}),
   };
 }
 

@@ -69,11 +69,20 @@ const CONTEXT_BODY = {
   findings: null,
 };
 let contextAnswer: () => Response;
+/** GET /v1/weather (public): absent on the server = 404, like any unknown route. */
+let weatherAnswer: (() => Response) | undefined;
+const WEATHER_BODY = {
+  at: NOW - 600_000,
+  assets: { SOL: { price: 151.25, hourAt: NOW - 600_000 }, ETH: { price: 3010.5, hourAt: NOW - 600_000 }, BTC: { price: 97000, hourAt: NOW - 600_000 } },
+  freshness: { SOL: fresh, ETH: fresh, BTC: fresh },
+  attribution: "Data by Coingecko API",
+};
 const calls: string[] = [];
 const oldServer = vi.fn(async (url: string) => {
   const path = url.replace(SERVER_URL, "");
   calls.push(path.split("?")[0]!);
   if (path.startsWith("/v1/context")) return contextAnswer();
+  if (path === "/v1/weather" && weatherAnswer) return weatherAnswer();
   // Hono's default for a route it doesn't have: plain-text 404.
   return new Response("404 Not Found", { status: 404 });
 });
@@ -93,6 +102,7 @@ beforeEach(async () => {
   fake.state.alarms.clear();
   calls.length = 0;
   contextAnswer = () => new Response(JSON.stringify(CONTEXT_BODY), { status: 200, headers: { "content-type": "application/json" } });
+  weatherAnswer = () => new Response(JSON.stringify(WEATHER_BODY), { status: 200 });
   vi.stubGlobal("fetch", oldServer);
   vi.spyOn(console, "warn").mockImplementation(() => {});
   await fake.state.local.set({ session: { token: "test-session", wallet: "So11111111111111111111111111111111111111112" } });
@@ -164,5 +174,53 @@ describe("new extension, old server (no /v1/record/*)", () => {
     await startWorker();
     await startWorker();
     expect(create).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Demo mode: the popup's market rows still show live market data", () => {
+  beforeEach(async () => {
+    await fake.state.local.set({ demoMode: true });
+  });
+
+  it("from the public /v1/weather: prices and freshness; nothing synced from /v1/context", async () => {
+    await startWorker();
+    const s = await ask<Status>({ type: "status" });
+    expect(s.demo).toBe(true);
+    expect(s.prices).toEqual({ SOL: 151.25, ETH: 3010.5, BTC: 97000 });
+    expect(s.freshness?.SOL?.status).toBe("usable");
+    expect(calls).not.toContain("/v1/context"); // demo mode never syncs the account
+  });
+
+  it("asks /v1/weather at most once a minute, however often the popup polls", async () => {
+    await startWorker();
+    for (let i = 0; i < 5; i++) await ask<Status>({ type: "status" });
+    expect(calls.filter((c) => c === "/v1/weather")).toHaveLength(1);
+    vi.spyOn(Date, "now").mockReturnValue(NOW + 61_000);
+    await ask<Status>({ type: "status" });
+    expect(calls.filter((c) => c === "/v1/weather")).toHaveLength(2);
+  });
+
+  it("weather unreachable: no prices, no error thrown (the rows stay as before)", async () => {
+    weatherAnswer = undefined; // 404
+    await startWorker();
+    const s = await ask<Status>({ type: "status" });
+    expect(s.prices).toBeUndefined();
+    expect(s.freshness).toBeUndefined();
+    expect(s.demo).toBe(true);
+  });
+
+  it("signed out in demo mode: no market rows on screen, so no request", async () => {
+    await fake.state.local.remove("session");
+    await startWorker();
+    await ask<Status>({ type: "status" });
+    expect(calls).not.toContain("/v1/weather");
+  });
+
+  it("not in demo mode: no prices field (the signed-in rows are unchanged)", async () => {
+    await fake.state.local.set({ demoMode: false });
+    await startWorker();
+    const s = await ask<Status>({ type: "status" });
+    expect(s.prices).toBeUndefined();
+    expect(calls).not.toContain("/v1/weather");
   });
 });

@@ -367,6 +367,6 @@ Now the background syncs when the worker starts, and again when the popup asks f
 
 The sync needs only `/v1/context`. Newer endpoints (the coach, `/v1/record/*`) are called by their own tab when it's opened, so an older server without them can't stop rules or market data from syncing. `apps/extension/test/background-sync.test.ts` runs the real background against such a server.
 
-In Demo mode there's no sync at all: the background serves the made-up demo context. The Status tab used to show "…" for Active rules and Synced anyway, which looked like a stall. It now says "Demo mode: using made-up data, not synced" (`DEMO_STATUS` in `entrypoints/popup/Popup.tsx`).
+In Demo mode there's no sync at all: the background serves the made-up demo context. The Status tab used to show "…" for Active rules and Synced anyway, which looked like a stall. It now says "Demo mode: using made-up data, not synced" (`DEMO_STATUS` in `entrypoints/popup/Popup.tsx`). The Market data rows still show REAL prices in Demo mode. The background asks the public `GET /v1/weather` (no sign-in, no user data) at most once a minute (`DEMO_MARKET_REFRESH_MS`), and each row shows the latest hourly close, its age and whether it's usable. If the server can't be reached, the rows stay at "never".
 
 Read first: `doRefresh` and `status` in `apps/extension/entrypoints/background.ts`.

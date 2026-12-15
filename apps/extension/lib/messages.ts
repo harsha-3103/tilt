@@ -100,6 +100,8 @@ export interface Status {
   error?: string;
   /** Per asset (SOL, ETH, BTC): how fresh the CoinGecko data is, from the last server answer. */
   freshness?: Record<string, AssetFreshness>;
+  /** Demo mode: each asset's latest price from the public GET /v1/weather (real market data, no sign-in). */
+  prices?: Record<string, number>;
 }
 
 /** Connect page -> background (chrome.runtime.onMessageExternal). */

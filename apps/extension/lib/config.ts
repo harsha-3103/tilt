@@ -17,6 +17,11 @@ export const MAX_CONTEXT_AGE_MS = 5 * MIN;
 export const MAX_QUEUED_VERDICTS = 200;
 /** How often the background refreshes the context (Chrome alarms: 1 minute is the minimum). */
 export const CONTEXT_ALARM_MINUTES = 1;
+/**
+ * Demo mode: the popup's market rows come from the public GET /v1/weather, asked at most this often
+ * (the popup polls every 2 s; the server caches the answer for 60 s and rate-limits per IP).
+ */
+export const DEMO_MARKET_REFRESH_MS = 60 * SEC;
 
 // ---------- page and popup ----------
 
