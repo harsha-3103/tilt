@@ -1,6 +1,5 @@
 // @vitest-environment happy-dom
-// The demo page a judge sees first: the one-line hero, the big "Try a revenge trade" button that shows
-// the Paused card, the 3-step strip, outcome badges on every scenario BEFORE any click, the market
+// The demo page a judge sees first: the one-line hero, the 3-step strip, outcome badges on every scenario BEFORE any click, the market
 // strip with the CoinGecko credit, and the slim banner. The weather fetch fails here: snapshot used.
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -8,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SCENARIO_CATEGORIES, SCENARIOS } from "../lib/demo-page/scenarios";
 import { OUTCOME } from "../ui/cards";
 
-const { DemoApp, DEMO_BANNER, DEMO_HERO, DEMO_HERO_BUTTON, DEMO_STEPS } = await import("../ui/demo/DemoApp");
+const { DemoApp, DEMO_BANNER, DEMO_HERO, DEMO_STEPS } = await import("../ui/demo/DemoApp");
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 let root: Root;
@@ -30,10 +29,10 @@ afterEach(() => {
 const button = (text: string) => [...host.querySelectorAll("button")].find((b) => b.textContent?.includes(text));
 
 describe("demo page", () => {
-  it("says what it does in one line, with one big button and a slim banner", () => {
+  it("says what it does in one line, and a slim banner (no big button)", () => {
     expect(host.querySelector("h1")?.textContent).toBe(DEMO_HERO);
     expect(DEMO_HERO).toMatch(/stops the risky trade before your wallet signs$/);
-    expect(button(DEMO_HERO_BUTTON)?.disabled).toBe(false);
+    expect(button("Try a revenge trade")).toBeUndefined();
     expect(host.textContent).toContain(DEMO_BANNER);
   });
 
@@ -58,11 +57,15 @@ describe("demo page", () => {
     expect(strip).toContain("Powered by CoinGecko API");
   });
 
-  it("'Try a revenge trade' shows the Paused card", async () => {
-    await act(async () => button(DEMO_HERO_BUTTON)!.click());
-    const card = host.querySelector("[role=alertdialog]")!;
-    expect(card.textContent).toContain("Paused");
-    expect(card.textContent).toContain("Proceed with this trade");
+  it("clicking each scenario opens the card its badge promises", async () => {
+    const want = { remind: "Reminder", pause: "Paused", block: "Blocked" } as const;
+    for (const s of SCENARIOS) {
+      act(() => button(s.category)!.click());
+      await act(async () => button(s.title)!.click());
+      const modal = host.querySelector("[role=alertdialog]");
+      const label = (modal ?? host.querySelector("[aria-label$=Reminder]"))?.getAttribute("aria-label") ?? "";
+      if (s.expected in want) expect(label).toContain(want[s.expected as keyof typeof want]);
+    }
   });
 
   it("no 'pass' jargon or raw checker words on the page", () => {

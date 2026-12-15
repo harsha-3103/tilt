@@ -61,7 +61,7 @@
 
 ## Pop-up variants (9 Dec, owner's design)
 - Block ("Stop me"): centre card, "Blocked", promise + own words + one number + safe alternative. Close only.
-- Slow down ("Make me pause"): centre card + reason box, at least 3 lines (enforce ~120+ characters) before Proceed unlocks -> one-time pass, click again on jup.ag.
+- Slow down ("Make me pause"): centre card + reason box, at least 3 lines (enforce 60+ characters; was ~120, lowered 16 Dec) before Proceed unlocks -> one-time pass, click again on jup.ag.
 - Warning ("Remind me"): small card next to the trade button, trade NOT stopped; closes on one click or click anywhere else.
 - Info (not a rule, can be turned off): quiet side toast for market conditions; auto-hides.
 - After-exit check: optional "why did you close?" chips AFTER the exit. NO pre-exit check of any kind.

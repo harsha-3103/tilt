@@ -2,7 +2,7 @@
 // The hosted /demo page (the extension has no demo of its own since 16 Dec). Nothing is signed or
 // sent; the network calls are GET /v1/weather (public market weather, with a bundled snapshot when
 // the server can't be reached) and the demo coach (POST /demo-api/coach, made-up trader only).
-// Built for a judge with 10 seconds: one line, one button ("Try a revenge trade"), then three steps.
+// Built for a judge with 10 seconds: one line, then three steps.
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { APP_NAME } from "@tilt/core/name";
 import { FACTS } from "@tilt/core/catalog";
@@ -30,7 +30,6 @@ import { DEMO_TICKET_LEVERAGE, DEMO_TICKET_MAX_SIZE_USD, DEMO_WEATHER_TIMEOUT_MS
 import { BADGE_PILL, FINDING_BADGE } from "../record/badges";
 
 export const DEMO_HERO = `${APP_NAME} stops the risky trade before your wallet signs`;
-export const DEMO_HERO_BUTTON = "Try a revenge trade";
 export const DEMO_BANNER = "Demo: nothing is signed or sent";
 /** The guided strip: each step scrolls to its section. */
 export const DEMO_STEPS = [
@@ -39,8 +38,6 @@ export const DEMO_STEPS = [
   { id: "coach", label: "Ask the coach" },
 ] as const;
 const WALLET_LINE = "Demo: this would now go to your wallet.";
-/** The scenario the hero button runs: a 10x long 5 minutes after a loss. */
-const HERO_SCENARIO: ScenarioId = "a";
 /** One small symbol per scenario, so the grid scans at a glance. */
 const ICON: Record<ScenarioId, string> = { a: "↻", b: "%", c: "⊘", d: "⇤", e: "+", f: "✕", g: "⇥", h: "③", i: "×3", j: "↗", k: "≋" };
 
@@ -99,8 +96,7 @@ export function DemoApp({ weatherUrl, coachUrl }: { weatherUrl: string; coachUrl
     void loadMarket(weatherUrl).then(setMarket);
   }, [weatherUrl]);
 
-  /** `stay`: don't scroll to the result (the hero button: the card in the corner already shows it). */
-  function show(label: string, decide: () => { decision: Decision; ctx: Pick<DoorwayContext, "rules" | "receipts">; simulated?: boolean }, exit?: boolean, stay = false) {
+  function show(label: string, decide: () => { decision: Decision; ctx: Pick<DoorwayContext, "rules" | "receipts">; simulated?: boolean }, exit?: boolean) {
     const go = () => {
       const { decision, ctx, simulated } = decide();
       const again = () => go();
@@ -134,12 +130,11 @@ export function DemoApp({ weatherUrl, coachUrl }: { weatherUrl: string; coachUrl
       // Nothing fired: no rule card, so a short line says what would happen.
       else if (exit && releases(decision.kind)) setCard({ kind: "toast", text: EXIT_NOTE, tone: "ok" });
       else setCard({ kind: "toast", text: `${OUTCOME[decision.kind].label}. ${WALLET_LINE}`, tone: decision.kind === "pass" ? "ok" : "info" });
-      if (!stay) setFlash(Date.now());
+      setFlash(Date.now());
     };
     go();
   }
-  const runScenarioCard = (s: Scenario, stay = false) => show(s.title, () => runScenario(s, market!, passes.current, Date.now()), s.exit, stay);
-  const hero = SCENARIOS.find((s) => s.id === HERO_SCENARIO)!;
+  const runScenarioCard = (s: Scenario) => show(s.title, () => runScenario(s, market!, passes.current, Date.now()), s.exit);
 
   return (
     <CardPlace.Provider value="demo">
@@ -155,21 +150,11 @@ export function DemoApp({ weatherUrl, coachUrl }: { weatherUrl: string; coachUrl
             <div>
               <h1 className="max-w-3xl text-3xl font-semibold leading-tight tracking-tight text-ink sm:text-4xl">{DEMO_HERO}</h1>
               <p className="mt-3 max-w-2xl text-base text-faint">
-                A made-up trader, the same checks as the extension. Click below and watch the trade get paused before a wallet would ever open.
+                A made-up trader, the same checks as the extension. Pick a scenario below and watch it checked before a wallet would ever open.
               </p>
               <p className="mt-2 max-w-2xl text-sm text-faint">
                 Made-up trader · 234 trades over 26 weeks · SOL perps only. {APP_NAME} works on all three Jupiter Perps markets (SOL, ETH, BTC); this demo history uses SOL.
               </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                disabled={!market}
-                onClick={() => runScenarioCard(hero, true)}
-                className="rounded-xl bg-accent-600 px-6 py-3 text-base font-semibold text-white shadow-soft hover:bg-accent-700 dark:hover:bg-accent-500 disabled:opacity-50"
-              >
-                {market ? DEMO_HERO_BUTTON : "Loading market…"}
-              </button>
-              <span className="text-xs text-faint">{hero.title}</span>
             </div>
             <Steps />
             <MarketStrip market={market} />

@@ -149,8 +149,12 @@ const solPrice = (m: DemoMarket) => {
 };
 /** A SOL long that's losing: entered 8% above today's price. */
 const losingLong = (p: number, stopPrice: number): FactPosition => ({ asset: "SOL", side: "long", sizeUsd: 500, collateralUsd: 100, entryPrice: p * 1.08, stopPrice });
+// Each scenario shows ONE rule. The live market can be "high volatility + extreme fear" (it was, 16 Dec), which
+// would also fire the market rule on every open and turn a Reminder into a Pause. So scenarios run on calm SOL
+// weather unless they set their own (k). The custom ticket (runTicket) still uses the live market.
+const CALM_SOL: Partial<DemoAsset> = { volatility: "normal", mood: "neutral" };
 const setupFor = (market: DemoMarket, now: number, lastLossMinAgo: number, positions: FactPosition[], extra: Partial<DemoSetup> = {}) =>
-  demoPageContext({ market, now, lastLossMinAgo, positions, ...extra });
+  demoPageContext({ market, now, lastLossMinAgo, positions, ...extra, solWeather: { ...CALM_SOL, ...extra.solWeather } });
 /** A stop 5% under price, sent with the open: keeps "no stop" out of scenarios about something else. */
 const withStop = (sizeUsd: number, collateralUsd: number, p: number) => [openTx(sizeUsd, collateralUsd, p), setStopTx(p * 0.95, sizeUsd)];
 

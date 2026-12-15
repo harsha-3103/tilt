@@ -30,6 +30,13 @@ describe("demo scenarios through the real checker", () => {
         expect(decision.txs.every((t) => t.class !== "undecodable" && t.class !== "unknown")).toBe(true);
       });
 
+  // 16 Dec: live SOL was "high volatility + extreme fear", so scenario k's market rule fired on EVERY open
+  // and "Open with no stop" (a Reminder) opened a Pause. Scenarios now run on calm weather unless they set their own.
+  it("the library gives the same answer on a stormy live market", () => {
+    const STORM: DemoMarket = { from: "live", at: NOW, assets: { SOL: { price: 61.5, hourAt: NOW - 3_600_000, volatility: "high", trend: "down", mood: "extreme_fear", sigma: 0.012 } } };
+    for (const s of SCENARIOS) expect(runScenario(s, STORM, new PassBook(), NOW).decision.kind, `${s.id}) ${s.title}`).toBe(s.expected);
+  });
+
   it("the fired rules are the ones each scenario is about", () => {
     const fired = (id: string) => runScenario(SCENARIOS.find((s) => s.id === id)!, SNAPSHOT, new PassBook(), NOW).decision.results.flatMap((r) => r.verdict.fired.map((f) => f.ruleId));
     expect(fired("a")).toContain("demo-cooldown");
