@@ -1,16 +1,17 @@
-// The brand: the mark (a tilted bar on a pivot, in the accent colour) and the small wordmark.
+// The brand: the mark (a bold rounded T tilted -12 degrees, yellow on near-black) and the small wordmark.
 // public/icon.svg is the same drawing; scripts/icons.mjs renders the toolbar PNGs from it.
 import { APP_NAME } from "@tilt/core/name";
 
-/** The accent as a hex value, for places that can't use the CSS theme (SVG files, PNG icons). */
+/** The UI accent as a hex value, for places that can't use the CSS theme. (The mark has its own colours below.) */
 export const ACCENT_HEX = "#4f46e5";
+export const MARK_YELLOW = "#F5C542";
+export const MARK_BLACK = "#121212";
 
 export function Mark({ className = "size-4" }: { className?: string }) {
   return (
     <svg viewBox="0 0 128 128" className={`shrink-0 ${className}`} aria-hidden="true">
-      <rect width="128" height="128" rx="30" fill={ACCENT_HEX} />
-      <path d="M28 64 L100 42" stroke="#fff" strokeWidth="14" strokeLinecap="round" />
-      <path d="M64 66 L50 94 L78 94 Z" fill="#fff" stroke="#fff" strokeWidth="6" strokeLinejoin="round" />
+      <rect width="128" height="128" rx="28" fill={MARK_BLACK} />
+      <path d="M34 42 H94 M64 42 V98" transform="rotate(-12 64 64)" fill="none" stroke={MARK_YELLOW} strokeWidth="20" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
