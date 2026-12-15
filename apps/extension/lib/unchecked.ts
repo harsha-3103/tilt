@@ -7,7 +7,7 @@
 //   unreadable          a transaction we couldn't decode was released
 //   rules skipped       a rule that applies to this trade needed a fact we didn't have (e.g. leverage)
 // A pause or block already stops the trade, so no note is needed then.
-import { APP_NAME, FACTS, type FactId, type SkippedRule } from "@tilt/core";
+import { APP_NAME, FACTS, factLabel, type ActionType, type FactId, type SkippedRule } from "@tilt/core";
 import { releases, type Decision } from "./decide";
 import type { DoorwayContext } from "./messages";
 
@@ -21,7 +21,8 @@ export interface Unchecked {
 /** "missing data (leverage, has_stop)" -> ["leverage", "has_stop"]. */
 const missingFacts = (reason: string): string[] => reason.match(/\(([^)]*)\)/)?.[1]?.split(",").map((s) => s.trim()).filter(Boolean) ?? [];
 
-const factLabel = (id: string) => (id in FACTS ? FACTS[id as FactId].label : id);
+/** Worded for the trade when the request has one action ("leverage for this trade"), else plain. */
+const labelFor = (id: string, action: ActionType | undefined) => (id in FACTS ? factLabel(id as FactId, action) : id);
 
 export function uncheckedNote(d: Decision, ctx: DoorwayContext | undefined): Unchecked | undefined {
   // No Perps trade in this request (a swap, a sign-in message): nothing to check.
@@ -38,7 +39,7 @@ export function uncheckedNote(d: Decision, ctx: DoorwayContext | undefined): Unc
   if (d.kind === "unreadable") return { text: `${APP_NAME} couldn't read this trade, so it was let through unchecked.`, skipped };
   if (!skipped.length) return undefined;
 
-  const facts = [...new Set(skipped.flatMap((s) => missingFacts(s.reason)))].map(factLabel);
+  const facts = [...new Set(skipped.flatMap((s) => missingFacts(s.reason)))].map((id) => labelFor(id, d.results.length === 1 ? d.results[0]!.action.type : undefined));
   const rules = skipped.length === 1 ? "1 of your rules" : `${skipped.length} of your rules`;
   return {
     text: `${APP_NAME} couldn't check this trade against ${rules} (${facts.join(", ") || "data"} unknown), so it was let through.`,

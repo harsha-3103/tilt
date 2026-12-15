@@ -12,6 +12,7 @@ import type { Backtest, Outcome, Rule } from "@tilt/core";
 import type { ReplayChart as Chart } from "@tilt/core/trade-replay";
 import type { Activity, CoachAnswer, RecordCall, RuntimeMessage } from "../../lib/messages";
 import { ruleTitle } from "../../lib/rule-title";
+import { ruleListView } from "../../lib/rule-list";
 import { BacktestView } from "../../ui/record/BacktestView";
 import { ReplayChart } from "../../ui/record/ReplayChart";
 import { Sparkline, sinceLeft, type SparkData } from "../../ui/record/Sparkline";
@@ -131,6 +132,7 @@ function Rules({ data, fired, onAskCoach, onChanged }: { data?: { note: string |
   const active = data.rules.filter((r) => r.status !== "disabled");
   const off = data.rules.length - active.length;
   const counts = ORDER.map((o) => [o, active.filter((r) => r.rule?.then === o).length] as const).filter(([, n]) => n > 0);
+  const view = ruleListView(data.rules);
   return (
     <>
       <p className="mb-2 text-xs text-muted">
@@ -140,6 +142,13 @@ function Rules({ data, fired, onAskCoach, onChanged }: { data?: { note: string |
         {counts.map(([o, n]) => ` · ${n} ${o}`).join("")}
         {off ? ` · ${off} off` : ""}
       </p>
+      {view.ladders.length > 0 && (
+        <ul className="mb-2 flex flex-col gap-0.5 text-xs text-muted" aria-label="Rule ladders">
+          {view.ladders.map((l) => (
+            <li key={l}>{l}</li>
+          ))}
+        </ul>
+      )}
       <ul className="-mx-1 flex flex-col">
         {data.rules.map((r) => {
           const n = fired?.[r.id];
@@ -159,7 +168,13 @@ function Rules({ data, fired, onAskCoach, onChanged }: { data?: { note: string |
                       {STRENGTH[r.rule.then].label}
                     </Pill>
                   ) : null}
+                  {view.number.has(r.id) && <span className="w-5 shrink-0 text-[11px] tabular-nums text-faint">#{view.number.get(r.id)}</span>}
                   <span className={`min-w-0 flex-1 truncate text-body font-semibold ${r.status === "disabled" ? "text-faint line-through" : "text-ink"}`}>{r.rule ? ruleTitle(r.rule) : r.readback}</span>
+                  {view.coveredBy.has(r.id) && (
+                    <span className="shrink-0" title="Another rule already covers this one: it never changes the outcome">
+                      <Pill tone="neutral">covered by #{view.coveredBy.get(r.id)}</Pill>
+                    </span>
+                  )}
                   {fired !== undefined && (
                     <span className="shrink-0 text-[11px] tabular-nums text-faint" title="Times it fired in the last 30 days">
                       {n ? `${n}× · 30 d` : "quiet"}

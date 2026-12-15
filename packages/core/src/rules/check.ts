@@ -6,7 +6,7 @@
 //                             This is enforced HERE, in code, so no rule (or AI-written rule) can block an exit.
 //   3. Every other action  -> each matching rule fires, is skipped (missing data), or doesn't apply.
 //                             Strictest outcome wins: block > pause > remind > pass.
-import { FACTS, formatValue, type FactId, type FactValues, type Facts } from "../facts/catalog";
+import { FACTS, factLabel, formatValue, type FactId, type FactValues, type Facts } from "../facts/catalog";
 import { OUTCOMES, type Condition, type Outcome, type Rule } from "./schema";
 import { ATTACH_WINDOW_MS } from "../engine/constants";
 
@@ -72,8 +72,8 @@ function holds(c: Condition, actual: number | boolean | string): boolean {
 /** What the trader sees when an open has no stop (a reminder in the default rules). */
 export const NO_STOP_AT_OPEN_TEXT = `No stop yet. Add one within ${ATTACH_WINDOW_MS / 60_000} minutes and it counts.`;
 
-/** One fact as a short phrase with its real number: "leverage after this trade is 7x, ...". */
-function describe(id: FactId, value: number | boolean | string, note: string | undefined): string {
+/** One fact as a short phrase with its real number: "leverage for this trade is 7x, ...". */
+function describe(id: FactId, value: number | boolean | string, note: string | undefined, action: FactValues["action_type"] | undefined): string {
   const def = FACTS[id];
   let text: string;
   if (id === "stop_moved_away_pct" && typeof value === "number") {
@@ -85,7 +85,7 @@ function describe(id: FactId, value: number | boolean | string, note: string | u
   } else if (def.kind === "boolean") {
     text = value ? def.whenTrue : def.whenFalse;
   } else {
-    text = `${def.label} is ${formatValue(id, value)}`;
+    text = `${factLabel(id, action)} is ${formatValue(id, value)}`;
   }
   return note ? `${text}, ${note}` : text;
 }
@@ -126,7 +126,7 @@ export function check(facts: Facts, rules: Rule[]): Verdict {
       ruleId: rule.id,
       then: rule.then,
       traderWords: rule.traderWords,
-      reason: rule.if.map((c) => describe(c.fact, v[c.fact]!, facts.notes[c.fact])).join("; "),
+      reason: rule.if.map((c) => describe(c.fact, v[c.fact]!, facts.notes[c.fact], v.action_type)).join("; "),
     });
   }
 

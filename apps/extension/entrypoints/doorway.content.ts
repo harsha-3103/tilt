@@ -10,6 +10,7 @@ import { localDay } from "../lib/exit-note";
 import { cardReceipt, firedViews } from "../lib/fired";
 import { unlockedText } from "../lib/labels";
 import { uncheckedNote } from "../lib/unchecked";
+import { rememberReason } from "../lib/reason-quality";
 import { PassBook } from "../lib/pass";
 import { applySigned } from "../lib/positions";
 import { verdictReport, worthReporting, type Choice } from "../lib/verdict-report";
@@ -123,7 +124,10 @@ export default defineContentScript({
         kind: "pause",
         items,
         receipt: receipt(items),
+        recentReasons: ctx?.recentReasons ?? [],
         onProceed: (reason) => {
+          // Remember it here too, so a second Paused card before the background's push already knows it.
+          if (ctx) ctx = { ...ctx, recentReasons: rememberReason(ctx.recentReasons ?? [], reason) };
           passes.grant(
             paused.map((r) => ({ action: r.action, ruleIds: pauseRuleIds(r.verdict) })),
             Date.now(),

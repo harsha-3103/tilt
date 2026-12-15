@@ -129,9 +129,9 @@ describe("rules on real transactions", () => {
     expect(a!.type).toBe("open");
     const v = verdictFor(a!, ctxWith([]), [maxLeverage5]);
     expect(v.verdict).toBe("block");
-    expect(v.fired[0]!.reason).toBe("leverage after this trade is 12x, $129.6 size on $10.8 collateral");
+    expect(v.fired[0]!.reason).toBe("leverage for this trade is 12x, $129.6 size on $10.8 collateral");
     expect(readback(maxLeverage5)).toBe(
-      "Stop me if my leverage after the trade is above 5x when I open a position or add to a position.",
+      "Stop me if my leverage (for an add: the whole position's after it) is above 5x when I open a position or add to a position.",
     );
   });
 
@@ -143,7 +143,7 @@ describe("rules on real transactions", () => {
     expect(a!.leverage).toBeCloseTo(1.09, 2); // the add by itself looks harmless
     const v = verdictFor(a!, ctxWith(positions), [maxLeverage5]);
     expect(v.verdict).toBe("block");
-    expect(v.fired[0]!.reason).toBe("leverage after this trade is 7x, $145.6 size on $20.8 collateral");
+    expect(v.fired[0]!.reason).toBe("position leverage after this add is 7x, $145.6 size on $20.8 collateral");
   });
 
   it("tighter stop ($52 -> $55 on a long) = pass, even with a rule that would block it", () => {
@@ -179,7 +179,7 @@ describe("rules on real transactions", () => {
       { ruleId: "max-5x", reason: "skipped: missing data (leverage)" },
     ]);
     expect(readback(maxRisk2)).toBe(
-      "Stop me if the risk on this position is above 2% when I open a position or add to a position.",
+      "Stop me if the risk on this position (for an add: the whole position's after it) is above 2% when I open a position or add to a position.",
     );
   });
 
@@ -196,7 +196,7 @@ describe("rules on real transactions", () => {
     });
     const v = verdictFor(a!, ctxWith(undefined), [r]);
     expect(v).toEqual({ verdict: "pass", fired: [], skipped: [] });
-    expect(readback(r)).toBe("Stop me if the side is short and my leverage after the trade is above 5x when I open a position.");
+    expect(readback(r)).toBe("Stop me if the side is short and my leverage for the trade is above 5x when I open a position.");
   });
 
   it("unknown instruction = unreadable, whatever the rules", () => {

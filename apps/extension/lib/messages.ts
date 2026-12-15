@@ -47,6 +47,8 @@ export interface DoorwayContext {
    * once per sync from the server's findings, so the card only looks it up. Display only. Absent = none.
    */
   receipts?: Partial<Record<FactId, string>>;
+  /** The trader's last Proceed reasons on this computer, newest first (lib/reason-quality.ts). */
+  recentReasons?: string[];
   /** When the background built this, ms since epoch. */
   sentAt: number;
 }

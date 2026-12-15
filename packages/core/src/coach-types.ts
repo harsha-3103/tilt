@@ -40,6 +40,12 @@ export interface CoachCard {
   number?: number;
   /** For "new": active rules that test the same thing on the same actions (the coach offers to replace them). */
   overlaps?: { ruleId: string; readback: string }[];
+  /**
+   * For "new", per strength: an active rule that already covers this one at that strength (fires
+   * wherever it would, at least as strong; rules/redundant.ts). `number` = its place in My rules.
+   * The card says "Already covered by #N" and offers Skip first; Confirm still works.
+   */
+  coveredBy?: Partial<Record<Outcome, { ruleId: string; number: number; readback: string }>>;
   /** Why the card opened on `selected`: the trader's words that set it. Absent = the default (weakest). */
   intent?: { outcome: Outcome; words: string };
   /** The strongest outcome the policy allows for these facts. */

@@ -16,6 +16,7 @@ import { JUP_MATCHES, type CoachAnswer, type CoachCall, type DoorwayContext, typ
 import { coachCall, recordCall, fetchContext, fetchMe, postVerdict, ServerError, SignedOutError, signOutOnServer } from "../lib/server";
 import { timeZone, toDoorwayContext, withLocalPositions, type LocalPositions } from "../lib/sync";
 import type { VerdictReport } from "../lib/verdict-report";
+import { rememberReason } from "../lib/reason-quality";
 import type { Conditions } from "../lib/conditions";
 import { CONTEXT_ALARM_MINUTES, MAX_CONTEXT_AGE_MS, MAX_QUEUED_VERDICTS, MIN_REFRESH_GAP_MS } from "../lib/config";
 
@@ -41,6 +42,8 @@ interface Stored {
   verdictQueue?: VerdictReport[];
   /** Whose verdicts are queued: kept across a sign-out/reconnect of the SAME wallet, dropped for another. */
   queueWallet?: string;
+  /** Last Proceed reasons, newest first: a new reason may not repeat them. Stays on this computer. */
+  recentReasons?: string[];
 }
 interface Cached {
   server?: ServerCache;
@@ -55,7 +58,7 @@ const getCached = () => browser.storage.session.get(null) as Promise<Cached>;
 // ---- the context every jup.ag tab gets ----
 async function currentContext(): Promise<DoorwayContext> {
   const now = Date.now();
-  const { session } = await getLocal();
+  const { session, recentReasons } = await getLocal();
   const { server, local } = await getCached();
   // Signed out, or the first sync hasn't answered yet: no rules, so nothing is held up.
   // Signed out, or the first sync hasn't answered yet: no rules. The doorway lets trades through
@@ -69,7 +72,7 @@ async function currentContext(): Promise<DoorwayContext> {
     // so rules needing them are skipped instead of judged on old prices.
     ctx = { ...ctx, prices: undefined, tokenPrices: undefined, market: undefined, accountValueUsd: undefined };
   }
-  return ctx;
+  return recentReasons?.length ? { ...ctx, recentReasons } : ctx;
 }
 
 async function pushToAllTabs() {
@@ -145,6 +148,13 @@ async function reportVerdict(report: VerdictReport) {
     await browser.storage.local.set({ verdictQueue: [...verdictQueue, report].slice(-MAX_QUEUED_VERDICTS), queueWallet: session.wallet });
   });
   await flushVerdicts();
+}
+
+/** Keep the last few Proceed reasons (local only), then tell the tabs. */
+async function rememberProceedReason(reason: string) {
+  const { recentReasons = [] } = await getLocal();
+  await browser.storage.local.set({ recentReasons: rememberReason(recentReasons, reason) });
+  await pushToAllTabs();
 }
 
 function flushVerdicts() {
@@ -288,6 +298,7 @@ export default defineBackground(() => {
         return false;
       case "verdict":
         void reportVerdict(msg.report);
+        if (msg.report.choice === "proceeded" && msg.report.reason) void rememberProceedReason(msg.report.reason);
         return false;
       case "status":
         status().then(sendResponse);

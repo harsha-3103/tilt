@@ -421,6 +421,7 @@ function Thinking({ t, rule, reduced }: { t: Tone; rule: boolean; reduced: boole
  */
 function RuleCard({ card, t, api, onChange }: { card: CoachCard; t: Tone; api: CoachApi; onChange: (p: Partial<CoachCard>) => void }) {
   const [choice, setChoice] = useState<Outcome>(card.selected);
+  const covered = card.kind === "new" ? card.coveredBy?.[choice] : undefined;
   const [note, setNote] = useState<string>();
   const [saving, setSaving] = useState(false);
   const [details, setDetails] = useState(false);
@@ -463,6 +464,11 @@ function RuleCard({ card, t, api, onChange }: { card: CoachCard; t: Tone; api: C
       {!done && card.overlaps?.length ? (
         <p className="mt-1 text-xs text-muted">Overlaps your rule{card.overlaps.length > 1 ? "s" : ""}: {card.overlaps.map((o) => o.readback).join(" · ")}</p>
       ) : null}
+      {!done && covered ? (
+        <p className="mt-1 text-xs font-semibold text-muted">
+          Already covered by #{covered.number}: {covered.readback} You can skip this one.
+        </p>
+      ) : null}
       {!done && card.kind !== "delete" && (
         <p className="mt-1 text-xs text-muted">
           Strength: <span className={`font-semibold ${TONE[STRENGTH[choice].tone].text}`}>{LABEL[choice]}</span>
@@ -489,11 +495,12 @@ function RuleCard({ card, t, api, onChange }: { card: CoachCard; t: Tone; api: C
           )}
           <span className="ml-auto flex gap-1.5">
             {api.dismiss && (
-              <Button size="sm" kind="quiet" disabled={saving} onClick={() => void api.dismiss!(card).then(() => onChange({ status: "dismissed" }))}>
-                Not now
+              <Button size="sm" kind={covered ? "primary" : "quiet"} disabled={saving} onClick={() => void api.dismiss!(card).then(() => onChange({ status: "dismissed" }))}>
+                {covered ? "Skip" : "Not now"}
               </Button>
             )}
-            <Button size="sm" kind="primary" busy={saving} onClick={() => void confirm()}>
+            {/* Covered = Skip leads; Confirm still works (the trader decides). */}
+            <Button size="sm" kind={covered ? "secondary" : "primary"} busy={saving} onClick={() => void confirm()}>
               {card.kind === "delete" ? "Confirm delete" : "Confirm"}
             </Button>
           </span>

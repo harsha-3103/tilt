@@ -630,3 +630,57 @@ The refresh toast: the bridge (`bridge.content.ts`) notices `chrome.runtime.id` 
 **Read first:** `apps/extension/ui/cards.tsx`, then `lib/fired.ts`.
 
 **Change it yourself.** The toast's time on screen is `TOAST_MS` in `lib/config.ts`; the Paused sub-line "Take a breath." is in `Modal` in `cards.tsx`.
+
+## Rules-smart 1: "for this trade" vs "after this add"
+
+**What it does.** Leverage, risk and capital committed are measured on the POSITION as it will be after the
+action. For an open that is just the trade; for an add it is the whole position. The words now say which:
+"Leverage for this trade: 6x" on an open, "Position leverage after this add: 6x" on an add, "...after this change"
+on a stop or target change. Rule sentences follow the actions the rule watches ("my leverage for the trade",
+"my position leverage after the add", or both). The checker's decisions are unchanged: only words.
+
+**How data flows.** Facts marked `position: true` in `catalog.ts` → `factLabel(fact, action)` words the checker's
+reason line (`check.ts`), the card heading and fact line (`lib/fired.ts`) and the "couldn't check" note
+(`lib/unchecked.ts`) → `factSubject(fact, rule.when)` words the rule sentence (`readback.ts`), which the coach cards
+and My rules already use.
+
+**Read first:** `factLabel` and `factSubject` at the bottom of `packages/core/src/facts/catalog.ts`.
+
+**Change it yourself.** To word another fact per action, add `position: true` to it in `catalog.ts`.
+
+## Rules-smart 2: redundant rules and ladders
+
+**What it does.** A rule is redundant when another rule fires wherever it does and is at least as strong
+(remind < pause < block). Example: block above 5x + remind above 6x: the remind never changes anything, because
+above 6x you're blocked anyway. Remind above 5x + block above 6x is different: a **ladder** (warned between 5x and
+6x, blocked above). My rules now numbers active rules (#1, #2...), puts a "covered by #N" pill on redundant ones and
+shows one ladder line per group ("Leverage: 5–6x remind · above 6x block"). The coach, proposing a rule that's
+already covered, says "Already covered by #N" and puts **Skip** first (Confirm still works); a new rule that makes an
+old one redundant becomes a replace card. A redundant rule still runs in the checker: no decision changes.
+
+**How data flows.** `packages/core/src/rules/redundant.ts` (`redundantRules`, `ladders`, `coveringRule`,
+`rulesMadeRedundant`) reuses `firesWherever` from `compare.ts` (the same proof the "tighten" button uses) →
+the server's `coach/proposals.ts` puts `coveredBy` on the card (per strength, numbered like My rules: active rules,
+oldest first) → `CoachChat.tsx` shows it. My rules: `lib/rule-list.ts` → `popup/Record.tsx`.
+
+**Read first:** `packages/core/src/rules/redundant.ts` and its tests (`packages/core/test/redundant.test.ts`).
+
+**Change it yourself.** The ladder wording ("above", "from", "below") is in `ladders()` in `redundant.ts`.
+
+## Rules-smart 3: a real reason, and 10 seconds
+
+**What it does.** On the Paused card, "Proceed with this trade" now needs three things: 120 characters (as before),
+a reason that passes three simple checks, and 10 seconds on the card. The checks are not AI:
+at least 6 different words; no 5 of the same character in a row ("aaaaa", "!!!!!"); not the same as one of your
+last 3 reasons (case and spacing ignored). If a check fails, a calm hint replaces the character count. The button
+shows its countdown: "Proceed with this trade (7 s)".
+
+**How data flows.** `lib/reason-quality.ts` (`reasonIssue`, `rememberReason`) → `Paused` in `ui/cards.tsx`
+checks the reason once it's long enough and runs the countdown. Recent reasons: the doorway reports "proceeded" +
+reason → the background keeps the last 3 in `chrome.storage.local` (`recentReasons`, this computer only) → they
+ride along in `DoorwayContext.recentReasons` to every jup.ag tab.
+
+**Read first:** `apps/extension/lib/reason-quality.ts`, then `Paused` in `apps/extension/ui/cards.tsx`.
+
+**Change it yourself.** The wait is `PROCEED_WAIT_SECONDS` in `cards.tsx`; the word count, run length and how many
+recent reasons count are the three constants at the top of `reason-quality.ts`; the hints are `REASON_HINT`.

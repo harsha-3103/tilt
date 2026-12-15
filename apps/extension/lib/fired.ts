@@ -1,6 +1,6 @@
 // The rules behind a card, with their sentence and the trader's own words. Shared by the doorway
 // (jup.ag) and the demo page, so both show exactly the same card for the same decision.
-import { FACTS, formatValue, readback, type Condition, type FactId, type FactValues, type Rule } from "@tilt/core";
+import { FACTS, factLabel, formatValue, readback, type Condition, type FactId, type FactValues, type Rule } from "@tilt/core";
 import type { ActionResult } from "./decide";
 import type { FiredView } from "../ui/cards";
 import type { DoorwayContext } from "./messages";
@@ -43,17 +43,18 @@ export function firedViews(results: ActionResult[], outcome: "remind" | "pause" 
     .map(({ f, facts }): FiredView => {
       const rule = rules.get(f.ruleId);
       const meter = meterFor(rule, facts);
-      const label = meter ? cap(FACTS[meter.fact].label) : undefined;
+      // Worded for this action: "Leverage for this trade" (open), "Position leverage after this add" (add).
+      const label = meter ? cap(factLabel(meter.fact, facts?.action_type)) : undefined;
       return {
         ruleId: f.ruleId,
         rule: rule ? readback(rule) : f.ruleId,
         traderWords: f.traderWords,
         reason: f.reason,
         strength: f.then,
-        // With a number and a limit: "Leverage above your 2x limit" / "Leverage 4x · your limit 2x".
+        // With a number and a limit: "Leverage for this trade above your 2x limit" / "Leverage for this trade: 4x · your limit 2x".
         // Without one (a yes/no rule), the checker's own sentence says it.
         title: meter ? `${label} ${meter.over ? "above" : "below"} your ${meter.limitText} limit` : cap(f.reason),
-        fact: meter ? `${label} ${meter.valueText} · your limit ${meter.limitText}` : cap(f.reason),
+        fact: meter ? `${label}: ${meter.valueText} · your limit ${meter.limitText}` : cap(f.reason),
         meter,
         market: usesCoinGecko(rule),
       };

@@ -22,7 +22,7 @@ describe("the pack", () => {
       "Stop me if I add to a losing position.",
       "Make me pause if the time since my last losing trade closed is below 15 min when I open a position or add to a position.",
       "Remind me if I open without a stop.",
-      "Remind me if my planned risk is above 2% when I open a position or add to a position.",
+      "Remind me if my planned risk (for an add: the whole position's after it) is above 2% when I open a position or add to a position.",
     ]);
   });
 
