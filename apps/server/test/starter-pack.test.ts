@@ -3,10 +3,11 @@
 // saves exactly the chosen set through the same confirm path as any coach card.
 import { describe, expect, it } from "vitest";
 import { readback, type CoachCard, type Rule } from "@tilt/core";
-import { coachProposals, rules } from "../src/db/schema";
+import { coachProposals, ruleChanges, rules } from "../src/db/schema";
 import { STARTER_PACK, starterCard, starterCards } from "../src/coach/starter-pack";
 import { post, signIn, testApp } from "./helpers";
 
+const starterKey = (c: CoachCard) => c.id.replace(/^starter-/, "");
 const asRule = (c: CoachCard, then = c.selected) => ({ ...c.rule, then, id: "x", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" }) as Rule;
 
 describe("the pack", () => {
@@ -72,9 +73,27 @@ describe("routes", () => {
     expect(props.map((p) => p.status)).toEqual(["confirmed", "confirmed", "confirmed"]);
     expect(props.every((p) => p.savedRuleId)).toBe(true);
 
-    expect((await s.get()).cards).toEqual([]); // any rule = no pack
-    expect((await s.add([{ key: "stop-at-open", outcome: "remind" }])).status).toBe(409);
-    expect(await s.db.select().from(rules)).toHaveLength(3);
+    // Saved rules are tagged as starter rules.
+    expect((await s.db.select().from(rules)).every((r) => r.rule.starter === true)).toBe(true);
+
+    // Rules already covered are not offered again (and refused); the rest still can be added.
+    expect((await s.get()).cards.map((c) => starterKey(c))).toEqual(["no-adding-to-losers", "cooldown", "stop-at-open"]);
+    expect((await s.add([{ key: "no-widening", outcome: "block" }])).status).toBe(409);
+    expect((await s.add([{ key: "stop-at-open", outcome: "remind" }])).status).toBe(200);
+    expect(await s.db.select().from(rules)).toHaveLength(4);
+  });
+
+  it("'Remove all starter rules' deletes only starter-tagged rules, each logged", async () => {
+    const s = await setup();
+    await s.add([{ key: "no-widening", outcome: "block" }, { key: "risk-2pct", outcome: "remind" }]);
+    const mine = await post(s.app, "/v1/rules", { rule: undefined, when: ["open"], if: [{ fact: "leverage", op: ">", value: 10 }], then: "block", traderWords: "mine" }, s.token);
+    expect(mine.status).toBe(201);
+    const del = await s.app.request("/v1/rules/starter", { method: "DELETE", headers: { authorization: `Bearer ${s.token}` } });
+    expect(await del.json()).toEqual({ removed: 2 });
+    const left = await s.db.select().from(rules);
+    expect(left.map((r) => r.rule.traderWords)).toEqual(["mine"]);
+    const log = (await s.db.select().from(ruleChanges)).filter((c) => c.kind === "delete");
+    expect(log.map((c) => c.reason)).toEqual(["Removed all starter rules", "Removed all starter rules"]);
   });
 
   it("refuses: an unknown key, the same rule twice, an empty list, a bad outcome; nothing saved", async () => {

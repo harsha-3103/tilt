@@ -152,6 +152,18 @@ export function ruleRoutes(db: Db, now: () => number) {
     return c.json({ rule: view(row!) });
   });
 
+  // Deletes ONLY rules saved from the starter pack (tagged `starter`), each logged like any delete.
+  app.delete("/starter", async (c) => {
+    const userId = c.get("userId");
+    const rows = await db.select().from(rules).where(eq(rules.userId, userId));
+    const removed = [];
+    for (const row of rows.filter((r) => r.rule.starter === true)) {
+      const r = await deleteRule(db, userId, row.id, "Removed all starter rules");
+      if ("deleted" in r) removed.push(r.deleted);
+    }
+    return c.json({ removed: removed.length });
+  });
+
   app.delete("/:id", async (c) => {
     const parsed = DisableBody.safeParse(await body(c));
     if (!parsed.success) return c.json({ error: firstIssue(parsed.error).replace("loosen or disable", "delete") }, 400);

@@ -55,12 +55,34 @@ describe("popup states", () => {
     expect(host.querySelector("[role=tablist]")).toBeNull();
   });
 
+  it("My rules: 'Remove all starter rules' shows only with starter rules, asks to confirm, then calls the server once", async () => {
+    const rule = { id: "r1", when: ["open"], if: [{ fact: "cooldown_min", op: "<", value: 15 }], then: "pause", traderWords: "", starter: true, createdAt: "", updatedAt: "" };
+    const calls: string[] = [];
+    sendMessage.mockImplementation(async (m: { type: string; call?: { kind: string } }) => {
+      if (m.type === "status") return { wallet: WALLET, demo: false, activeRules: 1, lastSyncAt: Date.now() };
+      const k = m.call?.kind;
+      if (k) calls.push(k);
+      if (k === "rules") return { ok: true, data: { note: null, rules: [{ id: "r1", rule, readback: "Pause me.", backtest: null }] } };
+      if (k === "activity") return { ok: true, data: { today: { checked: 0, remind: 0, pause: 0, block: 0 }, last: null, fired: {} } };
+      return { ok: true, data: {} };
+    });
+    await render();
+    await act(async () => button("Record")!.click());
+    await settle();
+    await act(async () => button("Remove all starter rules")!.click());
+    expect(calls).not.toContain("rule-starter-remove"); // one click only asks
+    expect(host.querySelector("[role=alertdialog]")).toBeTruthy();
+    await act(async () => button("Remove them")!.click());
+    await settle();
+    expect(calls.filter((c) => c === "rule-starter-remove")).toHaveLength(1);
+  });
+
   it("no rules yet: says where to get some, and opens the coach", async () => {
     sendMessage.mockImplementation(async (m: { type: string }) => (m.type === "status" ? { wallet: WALLET, demo: false, activeRules: 0, lastSyncAt: Date.now() } : { ok: true, data: { messages: [] } }));
     await render();
     expect(host.textContent).toContain(NO_RULES);
     expect(NO_RULES).toBe("No rules yet: ask the coach or try the starter plan.");
-    await act(async () => button("Open coach")!.click());
+    await act(async () => button("Set up your first rules")!.click());
     expect(host.querySelector("[role=tab][aria-selected=true]")?.textContent).toBe("Coach");
   });
 

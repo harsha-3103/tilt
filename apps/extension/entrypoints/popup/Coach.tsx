@@ -35,7 +35,7 @@ export const addStarterPack: StarterAdd = async (items) => {
   }
 };
 
-export function Coach({ openStarter = false }: { openStarter?: boolean }) {
+export function Coach({ openStarter = false, autoAsk }: { openStarter?: boolean; autoAsk?: string }) {
   // The side panel gives the chat the whole height (minus header, tabs and the input).
   const height = usePlace() === "sidepanel" ? "h-[calc(100vh-230px)]" : "h-[340px]";
   const api = useMemo<CoachApi>(
@@ -44,6 +44,8 @@ export function Coach({ openStarter = false }: { openStarter?: boolean }) {
       send: (text) => orResting(ask<CoachTurn>({ kind: "send", text })),
       starter: (answers) => orResting(ask<CoachTurn>({ kind: "starter", answers })),
       starterPack: { load: loadStarterPack, add: addStarterPack },
+      // Anything unclear counts as "has rules": the chip only shows when we KNOW there are none.
+      ruleCount: async () => ((await browser.runtime.sendMessage({ type: "status" } satisfies RuntimeMessage)) as { activeRules?: number } | undefined)?.activeRules ?? -1,
       confirm: async (card: CoachCard, outcome) => {
         try {
           await ask({ kind: "confirm", id: card.id, outcome });
@@ -58,5 +60,5 @@ export function Coach({ openStarter = false }: { openStarter?: boolean }) {
     }),
     [],
   );
-  return <CoachChat api={api} chips={COACH_IDEAS} heightClass={height} openStarter={openStarter} />;
+  return <CoachChat api={api} chips={COACH_IDEAS} heightClass={height} openStarter={openStarter} {...(autoAsk ? { autoAsk } : {})} />;
 }

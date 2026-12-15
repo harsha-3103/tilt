@@ -2,6 +2,7 @@
 // Header (logo; side panel, "⋯" menu with Demo mode, Sign out), then Status | Coach | Record.
 // It holds no state of its own: everything comes from the background ("status").
 // Light or dark follows the system. While waiting it shows grey skeleton bars, never "…".
+import { FIRST_RULES_QUESTION } from "@tilt/core/coach-types";
 import { useEffect, useState } from "react";
 import { browser } from "wxt/browser";
 import { CONNECT_PATH, SERVER_URL } from "@tilt/core/config";
@@ -30,8 +31,8 @@ const TABS: { id: Tab; label: string }[] = [
 export function Popup({ place = "popup" }: { place?: Place }) {
   const [status, setStatus] = useState<Status>();
   const [tab, setTab] = useState<Tab>("status");
-  /** "Customise with the coach": open the Coach tab on the starter-plan questions. */
-  const [customise, setCustomise] = useState(false);
+  /** "Set up your first rules": the Coach tab opens and asks this by itself. */
+  const [autoAsk, setAutoAsk] = useState<string>();
   const refresh = () => void ask({ type: "status" }).then(setStatus);
   /** Side panel only: a trade the popup's "Watch replay" handed over (Record tab opens and plays it). */
   const [openTrade, setOpenTrade] = useState<string>();
@@ -97,18 +98,16 @@ export function Popup({ place = "popup" }: { place?: Place }) {
       <Tabs items={TABS} value={tab} onChange={setTab} label="Sections" className="mb-4" />
       <div key={tab} className="tilt-enter">
         {tab === "coach" ? (
-          <Coach openStarter={customise} />
+          <Coach {...(autoAsk ? { autoAsk } : {})} />
         ) : tab === "record" ? (
           <Record onAskCoach={() => setTab("coach")} openTrade={openTrade} />
         ) : (
           <StatusTab
             status={status}
-            onOpenCoach={() => setTab("coach")}
-            onCustomise={() => {
-              setCustomise(true);
+            onSetup={() => {
+              setAutoAsk(FIRST_RULES_QUESTION);
               setTab("coach");
             }}
-            onSaved={refresh}
           />
         )}
       </div>

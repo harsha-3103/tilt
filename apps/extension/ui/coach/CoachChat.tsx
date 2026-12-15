@@ -5,8 +5,8 @@
 // was written by code (readback), not by the AI. Nothing is saved until the trader taps Confirm.
 // Look: like the big chat apps. Coach replies are plain full-width text (no bubble) with a small mark;
 // the trader's messages are a quiet pill on the right.
-import { useCallback, useEffect, useRef, useState } from "react";
-import { COACH_RESTING, STARTER_QUESTIONS, type CoachCard, type CoachMessage, type CoachTurn, type Outcome, type StarterAnswers } from "@tilt/core/coach-types";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { COACH_RESTING, FIRST_RULES_QUESTION, STARTER_QUESTIONS, type CoachCard, type CoachMessage, type CoachTurn, type Outcome, type StarterAnswers } from "@tilt/core/coach-types";
 import { COINGECKO_CREDIT } from "../cards";
 import { Mark } from "../brand";
 import { BacktestView } from "../record/BacktestView";
@@ -25,8 +25,10 @@ export interface CoachApi {
   dismiss?: (card: CoachCard) => Promise<void>;
   /** The starter plan for traders with little history (popup only). */
   starter?: (answers: StarterAnswers) => Promise<CoachTurn>;
-  /** The "Start with 5 safe rules" pack: [] once the trader has any rule (popup only). */
+  /** The starter rules the trader doesn't have yet (popup only). */
   starterPack?: { load: () => Promise<CoachCard[]>; add: StarterAdd };
+  /** How many active rules the trader has (popup only): decides where "What should my first rules be?" shows. */
+  ruleCount?: () => Promise<number>;
 }
 
 const LABEL: Record<Outcome, string> = { remind: "Remind", pause: "Pause", block: "Block" };
@@ -130,6 +132,7 @@ export function CoachChat({
   tone = "popup",
   heightClass = "h-80",
   openStarter = false,
+  autoAsk,
 }: {
   api: CoachApi;
   chips?: readonly string[];
@@ -137,6 +140,8 @@ export function CoachChat({
   heightClass?: string;
   /** Open the starter-plan questions straight away ("Customise with the coach" on the Status tab). */
   openStarter?: boolean;
+  /** Ask this once the history has loaded (the Status tab's "Set up your first rules"). */
+  autoAsk?: string;
 }) {
   const t = TONES[tone];
   const reduced = useReducedMotion();
@@ -147,7 +152,10 @@ export function CoachChat({
   const [askedRule, setAskedRule] = useState(false);
   const [left, setLeft] = useState<number>();
   const [showStarter, setShowStarter] = useState(openStarter && !!api.starter);
-  const [pack, setPack] = useState<CoachCard[]>([]);
+  /** The starter rules shown under the coach's reply to "What should my first rules be?". */
+  const [packFor, setPackFor] = useState<{ at: number; cards: CoachCard[] }>();
+  const pendingPack = useRef<CoachCard[] | undefined>(undefined);
+  const [rules, setRules] = useState<number>();
   /** The `at` of the reply that just arrived: only that one is revealed word by word. */
   const [freshAt, setFreshAt] = useState<number>();
   const scroller = useRef<HTMLDivElement>(null);
@@ -164,13 +172,10 @@ export function CoachChat({
       .finally(() => setLoaded(true));
   }, [api]);
 
-  // The starter pack, for a trader with no rules yet. A failure just leaves it out.
+  // How many rules they have: with none (and no chat yet) the starter question is a chip above the input.
   useEffect(() => {
-    if (!api.starterPack) return;
-    api.starterPack
-      .load()
-      .then((c) => setPack(Array.isArray(c) ? c : []))
-      .catch(() => setPack([]));
+    if (!api.ruleCount) return;
+    api.ruleCount().then(setRules, () => setRules(undefined));
   }, [api]);
 
   const toBottom = useCallback(() => {
@@ -209,6 +214,8 @@ export function CoachChat({
     if (turn.left !== undefined) setLeft(turn.left);
     const at = Date.now();
     setFreshAt(at);
+    if (pendingPack.current) setPackFor({ at, cards: pendingPack.current });
+    pendingPack.current = undefined;
     setMessages((m) => [...m, { role: "coach", text: turn.reply, cards: turn.cards, ...(turn.replay ? { replay: turn.replay } : {}), ...(turn.blocks?.length ? { blocks: turn.blocks } : {}), at }]);
   }
 
@@ -218,8 +225,31 @@ export function CoachChat({
     setText("");
     if (field.current) field.current.style.height = "auto";
     const before = messages;
+    // The starter rules come from the server's fixed list (no AI call), shown as cards: nothing is saved until the trader agrees.
+    if (s === FIRST_RULES_QUESTION && api.starterPack) {
+      const pack = api.starterPack;
+      void run(s, async () => {
+        const cards = await pack.load().catch(() => [] as CoachCard[]);
+        pendingPack.current = cards.length ? cards : undefined;
+        return {
+          reply: cards.length
+            ? `Here are ${cards.length} safe rules most traders start with. Change the strength or remove any you don't want. Nothing is saved until you tap Add.`
+            : "You already have rules covering all of the starter ones. Ask me to suggest ideas based on your track record if you want more.",
+          cards: [],
+        };
+      });
+      return;
+    }
     void run(s, () => api.send(s, before));
   };
+
+  const autoAsked = useRef(false);
+  useEffect(() => {
+    if (!autoAsk || !loaded || autoAsked.current) return;
+    autoAsked.current = true;
+    ask(autoAsk);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoAsk, loaded]);
 
   /** A card changed (saved, dismissed): wherever it sits, a plain card or inside a suggestion. */
   const setCard = (id: string, patch: Partial<CoachCard>) =>
@@ -238,6 +268,9 @@ export function CoachChat({
     );
 
   const empty = loaded && messages.length === 0;
+  // 0 rules and no coach message ever: the starter question is a chip above the input, not in Ideas. Otherwise only in Ideas.
+  const firstRun = !!api.starterPack && rules === 0 && empty;
+  const ideas = firstRun ? chips.filter((q) => q !== FIRST_RULES_QUESTION) : chips;
 
   return (
     <div className="flex flex-col gap-2 text-sm">
@@ -249,18 +282,20 @@ export function CoachChat({
               <div className={`ml-auto h-8 w-1/2 animate-pulse rounded-full ${t.skeleton}`} />
             </div>
           )}
-          {empty && pack.length > 0 && api.starterPack && (
-            <div className="mb-3">
-              <StarterPack cards={pack} t={t} onAdd={api.starterPack.add} {...(api.starter ? { onCustomise: () => setShowStarter(true) } : {})} />
-            </div>
-          )}
           {empty && (
             <div className={`rounded-xl border border-dashed p-3 text-xs ${t.card} ${t.muted}`}>
               Ask about your record, or tell me a rule you want. I only use your own numbers, and nothing is saved until you tap Confirm.
             </div>
           )}
           {messages.map((m, i) => (
-            <MessageView key={i} m={m} t={t} tone={tone} api={api} fresh={m.at === freshAt && !reduced} onCard={setCard} />
+            <Fragment key={i}>
+              <MessageView m={m} t={t} tone={tone} api={api} fresh={m.at === freshAt && !reduced} onCard={setCard} />
+              {packFor?.at === m.at && api.starterPack && (
+                <div className="mb-3">
+                  <StarterPack cards={packFor.cards} t={t} onAdd={api.starterPack.add} {...(api.starter ? { onCustomise: () => setShowStarter(true) } : {})} />
+                </div>
+              )}
+            </Fragment>
           ))}
           {busy && <Thinking t={t} rule={askedRule} reduced={reduced} />}
         </div>
@@ -290,6 +325,13 @@ export function CoachChat({
         />
       ) : (
         <>
+          {firstRun && (
+            <div className="flex">
+              <button type="button" disabled={busy} onClick={() => ask(FIRST_RULES_QUESTION)} className={`rounded-full border px-3 py-1.5 text-xs font-medium disabled:opacity-40 ${t.chip}`}>
+                {FIRST_RULES_QUESTION}
+              </button>
+            </div>
+          )}
           <form
             className="flex items-end gap-1.5"
             onSubmit={(e) => {
@@ -298,7 +340,7 @@ export function CoachChat({
             }}
           >
             <Ideas
-              ideas={chips}
+              ideas={ideas}
               disabled={busy}
               onPick={ask}
               {...(api.starter ? { onStarter: () => setShowStarter(true) } : {})}

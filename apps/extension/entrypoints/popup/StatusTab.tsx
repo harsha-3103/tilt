@@ -16,9 +16,7 @@ import type { Activity, CoachAnswer, RuntimeMessage, Status } from "../../lib/me
 import { assetLine, conditionsLine } from "../../lib/conditions";
 import { COINGECKO_CREDIT } from "../../ui/cards";
 import { Button, Card, Disclosure, Note, Pill, Skeleton, TONE, VERDICT } from "../../ui/kit";
-import { StarterPack } from "../../ui/coach/StarterPack";
 import { TONES } from "../../ui/coach/CoachChat";
-import { addStarterPack, loadStarterPack } from "./Coach";
 import { NO_RULES } from "./Record";
 
 /** A sync failed. Calm: the rules already on this computer keep working. */
@@ -48,7 +46,7 @@ async function loadActivity(): Promise<Activity> {
   return a;
 }
 
-export function StatusTab({ status, onOpenCoach, onCustomise, onSaved }: { status: Status; onOpenCoach: () => void; onCustomise: () => void; onSaved: () => void }) {
+export function StatusTab({ status, onSetup }: { status: Status; onSetup: () => void }) {
   const [activity, setActivity] = useState<Activity | null>();
   useEffect(() => {
     loadActivity().then(setActivity, () => setActivity(null)); // null = couldn't load: the strip hides
@@ -64,7 +62,7 @@ export function StatusTab({ status, onOpenCoach, onCustomise, onSaved }: { statu
         </Note>
       )}
 
-      {noRules ? <Starter onOpenCoach={onOpenCoach} onCustomise={onCustomise} onSaved={onSaved} /> : <Hero rules={status.activeRules} />}
+      {noRules ? <Starter onSetup={onSetup} /> : <Hero rules={status.activeRules} />}
 
       {activity !== null && <Today activity={activity} />}
 
@@ -122,33 +120,15 @@ function Ring() {
   );
 }
 
-/** 0 active rules: the starter pack (or, if it can't load, one line and a way to the coach). */
-function Starter({ onOpenCoach, onCustomise, onSaved }: { onOpenCoach: () => void; onCustomise: () => void; onSaved: () => void }) {
-  const [cards, setCards] = useState<CoachCard[]>([]);
-  useEffect(() => {
-    loadStarterPack().then(setCards, () => setCards([]));
-  }, []);
+/** 0 active rules: one clear way forward. The coach tab opens and asks for starter rules by itself. */
+function Starter({ onSetup }: { onSetup: () => void }) {
   return (
-    <div className="flex flex-col gap-3">
-      {cards.length > 0 && (
-        <StarterPack
-          cards={cards}
-          t={TONES.popup}
-          onAdd={async (items) => {
-            const r = await addStarterPack(items);
-            if (r.ok) onSaved();
-            return r;
-          }}
-          onCustomise={onCustomise}
-        />
-      )}
-      <Card className="flex items-center justify-between gap-3 py-3">
-        <span className="text-body text-muted">{NO_RULES}</span>
-        <Button size="sm" kind="secondary" onClick={onOpenCoach}>
-          Open coach
-        </Button>
-      </Card>
-    </div>
+    <Card className="flex flex-col items-center gap-3 py-5 text-center">
+      <p className="text-body text-muted">{NO_RULES}</p>
+      <Button kind="primary" onClick={onSetup}>
+        Set up your first rules
+      </Button>
+    </Card>
   );
 }
 

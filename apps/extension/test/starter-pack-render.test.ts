@@ -44,11 +44,11 @@ async function click(el: Element | undefined) {
 const pack = () => host.querySelector("[data-block=starter-pack]");
 const card = (key: string) => host.querySelector(`[data-starter=${key}]`)!;
 
-/** The background, answering like the server: `rules` active rules, the pack only at 0. */
+/** The background, answering like the server: `rules` active rules. */
 function background(rules: number, history: unknown[] = []) {
   sendMessage.mockImplementation(async (m: { type: string; call?: { kind: string; items?: { key: string }[] } }) => {
     if (m.type === "status") return { wallet: WALLET, demo: false, activeRules: rules, lastSyncAt: Date.now() };
-    if (m.call?.kind === "starter-pack") return { ok: true, data: { cards: rules === 0 ? CARDS : [] } };
+    if (m.call?.kind === "starter-pack") return { ok: true, data: { cards: CARDS } };
     if (m.call?.kind === "starter-pack-add") return { ok: true, data: { saved: m.call.items!.map((i) => ({ key: i.key })), failed: [] } };
     if (m.call?.kind === "history") return { ok: true, data: { messages: history } };
     return { ok: true, data: {} };
@@ -57,38 +57,88 @@ function background(rules: number, history: unknown[] = []) {
 const packCalls = () => sendMessage.mock.calls.filter(([m]) => m.call?.kind === "starter-pack").length;
 const addCalls = () => sendMessage.mock.calls.filter(([m]) => m.call?.kind === "starter-pack-add").map(([m]) => m.call.items);
 
+const Q = "What should my first rules be?";
+const chip = () => buttons().find((b) => b.textContent?.trim() === Q && !b.closest("[role=menu]"));
+const menuItems = () => [...host.querySelectorAll("[role=menuitem]")].map((e) => e.textContent?.trim());
+const openIdeas = () => click(button("Ideas"));
+const msgs = (n: number) => Array.from({ length: n }, (_, i) => ({ role: i % 2 ? "coach" : "user", text: "hi", cards: [], at: i + 1 }));
+
 describe("popup Status tab", () => {
-  it("0 rules: 'Start with 5 safe rules', each card with its readback, strength and why", async () => {
+  it("0 rules: a hero 'Set up your first rules'; the pack itself is not on the Status tab", async () => {
     background(0);
     await act(async () => root.render(createElement(Popup)));
     await settle();
-    expect(pack()?.textContent).toContain("Start with 5 safe rules");
+    expect(button("Set up your first rules")).toBeTruthy();
+    expect(pack()).toBeNull();
+    expect(packCalls()).toBe(0);
+  });
+
+  it("'Set up your first rules' opens the Coach tab and asks by itself: 5 cards, nothing saved", async () => {
+    background(0);
+    await act(async () => root.render(createElement(Popup)));
+    await settle();
+    await click(button("Set up your first rules"));
+    await settle();
+    expect(host.querySelector("[role=tab][aria-selected=true]")?.textContent).toBe("Coach");
+    expect(host.textContent).toContain(Q); // the trader's side of the exchange
     expect(host.querySelectorAll("[data-starter]")).toHaveLength(5);
     for (const c of CARDS) {
       const el = card(c.id.replace("starter-", ""));
       expect(el.textContent).toContain(c.readbacks[c.selected]);
-      expect(el.textContent).toContain(c.why);
       expect(el.querySelector("[role=radio][aria-checked=true]")!.textContent!.toLowerCase()).toBe(c.selected);
     }
     expect(button("Add these 5 rules")).toBeTruthy();
     expect(addCalls()).toEqual([]); // shown, never saved without the tap
   });
 
-  it("1 or more rules: no pack (the server isn't even asked)", async () => {
+  it("1 or more rules: no hero", async () => {
     background(1);
     await act(async () => root.render(createElement(Popup)));
     await settle();
-    expect(pack()).toBeNull();
-    expect(packCalls()).toBe(0);
+    expect(button("Set up your first rules")).toBeUndefined();
+  });
+});
+
+describe("popup Coach tab: where the starter question shows", () => {
+  it("0 rules and no coach messages ever: a chip above the input, NOT inside Ideas", async () => {
+    background(0);
+    await act(async () => root.render(createElement(Coach)));
+    await settle();
+    expect(chip()).toBeTruthy();
+    await openIdeas();
+    expect(menuItems()).not.toContain(Q);
+    expect(menuItems()[0]).toBe("Suggest ideas based on my track record");
   });
 
-  it("remove a card and change a strength: 'Add these 4 rules' sends exactly the shown set, then confirms", async () => {
-    background(0);
-    await act(async () => root.render(createElement(Popup)));
+  it("0 rules but the trader has chatted before: only inside Ideas", async () => {
+    background(0, msgs(2));
+    await act(async () => root.render(createElement(Coach)));
     await settle();
+    expect(chip()).toBeUndefined();
+    await openIdeas();
+    expect(menuItems()).toContain(Q);
+  });
+
+  it("has rules and never chatted: only inside Ideas", async () => {
+    background(2);
+    await act(async () => root.render(createElement(Coach)));
+    await settle();
+    expect(chip()).toBeUndefined();
+    await openIdeas();
+    expect(menuItems()).toContain(Q);
+    expect(menuItems()[0]).toBe("Suggest ideas based on my track record");
+  });
+
+  it("tapping the chip: 5 cards in the chat; remove one, change a strength, 'Add these 4 rules' sends exactly that set", async () => {
+    background(0);
+    await act(async () => root.render(createElement(Coach)));
+    await settle();
+    await click(chip());
+    await settle();
+    expect(host.querySelectorAll("[data-starter]")).toHaveLength(5);
+    expect(chip()).toBeUndefined(); // the chat has started
     await click(button(/^×$/, card("no-adding-to-losers")));
     expect(card("no-adding-to-losers")).toBeNull();
-    // Turn the cooldown pause down to a reminder: the sentence follows.
     await click(button("Remind", card("cooldown")));
     expect(card("cooldown").textContent).toContain(CARDS[2]!.readbacks.remind!);
     await click(button("Add these 4 rules"));
@@ -103,29 +153,13 @@ describe("popup Status tab", () => {
     expect(host.querySelector("[data-testid=starter-pack-done]")?.textContent).toBe("Saved 4 rules. They protect your next trade.");
   });
 
-  it("'Customise with the coach' opens the Coach tab on the starter-plan questions", async () => {
+  it("the pack's 'Customise with the coach' opens the starter-plan questions", async () => {
     background(0);
-    await act(async () => root.render(createElement(Popup)));
+    await act(async () => root.render(createElement(Coach)));
     await settle();
+    await click(chip());
     await click(button("Customise with the coach"));
-    expect(host.querySelector("[role=tab][aria-selected=true]")?.textContent).toBe("Coach");
     expect(host.textContent).toContain("Starter plan: 4 quick questions");
-  });
-});
-
-describe("popup Coach tab", () => {
-  it("empty chat with 0 rules: the pack sits above the chat", async () => {
-    background(0);
-    await act(async () => root.render(createElement(Coach)));
-    await settle();
-    expect(host.querySelectorAll("[data-starter]")).toHaveLength(5);
-  });
-
-  it("with rules: no pack", async () => {
-    background(2);
-    await act(async () => root.render(createElement(Coach)));
-    await settle();
-    expect(pack()).toBeNull();
   });
 });
 

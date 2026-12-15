@@ -61,7 +61,8 @@ export function starterCard(e: StarterEntry): CoachCard {
   if (!made.ok) throw new Error(`starter pack entry ${e.key}: ${made.error}`);
   const c = made.card;
   const selected = rank(e.strength) <= rank(c.ceiling) ? e.strength : c.ceiling;
-  return { ...c, rule: { ...c.rule, then: selected }, selected };
+  // `starter: true` rides on the draft, so the saved rule is tagged (My rules: "Remove all starter rules").
+  return { ...c, rule: { ...c.rule, then: selected, starter: true }, selected };
 }
 
 export const starterCards = (pack: readonly StarterEntry[] = STARTER_PACK): CoachCard[] => pack.map(starterCard);

@@ -152,6 +152,7 @@ function Rules({ data, fired, onAskCoach, onChanged }: { data?: { note: string |
           ))}
         </ul>
       )}
+      {data.rules.some((r) => r.rule?.starter) && <RemoveStarter onChanged={onChanged} />}
       <ul className="-mx-1 flex flex-col">
         {data.rules.map((r) => {
           const n = fired?.[r.id];
@@ -204,6 +205,48 @@ function Rules({ data, fired, onAskCoach, onChanged }: { data?: { note: string |
         })}
       </ul>
     </>
+  );
+}
+
+/** "Remove all starter rules": one click, then a confirm. Only rules saved from the starter pack go; the rest stay. */
+export function RemoveStarter({ onChanged }: { onChanged?: () => void }) {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  async function remove() {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await ask({ kind: "rule-starter-remove" });
+      setAsking(false);
+      onChanged?.();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't reach the server. Nothing changed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (!asking)
+    return (
+      <div className="mb-2">
+        <Button size="sm" kind="quiet" onClick={() => setAsking(true)}>
+          Remove all starter rules
+        </Button>
+      </div>
+    );
+  return (
+    <div role="alertdialog" aria-label="Remove all starter rules?" className="mb-2 rounded-lg border border-line bg-sunken p-2.5">
+      <p className="text-xs font-semibold text-ink">Delete every rule you added from the starter pack? Rules you made yourself stay.</p>
+      <div className="mt-2 flex gap-1.5">
+        <Button size="sm" kind="secondary" busy={busy} onClick={() => void remove()}>
+          Remove them
+        </Button>
+        <Button size="sm" kind="quiet" onClick={() => setAsking(false)}>
+          Keep them
+        </Button>
+      </div>
+      {error && <p className="mt-1 text-xs font-semibold text-muted">{error}</p>}
+    </div>
   );
 }
 

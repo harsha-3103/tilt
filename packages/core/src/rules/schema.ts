@@ -47,6 +47,8 @@ export const RuleSchema = z.object({
   assets: z.array(z.string().min(1)).min(1).optional(),
   /** What the trader actually said, kept so the warning can quote them back. */
   traderWords: z.string(),
+  /** Saved from the coach's starter pack. Only used so "Remove all starter rules" can find them; the checker ignores it. */
+  starter: z.literal(true).optional(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });

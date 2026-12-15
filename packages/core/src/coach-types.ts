@@ -101,9 +101,13 @@ export type StarterKey = (typeof STARTER_QUESTIONS)[number]["key"];
 export type StarterAnswers = Partial<Record<StarterKey, string | number>>;
 
 /** The coach's "Ideas" drop-up (popup, side panel, demo): a mix for new and experienced traders. */
+export const FIRST_RULES_QUESTION = "What should my first rules be?";
+/** First in the list on purpose: the coach reads the record and suggests rules from it. */
+export const TRACK_RECORD_IDEAS = "Suggest ideas based on my track record";
 export const COACH_IDEAS = [
+  TRACK_RECORD_IDEAS,
   "Explain my record",
-  "What should my first rules be?",
+  FIRST_RULES_QUESTION,
   `Why does ${APP_NAME} flag my cooldown?`,
   "Show my worst trade",
 ] as const;
