@@ -217,17 +217,18 @@ These are enforced in code and covered by tests. The full list of 21 is in [`doc
 ## Honest limits
 
 - **It needs history to say anything about you.** With fewer than a few hundred trades, most tests will honestly say "not enough data". Rules and market weather work from day one; personal patterns take time.
-- **SOL, ETH and BTC perps on Jupiter only** for now.
+- **SOL, ETH and BTC perps on Jupiter only** for now. 
 - **A stop sent as a separate transaction isn't visible at the click.** Rules about stops treat it as unknown and say so.
 - **Chase history is SOL-only** in this version.
 - **The math is version one.** Outcomes are binary (severe loss or not); it doesn't yet weigh *how much* a habit costs in dollars.
 - **Chrome desktop only.** No mobile yet.
 - **It hasn't had an external security audit.** The design keeps the attack surface small (no keys, no transaction building), but an audit is the first thing prize money would fund.
+- Tested with Phantom. Other Solana wallets (Solflare, Backpack) may work but haven't been tested yet.
 
 ## Roadmap
 
 - **Security audit** before any wider release.
-- **More markets:** Jupiter's newer markets, including tokenized stocks, then other Solana perps venues. More of CoinGecko's long-tail data as coverage grows.
+- **More markets:** Jupiter's newer markets, including tokenized stocks, then other Solana perps venues, and more of CoinGecko's long-tail data as coverage grows. Venues plug in as adapters: `packages/core/src/adapters/jupiter` decodes and normalises Jupiter's transactions into venue-neutral facts, and the rules, record tests, coach and cards don't know which venue a trade came from. Adding a venue means a new adapter (decode, normalise, test fixtures) and a page hook for that site, not a rewrite.
 - **Math v2:** continuous outcomes (how much a habit costs, not just whether it's linked to severe losses), a Bayesian "how sure are we" in place of yes/no labels, and a dollar cost per habit.
 - **Your plan, per trade:** record a target and hold time when you open, and show them on the replay.
 - **Replays where they matter:** "last time you did this" on the card itself, and a replay after every close.
