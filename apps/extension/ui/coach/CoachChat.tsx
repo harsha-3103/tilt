@@ -442,6 +442,12 @@ function RuleCard({ card, t, api, onChange }: { card: CoachCard; t: Tone; api: C
         {done && <Pill tone={status === "confirmed" ? "pass" : "neutral"}>{status === "confirmed" ? "Saved" : status === "dismissed" ? "Not saved" : "Expired"}</Pill>}
       </div>
       <p className="mt-1 text-body font-semibold text-ink">{card.readbacks[choice]}</p>
+      {!done && (
+        <p className="mt-1 text-xs text-muted">
+          Strength: <span className={`font-semibold ${TONE[STRENGTH[choice].tone].text}`}>{LABEL[choice]}</span>
+          {card.intent && choice === card.intent.outcome ? <> · set from your words “{card.intent.words}”</> : null}
+        </p>
+      )}
 
       {!done && (
         <div className="mt-2.5 flex flex-wrap items-center gap-2">

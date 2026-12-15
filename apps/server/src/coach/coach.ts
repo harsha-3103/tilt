@@ -6,6 +6,7 @@ import { APP_NAME, type CoachBlock, type CoachCard, type Rule } from "@tilt/core
 import { catalogBlock, type CoachContext } from "./context";
 import { systemBlocks, TOOLS } from "./prompt";
 import { buildCard, cardNumbers } from "./proposals";
+import { intentStrength } from "./policy";
 import { Allowed, collectNumbers, limitSentences, numbersIn, strip, unbacked } from "./guard";
 import { blockNumbers, findingsBlock, ruleActivityBlock, snapshotBlock, suggestBlock, type BlockSources } from "./blocks";
 import type { CoachModel } from "./model";
@@ -75,14 +76,15 @@ async function attempt(i: TurnInput, model: CoachModel, correction?: string): Pr
       if (b.type === "text" && b.text.trim()) texts.push(b.text.trim());
       if (b.type !== "tool_use") continue;
       if (b.name === "propose_rule") {
-        const made = buildCard(b.input, i.activeRules, i.newId());
+        // The card opens on the strength the trader's own words ask for (code reads them, not the AI).
+        const made = buildCard(b.input, i.activeRules, i.newId(), intentStrength(i.userText));
         if (made.ok) out.cards.push(made.card);
         results.push({
           type: "tool_result",
           tool_use_id: b.id,
           is_error: !made.ok,
           content: made.ok
-            ? `Card shown. Choices for the trader: ${made.card.options.join(", ")} (starts on ${made.card.selected}${made.card.capped ? `; capped at ${made.card.ceiling} by policy` : ""}). Not saved until they tap Confirm.`
+            ? `Card shown. Choices for the trader: ${made.card.options.join(", ")} (opens on ${made.card.selected}${made.card.intent ? `, set from their words "${made.card.intent.words}"` : ""}${made.card.capped ? `; capped at ${made.card.ceiling} by policy` : ""}). Not saved until they tap Confirm.`
             : `Not shown: ${made.error}`,
         });
       } else if (b.name === "cant_track") {

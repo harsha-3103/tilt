@@ -25,8 +25,14 @@ export interface CoachCard {
   rule: RuleDraft;
   /** Outcomes the trader may pick, weakest first. Never more than `ceiling`. */
   options: Outcome[];
-  /** What's selected when the card appears: always the weakest option (pause/block never pre-selected). */
+  /**
+   * What's selected when the card appears. Set from the trader's own words when they are clear
+   * ("never let me" -> block, "slow me down" -> pause, "remind me" -> remind), still capped by the
+   * policy; otherwise the weakest option. The trader can change it before Confirm.
+   */
   selected: Outcome;
+  /** Why the card opened on `selected`: the trader's words that set it. Absent = the default (weakest). */
+  intent?: { outcome: Outcome; words: string };
   /** The strongest outcome the policy allows for these facts. */
   ceiling: Outcome;
   /** The AI asked for more than the ceiling, so the card was capped. */

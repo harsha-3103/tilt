@@ -545,3 +545,13 @@ Read first: `doRefresh` and `status` in `apps/extension/entrypoints/background.t
 **Read first.** `apps/extension/test/rules-critical.test.ts`: your real 11.8x open against a 2x block rule, a 3x remind rule, and each "never silent" case.
 
 **Change it yourself.** The wording of each note is in `uncheckedNote`.
+
+## Rules-critical 3: strength from your words
+
+**What it does.** When you ask the coach for a rule, the card now opens on the strength your words ask for: "never let me", "block me", "don't allow", "stop me", "prohibits" give **Block**; "slow me down" or "make me think" give **Pause**; "remind me" gives **Remind**. Anything else opens on Remind. The card shows "Strength: Block · set from your words 'never let me'" above Confirm, you can still change it, and Confirm saves exactly what is selected. The policy still caps it: market facts (volatility, mood, chase score) stop at Pause. This replaces the 15 Dec "never pre-select pause or block" policy (owner's decision, 16 Dec).
+
+**How data flows.** CODE reads your words, not the AI: `intentStrength(text)` in `apps/server/src/coach/policy.ts` finds the first clear phrase. `buildCard(..., intent)` in `proposals.ts` picks the strongest allowed option up to it (`pickOption`), and the card carries `intent` so the popup can say why.
+
+**Read first.** `apps/server/test/intent.test.ts` (your own 15 Dec sentences are in it).
+
+**Change it yourself.** Add a phrase to the `INTENT` list in `policy.ts` and a line to the test.

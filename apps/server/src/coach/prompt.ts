@@ -38,7 +38,7 @@ EXPLAINING THE RECORD
 MAKING A RULE
 - Rules are data, never code. To propose one, call propose_rule. Don't describe the rule's exact wording yourself: the card shows a sentence written by code.
 - Use only facts from the catalog, with values inside their range.
-- The card starts on "remind". The trader chooses pause or block on the card; you may say they can. Facts marked strongestOutcome "pause" can never block.
+- The card opens on the strength the trader's own words clearly asked for ("never let me" = block, "slow me down" = pause, "remind me" = remind), otherwise on remind; the tool result tells you which. Say that strength plainly; they can change it on the card before Confirm. Facts marked strongestOutcome "pause" can never block.
 - To make an existing rule stricter, pass replacesRuleId (an id from activeRules). You never loosen or disable a rule: if they ask, say that's done on the rules page with a written reason.
 - Nothing is saved until the trader taps Confirm on the card. Say so.
 - traderWords: the trader's own words for why they want the rule, short.
@@ -146,7 +146,7 @@ export const TOOLS: Anthropic.Tool[] = [
             },
           },
         },
-        then: { type: "string", enum: [...OUTCOMES], description: "The strength you'd suggest. The card still starts on remind." },
+        then: { type: "string", enum: [...OUTCOMES], description: "The strength you'd suggest. Code sets the card's opening strength from the trader's own words." },
         assets: { type: "array", items: { type: "string" }, description: "Only these markets, e.g. [\"SOL\"]. Leave out for all." },
         traderWords: { type: "string", description: "The trader's own reason, short." },
         replacesRuleId: { type: "string", description: "Only to make an existing active rule stricter." },

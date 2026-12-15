@@ -64,7 +64,8 @@ describe("coach: rule cards and Confirm", () => {
     const s = await setup(new FakeModel(proposeLeverage));
     const turn = await s.say("Block me above 10x leverage");
     const card = turn.cards[0]!;
-    expect(card).toMatchObject({ selected: "remind", options: ["remind", "pause", "block"] });
+    // "Block me": the card opens on block (strength from intent), and is still not saved.
+    expect(card).toMatchObject({ selected: "block", options: ["remind", "pause", "block"], intent: { outcome: "block" } });
     expect(await s.db.select().from(rules)).toHaveLength(0);
 
     const res = await post(s.app, `/v1/coach/proposals/${card.id}/confirm`, { outcome: "block", rule: leverageRule(2, "block") }, s.token);

@@ -1,12 +1,13 @@
 // AI tool call -> a rule card the trader can trust. Code, not the AI, decides everything here:
 //   1. the rule must pass the real RuleSchema (facts from the catalog, values in range);
 //   2. only "offered" facts (no legacy ones);
-//   3. the strength policy caps the outcome (policy.ts) and nothing strong is pre-selected;
+//   3. the strength policy caps the outcome (policy.ts); the card opens on the strength the trader's
+//      own words ask for (intentStrength), else the weakest;
 //   4. a change to an existing rule must be PROVEN tighter (compareRules); the coach never loosens;
 //   5. the sentences on the card come from readback(), so they say exactly what the checker enforces.
 import { z } from "zod";
 import { compareRules, FACTS, readback, RuleSchema, type CoachCard, type Outcome, type Rule, type RuleDraft } from "@tilt/core";
-import { isStronger, outcomesUpTo, ruleCeiling } from "./policy";
+import { isStronger, outcomesUpTo, pickOption, ruleCeiling } from "./policy";
 import { CARD_WHY_CHARS } from "../config";
 
 const Draft = RuleSchema.omit({ id: true, createdAt: true, updatedAt: true });
@@ -22,8 +23,9 @@ const asRule = (d: RuleDraft): Rule => ({ ...d, id: "card", createdAt: "2026-01-
 /**
  * @param raw     the tool call's input, untrusted
  * @param active  the trader's ACTIVE rules (a change may only target one of these)
+ * @param intent  the strength the trader's own words asked for (policy.ts intentStrength), if any
  */
-export function buildCard(raw: unknown, active: readonly Rule[], id: string): CardResult {
+export function buildCard(raw: unknown, active: readonly Rule[], id: string, intent?: { outcome: Outcome; words: string }): CardResult {
   const parsed = ProposalInput.safeParse(raw);
   if (!parsed.success) {
     const i = parsed.error.issues[0];
@@ -48,7 +50,7 @@ export function buildCard(raw: unknown, active: readonly Rule[], id: string): Ca
       return { ok: false, error: "that change is not clearly tighter than the current rule; the coach only proposes new or tighter rules" };
   }
 
-  const selected = options[0]!;
+  const selected = pickOption(options, intent?.outcome);
   const readbacks: Partial<Record<Outcome, string>> = {};
   for (const o of options) readbacks[o] = readback(asRule({ ...draft, then: o }));
 
@@ -65,6 +67,7 @@ export function buildCard(raw: unknown, active: readonly Rule[], id: string): Ca
       capped,
       readbacks,
       why,
+      ...(intent ? { intent: { outcome: selected, words: intent.words } } : {}),
     },
   };
 }

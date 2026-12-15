@@ -2,7 +2,10 @@
 //   - "block" only on exact facts about the trader's OWN actions or account (leverage, risk, stop, ...).
 //   - Market facts (CoinGecko weather, chase score, US hours, ...) can only pause at most:
 //     the market isn't the trader's mistake, and its data can be stale or approximate.
-//   - pause/block are never pre-selected: a card starts on the weakest option it allows.
+//   - A card opens on the strength the trader's OWN words clearly ask for (owner's decision, 16 Dec,
+//     replacing "pause/block never pre-selected"): "never let me / block me / don't allow / stop me"
+//     -> block, "slow me down / make me think" -> pause, "remind me" -> remind. Anything else opens on
+//     the weakest option. Always capped by the ceiling, always needs Confirm. Code reads the words, not the AI.
 // This is the COACH's policy only. The checker and the rules API are unchanged.
 import { FACTS, OUTCOMES, type FactId, type Outcome, type RuleDraft } from "@tilt/core";
 
@@ -36,3 +39,34 @@ export const isStronger = (a: Outcome, b: Outcome) => rank(a) > rank(b);
 
 /** Facts the coach may use: everything in the catalog except the older overlapping ("legacy") ones. */
 export const OFFERED_FACTS = (Object.keys(FACTS) as FactId[]).filter((id) => !FACTS[id].legacy && !FACTS[id].hidden);
+
+/** Phrases that clearly ask for a strength, strongest first within each group. Lower-cased, apostrophes normalised. */
+const INTENT: { outcome: Outcome; re: RegExp }[] = [
+  {
+    outcome: "block",
+    re: /\b(never let me|never allow me|don'?t let me|do not let me|don'?t allow|do not allow|not allow me|block me|stop me|prohibits?|forbids?|prevents? me|never ever let me)\b/,
+  },
+  { outcome: "pause", re: /\b(slow me down|make me (?:think|pause|stop and think|wait)|pause me|give me a pause|make me slow down)\b/ },
+  { outcome: "remind", re: /\b(remind me|warn me|nudge me|just tell me|let me know)\b/ },
+];
+
+/**
+ * The strength the trader's words clearly ask for, or undefined. When several phrases appear, the
+ * one that comes FIRST in their message wins ("remind me, don't block me" -> remind).
+ */
+export function intentStrength(text: string): { outcome: Outcome; words: string } | undefined {
+  const t = text.toLowerCase().replace(/[\u2018\u2019]/g, "'");
+  let best: { outcome: Outcome; words: string; at: number } | undefined;
+  for (const { outcome, re } of INTENT) {
+    const m = re.exec(t);
+    if (m && (!best || m.index < best.at)) best = { outcome, words: m[0], at: m.index };
+  }
+  return best && { outcome: best.outcome, words: best.words };
+}
+
+/** The strongest offered option that doesn't go past `wanted` (options are weakest first). */
+export function pickOption(options: readonly Outcome[], wanted: Outcome | undefined): Outcome {
+  if (!wanted) return options[0]!;
+  const fit = options.filter((o) => rank(o) <= rank(wanted));
+  return fit.length ? fit[fit.length - 1]! : options[0]!;
+}
