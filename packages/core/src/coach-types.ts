@@ -43,9 +43,9 @@ export interface CoachCard {
   /**
    * For "new", per strength: an active rule that already covers this one at that strength (fires
    * wherever it would, at least as strong; rules/redundant.ts). `number` = its place in My rules.
-   * The card says "Already covered by #N" and offers Skip first; Confirm still works.
+   * The card shows the redundant badge and `reason`, and offers Skip first; Confirm still works.
    */
-  coveredBy?: Partial<Record<Outcome, { ruleId: string; number: number; readback: string }>>;
+  coveredBy?: Partial<Record<Outcome, { ruleId: string; number: number; readback: string; /** The one line the card shows (coverReason), written by code. */ reason: string }>>;
   /** Why the card opened on `selected`: the trader's words that set it. Absent = the default (weakest). */
   intent?: { outcome: Outcome; words: string };
   /** The strongest outcome the policy allows for these facts. */

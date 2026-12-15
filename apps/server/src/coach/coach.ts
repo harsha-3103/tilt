@@ -161,7 +161,18 @@ function short(i: TurnInput, text: string): { reply: string; trimmed: number } {
   return { reply: r.text, trimmed: r.dropped };
 }
 
+/** What the coach says above a redundant card: the card explains why, so the chat doesn't. */
+export const REDUNDANT_REPLY = "This is already covered by one of your rules.";
+
+/** One redundant proposal = one short sentence in the chat (enforced by code, not left to the AI). */
 export async function runTurn(i: TurnInput): Promise<TurnResult> {
+  const r = await runTurnInner(i);
+  const [only] = r.cards;
+  if (!r.resting && r.cards.length === 1 && only!.kind === "new" && only!.coveredBy?.[only!.selected]) return { ...r, reply: REDUNDANT_REPLY };
+  return r;
+}
+
+async function runTurnInner(i: TurnInput): Promise<TurnResult> {
   if (!i.model) return RESTING;
   const model = i.model;
   let first: Attempt;

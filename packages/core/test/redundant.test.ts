@@ -1,7 +1,7 @@
 // Redundant rules and ladders: a rule adds nothing when another fires wherever it does, at least as
 // strong. Display and coach advice only: the checker's decisions don't depend on this.
 import { describe, expect, it } from "vitest";
-import { coveringRule, ladders, redundantRules, rulesMadeRedundant, type RuleLike } from "../src/rules/redundant";
+import { coverReason, coveringRule, coveringRules, ladders, redundantRules, rulesMadeRedundant, type RuleLike } from "../src/rules/redundant";
 import type { Outcome } from "../src/rules/schema";
 
 const lev = (id: string, then: Outcome, value: number, extra: Partial<RuleLike> = {}): RuleLike => ({
@@ -82,5 +82,30 @@ describe("coach helpers", () => {
   it("rulesMadeRedundant: a new block 5x makes an existing remind 6x add nothing", () => {
     const active = [lev("r6", "remind", 6), lev("x", "remind", 4)];
     expect(rulesMadeRedundant({ when: ["open", "add"], if: [{ fact: "leverage", op: ">", value: 5 }], then: "block" }, active).map((r) => r.id)).toEqual(["r6"]);
+  });
+});
+
+describe("coverReason: the one line on a redundant card", () => {
+  it("'>' names the threshold: 'above 5x'", () => {
+    expect(coverReason(3, lev("b5", "block", 5), "remind")).toBe("Rule #3 already blocks above 5x, so this would never fire.");
+  });
+  it("'>=' reads '5x or more'", () => {
+    const r: RuleLike = { id: "x", when: ["open"], if: [{ fact: "leverage", op: ">=", value: 5 }], then: "block" };
+    expect(coverReason(3, r, "remind")).toBe("Rule #3 already blocks at 5x or more, so this would never fire.");
+  });
+  it("'<' reads 'below 15 min' and the verb follows the strength", () => {
+    const r: RuleLike = { id: "x", when: ["open"], if: [{ fact: "cooldown_min", op: "<", value: 15 }], then: "pause" };
+    expect(coverReason(1, r, "remind")).toBe("Rule #1 already pauses below 15 min, so this would never fire.");
+  });
+  it("yes/no rules: 'covers this at a stronger level' (plain 'covers this' at the same strength)", () => {
+    const r: RuleLike = { id: "x", when: ["open"], if: [{ fact: "no_stop_at_open", op: "=", value: true }], then: "block" };
+    expect(coverReason(2, r, "remind")).toBe("Rule #2 already covers this at a stronger level.");
+    expect(coverReason(2, r, "block")).toBe("Rule #2 already covers this.");
+  });
+  it("several covering rules: names the strictest and adds '+N more'", () => {
+    const active = [lev("r5", "remind", 5), lev("b5", "block", 5), lev("p5", "pause", 5)];
+    const all = coveringRules({ when: ["open", "add"], if: [{ fact: "leverage", op: ">", value: 8 }], then: "remind" }, active);
+    expect(all.map((r) => r.id)[0]).toBe("b5");
+    expect(coverReason(2, all[0]!, "remind", all.length - 1)).toBe("Rule #2 already blocks above 5x, so this would never fire (+2 more).");
   });
 });

@@ -103,6 +103,18 @@ describe("rule cards", () => {
   });
 });
 
+describe("coach reply above a redundant card", () => {
+  it("is ONE short sentence, whatever the AI wrote; a normal card keeps the AI's text", async () => {
+    const T = "2026-12-01T00:00:00.000Z";
+    const mine = [{ ...leverageRule(5, "block"), id: "b5", traderWords: "", createdAt: T, updatedAt: T }] as never;
+    const long = "Here's a remind above 6x. It overlaps your cap. Tap Confirm if you still want it.";
+    const red = await turn([{ text: long, tools: [{ name: "propose_rule", input: leverageRule(6, "remind") }] }, { text: long }], { activeRules: mine }).run;
+    expect(red.reply).toBe("This is already covered by one of your rules.");
+    const fresh = await turn([{ text: "Here's a cap.", tools: [{ name: "propose_rule", input: leverageRule(10, "block") }] }, { text: "Tap Confirm to save it." }], { userText: "Block me above 10x leverage" }).run;
+    expect(fresh.reply).not.toBe("This is already covered by one of your rules.");
+  });
+});
+
 describe("rule cards: redundant rules and ladders", () => {
   const T = "2026-12-01T00:00:00.000Z";
   const active = (id: string, value: number, then: "remind" | "pause" | "block") =>
@@ -114,6 +126,13 @@ describe("rule cards: redundant rules and ladders", () => {
     expect(r.card.kind).toBe("new");
     expect(r.card.coveredBy?.remind).toMatchObject({ ruleId: "b5", number: 2 });
     expect(r.card.options).toContain("remind");
+  });
+  it("the card carries its one-line reason, per strength, from the strictest covering rule", () => {
+    const rules = [active("r5", 5, "remind"), active("b5", 5, "block")];
+    const r = buildCard(leverageRule(6, "remind"), rules, "c4");
+    if (!r.ok) throw new Error(r.error);
+    expect(r.card.coveredBy?.remind?.reason).toBe("Rule #2 already blocks above 5x, so this would never fire (+1 more).");
+    expect(r.card.coveredBy?.block?.ruleId).toBe("b5"); // a block above 6x is covered by a block above 5x too
   });
   it("a new block 5x over an active remind 6x: a replace card for the weaker rule (Confirm required)", () => {
     const r = buildCard(leverageRule(5, "block"), [active("r6", 6, "remind")], "c2");

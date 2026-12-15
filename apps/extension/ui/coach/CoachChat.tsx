@@ -12,7 +12,7 @@ import { Mark } from "../brand";
 import { BacktestView } from "../record/BacktestView";
 import { ReplayChart } from "../record/ReplayChart";
 import { Markdown, revealFor } from "./markdown";
-import { Button, Collapse, Chevron, Pill, STRENGTH, TONE } from "../kit";
+import { Button, Collapse, Chevron, Pill, RedundantBadge, STRENGTH, TONE } from "../kit";
 import { BlockView } from "./Blocks";
 import { StarterPack, type StarterAdd } from "./StarterPack";
 
@@ -483,7 +483,7 @@ function RuleCard({ card, t, api, onChange }: { card: CoachCard; t: Tone; api: C
       <div className="flex items-center justify-between gap-2">
         <p className="text-[11px] font-semibold text-faint">
           {card.number ? `${card.number}. ` : ""}
-          {card.kind === "delete" ? "Delete a rule" : card.kind === "tighten" ? "Replace a rule" : "New rule"}
+          {card.kind === "delete" ? "Delete a rule" : card.kind === "tighten" ? "Replace a rule" : covered && !done ? <RedundantBadge /> : "New rule"}
         </p>
         {done && (
           <Pill tone={status === "confirmed" ? "pass" : "neutral"}>
@@ -500,16 +500,14 @@ function RuleCard({ card, t, api, onChange }: { card: CoachCard; t: Tone; api: C
               <span className="line-through">{card.oldReadback}</span> →
             </p>
           )}
-          <p className="mt-1 text-body font-semibold text-ink">{card.readbacks[choice]}</p>
+          <p className={`mt-1 text-body font-semibold ${covered && !done ? "text-muted" : "text-ink"}`}>{card.readbacks[choice]}</p>
         </>
       )}
-      {!done && card.overlaps?.length ? (
-        <p className="mt-1 text-xs text-muted">Overlaps your rule{card.overlaps.length > 1 ? "s" : ""}: {card.overlaps.map((o) => o.readback).join(" · ")}</p>
-      ) : null}
+      {/* Redundant: ONE line, written by code (coverReason). Otherwise a plain overlap, listed as before. */}
       {!done && covered ? (
-        <p className="mt-1 text-xs font-semibold text-muted">
-          Already covered by #{covered.number}: {covered.readback} You can skip this one.
-        </p>
+        <p data-testid="redundant-reason" className="mt-1 text-xs text-muted">{covered.reason}</p>
+      ) : !done && card.overlaps?.length ? (
+        <p className="mt-1 text-xs text-muted">Overlaps your rule{card.overlaps.length > 1 ? "s" : ""}: {card.overlaps.map((o) => o.readback).join(" · ")}</p>
       ) : null}
       {!done && card.kind !== "delete" && (
         <p className="mt-1 text-xs text-muted">

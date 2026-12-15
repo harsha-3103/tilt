@@ -48,6 +48,11 @@ export function Note({ tone = "info", className = "", children, ...rest }: HTMLA
   );
 }
 
+/** Amber "REDUNDANT" pill: a rule that would never change the outcome (coach card, and "covered by #N" in My rules). */
+export function RedundantBadge({ label = "Redundant" }: { label?: string }) {
+  return <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest ${NOTE.warn}`}>{label}</span>;
+}
+
 /** A grey placeholder shown while something loads, sized like what it stands for (no layout jump). */
 export function Skeleton({ className = "h-4" }: { className?: string }) {
   return <div aria-hidden="true" className={`animate-pulse rounded-md bg-sunken motion-reduce:animate-none ${className}`} />;

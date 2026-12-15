@@ -6,7 +6,7 @@
 //   4. a change to an existing rule must be PROVEN tighter (compareRules); the coach never loosens;
 //   5. the sentences on the card come from readback(), so they say exactly what the checker enforces.
 import { z } from "zod";
-import { compareRules, coveringRule, FACTS, ladders, readback, redundantRules, RuleSchema, rulesMadeRedundant, type CoachCard, type Outcome, type Rule, type RuleDraft } from "@tilt/core";
+import { compareRules, coverReason, coveringRule, coveringRules, FACTS, ladders, readback, redundantRules, RuleSchema, rulesMadeRedundant, type CoachCard, type Outcome, type Rule, type RuleDraft } from "@tilt/core";
 import { isStronger, outcomesUpTo, pickOption, ruleCeiling } from "./policy";
 import { CARD_WHY_CHARS } from "../config";
 
@@ -80,8 +80,12 @@ export function buildCard(raw: unknown, active: readonly Rule[], id: string, int
   const coveredBy: NonNullable<CoachCard["coveredBy"]> = {};
   if (!old)
     for (const o of options) {
-      const by = coveringRule({ ...draft, then: o }, active);
-      if (by) coveredBy[o] = { ruleId: by.id, number: active.indexOf(by as Rule) + 1, readback: readback(by as Rule) };
+      const all = coveringRules({ ...draft, then: o }, active);
+      const by = all[0];
+      if (by) {
+        const number = active.indexOf(by as Rule) + 1;
+        coveredBy[o] = { ruleId: by.id, number, readback: readback(by as Rule), reason: coverReason(number, by, o, all.length - 1) };
+      }
     }
 
   return {

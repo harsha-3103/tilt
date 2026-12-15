@@ -16,7 +16,7 @@ import { ruleListView } from "../../lib/rule-list";
 import { BacktestView } from "../../ui/record/BacktestView";
 import { ReplayChart } from "../../ui/record/ReplayChart";
 import { Sparkline, sinceLeft, type SparkData } from "../../ui/record/Sparkline";
-import { Button, Empty, ErrorState, ExpandRow, Pill, Skeleton, STRENGTH, TONE, Tabs } from "../../ui/kit";
+import { Button, Empty, ErrorState, ExpandRow, Pill, RedundantBadge, Skeleton, STRENGTH, TONE, Tabs } from "../../ui/kit";
 import { openSidePanel, usePlace, useWindowId } from "../../ui/app/Shell";
 
 /** No active rules yet: where to get some (the Status tab says the same). */
@@ -176,7 +176,7 @@ function Rules({ data, fired, onAskCoach, onChanged }: { data?: { note: string |
                   <span className={`min-w-0 flex-1 truncate text-body font-semibold ${r.status === "disabled" ? "text-faint line-through" : "text-ink"}`}>{r.rule ? ruleTitle(r.rule) : r.readback}</span>
                   {view.coveredBy.has(r.id) && (
                     <span className="shrink-0" title="Another rule already covers this one: it never changes the outcome">
-                      <Pill tone="neutral">covered by #{view.coveredBy.get(r.id)}</Pill>
+                      <RedundantBadge label={`covered by #${view.coveredBy.get(r.id)}`} />
                     </span>
                   )}
                   {fired !== undefined && (
