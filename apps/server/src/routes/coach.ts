@@ -26,7 +26,7 @@ import { ACTIVITY_DAYS, ACTIVITY_MAX, buildContext, type ActivityInput, type Rep
 import type { PriceHours } from "../services/priceHours";
 import { chartFor } from "../services/replay";
 import type { CoachModel } from "../coach/model";
-import { changeRule, createRule, deleteRule } from "./rules";
+import { changeRule, createRule, deleteRule, tightenStrength } from "./rules";
 import { STARTER_PACK, starterCard, starterCards } from "../coach/starter-pack";
 
 import { COACH_DAILY_LIMIT, MAX_MESSAGE_CHARS, PROPOSAL_TTL_MS, coachLimits } from "../config";
@@ -338,7 +338,12 @@ export function coachRoutes(db: Db, deps: CoachDeps, now: () => number) {
     let error: { status: 400 | 404 | 409; error: string } | undefined;
     try {
       if (p.card.kind === "new") saved = await createRule(db, now, userId, draft);
-      else if (p.card.kind === "delete") {
+      else if (p.card.kind === "strength") {
+        // Server guard: stronger than the rule is NOW, or 409. The client and the card are not trusted.
+        const r = await tightenStrength(db, now, userId, p.card.replacesRuleId!, outcome);
+        if (r.status === 200) saved = r.rule;
+        else error = { status: r.status, error: r.error };
+      } else if (p.card.kind === "delete") {
         // Logged with the trader's own words from the chat (deleting is the strongest loosening).
         const words = await lastUserWords(userId);
         const r = await deleteRule(db, userId, p.card.replacesRuleId!, `Deleted through the coach: "${words}"`.slice(0, 500));

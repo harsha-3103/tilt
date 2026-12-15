@@ -432,12 +432,42 @@ function MessageView({ m, t, tone, api, fresh, onCard }: { m: CoachMessage; t: T
             <ReplayChart chart={m.replay} tone={tone === "demo" ? "dark" : "auto"} />
           </div>
         )}
-        {m.cards.map((c) => (
-          <div key={c.id} className={`w-full ${later(blocks.length).className}`} style={later(blocks.length).style}>
-            {renderCard(c)}
-          </div>
-        ))}
+        <StrengthPick cards={m.cards} t={t} renderCard={renderCard} />
+        {m.cards
+          .filter((c) => !(c.kind === "strength" && c.number))
+          .map((c) => (
+            <div key={c.id} className={`w-full ${later(blocks.length).className}`} style={later(blocks.length).style}>
+              {renderCard(c)}
+            </div>
+          ))}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Several rules could be the one the trader meant ("make my leverage rule stronger"): each is a small option,
+ * and only the one they pick opens its Confirm card. Nothing changes until that Confirm.
+ */
+export function StrengthPick({ cards, t, renderCard }: { cards: CoachCard[]; t: Tone; renderCard: (c: CoachCard) => React.ReactNode }) {
+  const options = cards.filter((c) => c.kind === "strength" && c.number);
+  const [picked, setPicked] = useState<string>();
+  if (!options.length) return null;
+  const chosen = options.find((c) => c.id === picked);
+  return (
+    <div data-testid="strength-pick" className="flex w-full flex-col gap-1.5">
+      {!chosen && (
+        <ul className="flex flex-col gap-1" aria-label="Which rule?">
+          {options.map((c) => (
+            <li key={c.id}>
+              <button type="button" onClick={() => setPicked(c.id)} className={`w-full rounded-lg border px-3 py-2 text-left text-xs ${t.chip}`}>
+                <span className="font-semibold">{c.number}.</span> {c.oldReadback} <span className="text-faint">({c.from ? LABEL[c.from] : ""} → {LABEL[c.selected]})</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {chosen && renderCard(chosen)}
     </div>
   );
 }
@@ -502,7 +532,7 @@ function RuleCard({ card, t, api, onChange }: { card: CoachCard; t: Tone; api: C
       <div className="flex items-center justify-between gap-2">
         <p className="text-[11px] font-semibold text-faint">
           {card.number ? `${card.number}. ` : ""}
-          {card.kind === "delete" ? "Delete a rule" : card.kind === "tighten" ? "Replace a rule" : covered && !done ? <RedundantBadge /> : "New rule"}
+          {card.kind === "delete" ? "Delete a rule" : card.kind === "tighten" ? "Replace a rule" : card.kind === "strength" ? "Make a rule stricter" : covered && !done ? <RedundantBadge /> : "New rule"}
         </p>
         {done && (
           <Pill tone={status === "confirmed" ? "pass" : "neutral"}>
@@ -519,6 +549,11 @@ function RuleCard({ card, t, api, onChange }: { card: CoachCard; t: Tone; api: C
               <span className="line-through">{card.oldReadback}</span> →
             </p>
           )}
+          {card.kind === "strength" && card.from && (
+            <p data-testid="strength-change" className="mt-1 text-xs font-semibold text-muted">
+              {LABEL[card.from]} → {LABEL[card.selected]}
+            </p>
+          )}
           <p className={`mt-1 text-body font-semibold ${covered && !done ? "text-muted" : "text-ink"}`}>{card.readbacks[choice]}</p>
         </>
       )}
@@ -528,7 +563,7 @@ function RuleCard({ card, t, api, onChange }: { card: CoachCard; t: Tone; api: C
       ) : !done && card.overlaps?.length ? (
         <p className="mt-1 text-xs text-muted">Overlaps your rule{card.overlaps.length > 1 ? "s" : ""}: {card.overlaps.map((o) => o.readback).join(" · ")}</p>
       ) : null}
-      {!done && card.kind !== "delete" && (
+      {!done && card.kind !== "delete" && card.kind !== "strength" && (
         <p className="mt-1 text-xs text-muted">
           Strength: <span className={`font-semibold ${TONE[STRENGTH[choice].tone].text}`}>{LABEL[choice]}</span>
           {card.intent && choice === card.intent.outcome ? <> · set from your words “{card.intent.words}”</> : null}
@@ -537,7 +572,7 @@ function RuleCard({ card, t, api, onChange }: { card: CoachCard; t: Tone; api: C
 
       {!done && (
         <div className="mt-2.5 flex flex-wrap items-center gap-2">
-          {card.kind !== "delete" && (
+          {card.kind !== "delete" && card.kind !== "strength" && (
           <div className="flex gap-1 rounded-lg bg-sunken p-0.5" role="radiogroup" aria-label="What should happen">
             {card.options.map((o) => (
               <button
@@ -555,7 +590,7 @@ function RuleCard({ card, t, api, onChange }: { card: CoachCard; t: Tone; api: C
           <span className="ml-auto flex gap-1.5">
             {api.dismiss && (
               <Button size="sm" kind={covered ? "primary" : "quiet"} disabled={saving} onClick={() => void api.dismiss!(card).then(() => onChange({ status: "dismissed" }))}>
-                {covered ? "Skip" : "Not now"}
+                {covered ? "Skip" : card.kind === "strength" ? "Cancel" : "Not now"}
               </Button>
             )}
             {/* Covered = Skip leads; Confirm still works (the trader decides). */}

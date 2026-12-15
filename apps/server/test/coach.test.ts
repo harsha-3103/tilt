@@ -171,7 +171,7 @@ describe("context", () => {
     expect(b[0]).toBe(STABLE_SYSTEM);
     expect(STABLE_SYSTEM.cache_control).toEqual({ type: "ephemeral" });
     expect(STABLE_SYSTEM.text).not.toMatch(/202\d-\d\d-\d\d/); // no dates in the cached part
-    expect(TOOLS.map((t) => t.name)).toEqual(["show_snapshot", "show_findings", "show_rule_activity", "suggest", "propose_rule", "propose_delete", "show_replay", "cant_track"]);
+    expect(TOOLS.map((t) => t.name)).toEqual(["show_snapshot", "show_findings", "show_rule_activity", "suggest", "propose_rule", "propose_delete", "propose_tighten", "show_replay", "cant_track"]);
   });
 
   it("no key, no model: the coach rests", () => {

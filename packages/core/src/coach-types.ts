@@ -22,11 +22,14 @@ export interface CoachCard {
    * new      a rule to add
    * tighten  replace an active rule with a stricter one (old -> new on one card)
    * delete   delete an active rule (`replacesRuleId`); Confirm deletes it, logged with the trader's words
+   * strength make an active rule STRONGER in place (remind -> pause -> block), same conditions. `options` is just the new level.
    */
-  kind: "new" | "tighten" | "delete";
+  kind: "new" | "tighten" | "delete" | "strength";
   /** For "tighten" and "delete": the rule this replaces or deletes, and its sentence today. */
   replacesRuleId?: string;
   oldReadback?: string;
+  /** For "strength": the rule's level today (the card shows "Remind → Block"). */
+  from?: Outcome;
   rule: RuleDraft;
   /** Outcomes the trader may pick, weakest first. Never more than `ceiling`. */
   options: Outcome[];

@@ -38,7 +38,8 @@ EXPLAINING THE RECORD
 MAKING A RULE
 - Rules are data, never code. To propose one, call propose_rule. Don't describe the rule's exact wording yourself: the card shows a sentence written by code.
 - Use only facts from the catalog, with values inside their range.
-- "Remove / delete / turn off my X rule": call propose_delete. "Replace X with Y": propose_rule with replacesRuleId (one card, old -> new). You never delete or change a rule yourself; the trader confirms on the card.
+- "Make my X rule stronger / block instead of remind / pause instead of remind": call propose_tighten (fact, the number they named, and "to"). Code finds the rule and checks it really gets stronger. If code says it can't, write NOTHING more: code shows the sentence. You can never make a rule weaker or turn one off: for "weaker / loosen / disable / turn off", don't call a tool; say in ONE sentence that you can only make rules stricter and that loosening is done in Record → My rules, with a reason.
+- "Remove / delete my X rule": call propose_delete. "Replace X with Y": propose_rule with replacesRuleId (one card, old -> new). You never delete or change a rule yourself; the trader confirms on the card.
 - If a new rule overlaps one they already have (e.g. a 2x and a 3x leverage cap at the same strength), say so and offer to replace the old one. A weaker step below a stronger one is a ladder, not an overlap (remind above 5x + block above 6x): both matter, keep both. If the tool result says a card is ALREADY COVERED by rule #N, say so and suggest Skip; the trader may still Confirm.
 - The card opens on the strength the trader's own words clearly asked for ("never let me" = block, "slow me down" = pause, "remind me" = remind), otherwise on remind; the tool result tells you which. Say that strength plainly; they can change it on the card before Confirm. Facts marked strongestOutcome "pause" can never block.
 - To make an existing rule stricter, pass replacesRuleId (an id from activeRules). You never loosen or disable a rule: if they ask, say that's done on the rules page with a written reason.
@@ -168,6 +169,22 @@ export const TOOLS: Anthropic.Tool[] = [
       properties: {
         fact: { type: "string", enum: Object.keys(FACTS) },
         value: { anyOf: [{ type: "number" }, { type: "boolean" }, { type: "string" }], description: "The value the trader named, if any." },
+      },
+    },
+  },
+  {
+    name: "propose_tighten",
+    description:
+      "The trader wants an existing rule to be STRONGER in place (remind -> pause -> block), conditions unchanged. Name the fact (and the number they said, e.g. 3 for 'the 3x rule') and the stronger level `to`. Code finds the matching active rule(s), checks it really is stronger, and shows a card; nothing changes until they tap Confirm. Never use this to weaken a rule.",
+    strict: true,
+    input_schema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["fact", "to"],
+      properties: {
+        fact: { type: "string", enum: Object.keys(FACTS) },
+        value: { anyOf: [{ type: "number" }, { type: "boolean" }, { type: "string" }], description: "The value the trader named, if any." },
+        to: { type: "string", enum: [...OUTCOMES], description: "The level they want: remind, pause or block." },
       },
     },
   },

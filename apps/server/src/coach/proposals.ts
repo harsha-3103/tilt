@@ -6,7 +6,7 @@
 //   4. a change to an existing rule must be PROVEN tighter (compareRules); the coach never loosens;
 //   5. the sentences on the card come from readback(), so they say exactly what the checker enforces.
 import { z } from "zod";
-import { compareRules, coverReason, coveringRule, coveringRules, FACTS, ladders, readback, redundantRules, RuleSchema, rulesMadeRedundant, type CoachCard, type Outcome, type Rule, type RuleDraft } from "@tilt/core";
+import { compareRules, coverReason, OUTCOMES, coveringRule, coveringRules, FACTS, ladders, readback, redundantRules, RuleSchema, rulesMadeRedundant, type CoachCard, type Outcome, type Rule, type RuleDraft } from "@tilt/core";
 import { isStronger, outcomesUpTo, pickOption, ruleCeiling } from "./policy";
 import { CARD_WHY_CHARS } from "../config";
 
@@ -160,4 +160,60 @@ export function buildDeleteCards(raw: unknown, active: readonly Rule[], newId: (
       ...(matches.length > 1 ? { number: i + 1 } : {}),
     })),
   };
+}
+
+/** What the coach passes to propose_tighten: which rule the trader means, and the stronger level they want. */
+export const TightenInput = z.object({
+  fact: z.string().min(1),
+  value: z.union([z.number(), z.string(), z.boolean()]).optional(),
+  to: z.enum(OUTCOMES),
+});
+
+export type TightenResult =
+  | { ok: true; cards: CoachCard[] }
+  | { ok: false; reason: "none" | "loosen" | "same" | "invalid"; error: string };
+
+/**
+ * Cards that make an existing rule STRONGER, in place. CODE does the matching (same as delete) and the
+ * direction check: a card exists only where `to` is stronger than the rule's level today. Weaker or equal
+ * = no card, whatever the AI or the trader asked.
+ */
+export function buildTightenCards(raw: unknown, active: readonly Rule[], newId: () => string): TightenResult {
+  const parsed = TightenInput.safeParse(raw);
+  if (!parsed.success) return { ok: false, reason: "invalid", error: "fact and to (remind, pause or block) are required" };
+  const { fact, value, to } = parsed.data;
+  const onFact = active.filter((r) => r.if.some((c) => c.fact === fact));
+  if (!onFact.length) return { ok: false, reason: "none", error: `no active rule tests ${fact}` };
+  const exact = value === undefined ? onFact : onFact.filter((r) => r.if.some((c) => c.fact === fact && c.value === value));
+  const matches = exact.length ? exact : onFact;
+  const rank = (o: Outcome) => OUTCOMES.indexOf(o);
+  const stronger = matches.filter((r) => rank(to) > rank(r.then));
+  if (!stronger.length) {
+    const same = matches.some((r) => r.then === to);
+    return { ok: false, reason: same ? "same" : "loosen", error: same ? "already at that level" : "that would loosen the rule" };
+  }
+  // The new level may not exceed what the rule's facts allow (a market fact can only pause).
+  const cards: CoachCard[] = [];
+  for (const r of stronger) {
+    const ceiling = ruleCeiling(r);
+    if (isStronger(to, ceiling)) continue;
+    const next = { ...r, then: to };
+    cards.push({
+      id: newId(),
+      kind: "strength",
+      replacesRuleId: r.id,
+      oldReadback: readback(r),
+      from: r.then,
+      rule: { when: r.when, if: r.if, then: to, traderWords: r.traderWords, ...(r.assets ? { assets: r.assets } : {}) },
+      options: [to],
+      selected: to,
+      ceiling,
+      capped: false,
+      readbacks: { [to]: readback(next) },
+      why: "",
+      ...(stronger.length > 1 ? { number: cards.length + 1 } : {}),
+    });
+  }
+  if (!cards.length) return { ok: false, reason: "invalid", error: "the rule's facts don't allow that strength" };
+  return { ok: true, cards };
 }
