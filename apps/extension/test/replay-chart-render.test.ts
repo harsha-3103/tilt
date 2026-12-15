@@ -2,7 +2,7 @@
 // The replay chart as it renders (popup, demo page and coach all use this one component), with
 // requestAnimationFrame driven by hand: auto-play once, no loop, speed buttons restart, a click on the
 // chart switches to 2x from where it is, and the after-exit numbers are for the trader's side.
-// Plus: the popup's Status tab in Demo mode.
+// Plus: the popup's Status tab (no Demo mode since 16 Dec).
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -13,7 +13,7 @@ import { BASE_MS } from "../ui/record/playback";
 const sendMessage = vi.fn();
 vi.mock("wxt/browser", () => ({ browser: { runtime: { sendMessage: (m: unknown) => sendMessage(m) }, tabs: { create: () => {} } } }));
 const { ReplayChart, placeLabel, touchesLine } = await import("../ui/record/ReplayChart");
-const { Popup, DEMO_STATUS } = await import("../entrypoints/popup/Popup");
+const { Popup, DEMO_URL } = await import("../entrypoints/popup/Popup");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -215,36 +215,18 @@ describe("price tags and labels never overlap", () => {
 });
 
 describe("popup Status tab", () => {
-  it("in Demo mode: the demo line instead of '…' for Active rules and Synced", async () => {
-    sendMessage.mockResolvedValue({ wallet: "So11111111111111111111111111111111111111112", demo: true });
+  it("there is no Demo mode switch; the menu links to the demo WEBSITE", async () => {
+    sendMessage.mockResolvedValue({ wallet: "So11111111111111111111111111111111111111112", activeRules: 3, lastSyncAt: Date.now() });
     await act(async () => root.render(createElement(Popup)));
     await act(async () => new Promise((r) => setTimeout(r, 10)));
-    expect(host.textContent).toContain(DEMO_STATUS);
-    expect(DEMO_STATUS).toBe("Demo mode: using made-up data, not synced");
-    expect(host.textContent).not.toContain("Active rules");
-    expect(host.textContent).not.toContain("Synced");
+    expect(host.textContent).not.toContain("Demo mode");
+    expect(DEMO_URL).toMatch(/^https?:\/\/[^/]+\/demo\/$/);
   });
 
-  it("in Demo mode: the market rows show the live prices and freshness from /v1/weather, not 'never'", async () => {
-    const at = Date.now() - 20 * 60_000;
-    const f = { updatedAt: at, source: "CoinGecko", status: "usable", parts: { price: { at, limitMs: 10_800_000, ok: true }, weather: { at, limitMs: 10_800_000, ok: true } } };
-    sendMessage.mockResolvedValue({ wallet: "So11111111111111111111111111111111111111112", demo: true, freshness: { SOL: f, ETH: f, BTC: f }, prices: { SOL: 151.25, ETH: 3010.5, BTC: 97000 } });
-    await act(async () => root.render(createElement(Popup)));
-    await act(async () => new Promise((r) => setTimeout(r, 10)));
-    const text = host.textContent!;
-    expect(text).toContain("$151.25");
-    expect(text).toMatch(/\$3,010\.5/);
-    expect(text).toMatch(/\$97,000/);
-    expect(text).toContain("20 min ago");
-    expect(text).not.toContain("never");
-    expect(text).toContain(DEMO_STATUS);
-  });
-
-  it("not in Demo mode: the rows as before", async () => {
-    sendMessage.mockResolvedValue({ wallet: "So11111111111111111111111111111111111111112", demo: false, activeRules: 3, lastSyncAt: Date.now() });
+  it("signed in: the rows as before", async () => {
+    sendMessage.mockResolvedValue({ wallet: "So11111111111111111111111111111111111111112", activeRules: 3, lastSyncAt: Date.now() });
     await act(async () => root.render(createElement(Popup)));
     await act(async () => new Promise((r) => setTimeout(r, 10)));
     expect(host.textContent).toContain("3 rules active");
-    expect(host.textContent).not.toContain(DEMO_STATUS);
   });
 });

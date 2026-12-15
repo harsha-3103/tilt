@@ -6,24 +6,23 @@
 //     never stop rules, positions or market data from syncing.
 //   - hands the context to every jup.ag tab (through the bridge)
 //   - POSTs every verdict the doorway reports to /v1/verdicts
-//   - in Demo mode, serves the made-up demo context instead (lib/demo.ts) and sends nothing
+// There is no Demo mode in the extension (removed 16 Dec): the demo lives on the website's /demo,
+// so the extension only ever checks trades against the trader's REAL rules.
 import { defineBackground } from "wxt/utils/define-background";
 import { browser } from "wxt/browser";
-import { APP_NAME, type FactPosition } from "@tilt/core";
+import { APP_NAME } from "@tilt/core";
 import { CONNECT_PATH, SERVER_URL } from "@tilt/core/config";
-import { demoContext } from "../lib/demo";
 import { JUP_MATCHES, type CoachAnswer, type CoachCall, type DoorwayContext, type RecordCall, type ExternalMessage, type RuntimeMessage, type Status } from "../lib/messages";
-import { coachCall, recordCall, fetchContext, fetchMe, fetchWeather, postVerdict, ServerError, SignedOutError, signOutOnServer } from "../lib/server";
+import { coachCall, recordCall, fetchContext, fetchMe, postVerdict, ServerError, SignedOutError, signOutOnServer } from "../lib/server";
 import { timeZone, toDoorwayContext, withLocalPositions, type LocalPositions } from "../lib/sync";
 import type { VerdictReport } from "../lib/verdict-report";
 import type { Conditions } from "../lib/conditions";
-import { DEMO_ACTIVITY } from "../lib/demo";
-import { CONTEXT_ALARM_MINUTES, DEMO_MARKET_REFRESH_MS, DEMO_WEATHER_TIMEOUT_MS, MAX_CONTEXT_AGE_MS, MAX_QUEUED_VERDICTS, MIN_REFRESH_GAP_MS } from "../lib/config";
+import { CONTEXT_ALARM_MINUTES, MAX_CONTEXT_AGE_MS, MAX_QUEUED_VERDICTS, MIN_REFRESH_GAP_MS } from "../lib/config";
 
 const ALARM = "sync-context";
 
 // ---- storage ----
-// local   = survives browser restarts: the session, the Demo switch, verdicts not sent yet.
+// local   = survives browser restarts: the session, verdicts not sent yet.
 // session = cleared on browser restart / extension reload: caches.
 interface Session {
   token: string;
@@ -37,20 +36,8 @@ interface ServerCache {
   activeRules: number;
   freshness?: Status["freshness"];
 }
-interface DemoMarketCache {
-  /** When we asked (success or not): limits how often we ask. */
-  askedAt: number;
-  freshness?: Status["freshness"];
-  prices?: Record<string, number>;
-  conditions?: Conditions;
-}
-interface DemoState {
-  startedAt: number;
-  positions: FactPosition[];
-}
 interface Stored {
   session?: Session;
-  demoMode?: boolean;
   verdictQueue?: VerdictReport[];
   /** Whose verdicts are queued: kept across a sign-out/reconnect of the SAME wallet, dropped for another. */
   queueWallet?: string;
@@ -59,31 +46,16 @@ interface Cached {
   server?: ServerCache;
   /** Why the last sync failed; cleared by the next one that works. Kept even before any sync worked. */
   syncError?: string;
-  /** Demo mode: the last answer from the public GET /v1/weather, for the popup's market rows. */
-  demoMarket?: DemoMarketCache;
   local?: LocalPositions;
-  demo?: DemoState;
 }
 
 const getLocal = () => browser.storage.local.get(null) as Promise<Stored>;
 const getCached = () => browser.storage.session.get(null) as Promise<Cached>;
 
-async function demoState(): Promise<DemoState> {
-  const { demo } = await getCached();
-  if (demo) return demo;
-  const fresh: DemoState = { startedAt: Date.now(), positions: [] }; // demo: no open positions at start
-  await browser.storage.session.set({ demo: fresh });
-  return fresh;
-}
-
 // ---- the context every jup.ag tab gets ----
 async function currentContext(): Promise<DoorwayContext> {
   const now = Date.now();
-  const { session, demoMode } = await getLocal();
-  if (demoMode) {
-    const s = await demoState();
-    return demoContext(s.positions, s.startedAt, now);
-  }
+  const { session } = await getLocal();
   const { server, local } = await getCached();
   // Signed out, or the first sync hasn't answered yet: no rules, so nothing is held up.
   // Signed out, or the first sync hasn't answered yet: no rules. The doorway lets trades through
@@ -121,8 +93,8 @@ function refresh(force = true): Promise<void> {
 }
 
 async function doRefresh() {
-  const { session, demoMode } = await getLocal();
-  if (demoMode || !session) return pushToAllTabs();
+  const { session } = await getLocal();
+  if (!session) return pushToAllTabs();
   const started = Date.now();
   try {
     const body = await fetchContext(session.token, timeZone());
@@ -162,10 +134,10 @@ let queueLock: Promise<unknown> = Promise.resolve();
 const withQueue = <T>(fn: () => Promise<T>) => (queueLock = queueLock.then(fn, fn)) as Promise<T>;
 
 async function reportVerdict(report: VerdictReport) {
-  const { session, demoMode } = await getLocal();
-  if (demoMode || !session) {
-    // Demo verdicts are judged on made-up numbers: they'd only mislead the coach.
-    console.log(`[${APP_NAME}] verdict not sent (${demoMode ? "demo mode" : "signed out"}):`, report.verdict, report.choice);
+  const { session } = await getLocal();
+  if (!session) {
+    // Signed out: no wallet to file it under. The doorway already told the trader nothing was checked.
+    console.log(`[${APP_NAME}] verdict not sent (signed out):`, report.verdict, report.choice);
     return;
   }
   await withQueue(async () => {
@@ -196,47 +168,19 @@ function flushVerdicts() {
 }
 
 // ---- popup ----
-// Demo mode still shows REAL market data in the popup: the public GET /v1/weather (no token, no user
-// data), asked at most every DEMO_MARKET_REFRESH_MS. A failure leaves the rows as they were ("never").
-let marketInFlight: Promise<DemoMarketCache> | undefined;
-function demoMarket(): Promise<DemoMarketCache> {
-  return (marketInFlight ??= (async () => {
-    const { demoMarket: cached } = await getCached();
-    if (cached && Date.now() - cached.askedAt < DEMO_MARKET_REFRESH_MS) return cached;
-    let next: DemoMarketCache = { ...cached, askedAt: Date.now() };
-    try {
-      const w = await fetchWeather(DEMO_WEATHER_TIMEOUT_MS);
-      next = {
-        askedAt: next.askedAt,
-        freshness: w.freshness,
-        prices: Object.fromEntries(Object.entries(w.assets ?? {}).map(([a, v]) => [a, v.price])),
-        conditions: { assets: Object.fromEntries(Object.entries(w.assets ?? {}).map(([a, v]) => [a, { volatility: v.volatility ?? null, trend: v.trend ?? null, mood: v.mood ?? null }])) },
-      };
-    } catch (e) {
-      console.warn(`[${APP_NAME}] demo market data: ${e instanceof Error ? e.message : "server unreachable"}`);
-    }
-    await browser.storage.session.set({ demoMarket: next });
-    return next;
-  })().finally(() => (marketInFlight = undefined)));
-}
-
 async function status(): Promise<Status> {
-  const { session, demoMode } = await getLocal();
+  const { session } = await getLocal();
   const { server, syncError } = await getCached();
-  // Only when the rows are shown (signed in); signed out, the popup has no market rows.
-  const market = demoMode && session ? await demoMarket() : undefined;
   // The popup is open and has nothing fresh to show (e.g. right after the extension was reloaded,
   // which empties the cache): sync now instead of waiting for the alarm. refresh() limits how often.
-  if (session && !demoMode && (!server || Date.now() - server.lastSyncAt > MAX_CONTEXT_AGE_MS)) void refresh(false);
+  if (session && (!server || Date.now() - server.lastSyncAt > MAX_CONTEXT_AGE_MS)) void refresh(false);
   return {
     wallet: session?.wallet,
-    demo: demoMode === true,
     activeRules: session ? server?.activeRules : undefined,
     lastSyncAt: session ? server?.lastSyncAt : undefined,
     error: session ? syncError : undefined,
-    freshness: demoMode ? market?.freshness : session ? server?.freshness : undefined,
-    ...(demoMode && market?.prices ? { prices: market.prices } : {}),
-    conditions: demoMode ? market?.conditions : session ? serverConditions(server?.context) : undefined,
+    freshness: session ? server?.freshness : undefined,
+    conditions: session ? serverConditions(server?.context) : undefined,
   };
 }
 
@@ -265,8 +209,6 @@ const coach = async (c: CoachCall) => {
   return r;
 };
 const record = async (c: RecordCall): Promise<CoachAnswer> => {
-  // Demo mode: the Status tab's activity is made up (and says so), like the rest of Demo mode.
-  if (c.kind === "activity" && (await getLocal()).demoMode) return { ok: true, data: DEMO_ACTIVITY(Date.now()) };
   const r = await authed("Connect your wallet to see your record.", (token) => recordCall(token, c));
   // A rule was turned off, back on, or deleted: sync now, so jup.ag follows on the very next trade.
   if (r.ok && c.kind.startsWith("rule-")) void refresh();
@@ -314,6 +256,9 @@ export default defineBackground(() => {
   browser.alarms.onAlarm.addListener((a) => {
     if (a.name === ALARM) void refresh();
   });
+  // Demo mode is gone: forget the old switch and its cache, so no made-up data lingers.
+  void browser.storage.local.remove("demoMode");
+  void browser.storage.session.remove(["demo", "demoMarket"]);
   // A (re)started worker syncs right away: reloading the extension empties the session cache.
   void refresh(false);
 
@@ -337,12 +282,7 @@ export default defineBackground(() => {
       case "positions":
         // After a signed trade: use the doorway's positions until the server has caught up.
         (async () => {
-          if ((await getLocal()).demoMode) {
-            const s = await demoState();
-            await browser.storage.session.set({ demo: { ...s, positions: msg.positions } });
-          } else {
-            await browser.storage.session.set({ local: { positions: msg.positions, at: Date.now() } satisfies LocalPositions });
-          }
+          await browser.storage.session.set({ local: { positions: msg.positions, at: Date.now() } satisfies LocalPositions });
           await pushToAllTabs();
         })();
         return false;
@@ -351,13 +291,6 @@ export default defineBackground(() => {
         return false;
       case "status":
         status().then(sendResponse);
-        return true;
-      case "set-demo":
-        browser.storage.local
-          .set({ demoMode: msg.demo })
-          .then(() => refresh())
-          .then(status)
-          .then(sendResponse);
         return true;
       case "sign-out":
         signOut().then(status).then(sendResponse);

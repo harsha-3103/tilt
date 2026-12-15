@@ -156,7 +156,7 @@ describe("custom ticket", () => {
 });
 
 describe("demo data", () => {
-  it("the rules are the demo page's own (the jup.ag Demo mode keeps DEMO_RULES)", () => {
+  it("the rules are the demo page's own (not DEMO_RULES)", () => {
     expect(DEMO_PAGE_RULES.map((r) => r.then).sort()).toEqual(["block", "block", "pause", "pause", "pause", "remind"]);
   });
   it("the bundled record is what the real engine gives for the SYNTHETIC demo trader", () => {

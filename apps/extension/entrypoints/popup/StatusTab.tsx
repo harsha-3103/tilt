@@ -21,8 +21,6 @@ import { TONES } from "../../ui/coach/CoachChat";
 import { addStarterPack, loadStarterPack } from "./Coach";
 import { NO_RULES } from "./Record";
 
-/** Shown in Demo mode, where nothing syncs. */
-export const DEMO_STATUS = "Demo mode: using made-up data, not synced";
 /** A sync failed. Calm: the rules already on this computer keep working. */
 export const SYNC_FAILED = "Couldn't sync just now. Your saved rules still protect you; it tries again every minute.";
 
@@ -54,20 +52,19 @@ export function StatusTab({ status, onOpenCoach, onCustomise, onSaved }: { statu
   const [activity, setActivity] = useState<Activity | null>();
   useEffect(() => {
     loadActivity().then(setActivity, () => setActivity(null)); // null = couldn't load: the strip hides
-  }, [status.demo, status.activeRules]);
+  }, [status.activeRules]);
 
-  const noRules = !status.demo && status.activeRules === 0;
+  const noRules = status.activeRules === 0;
   return (
     <div role="tabpanel" aria-label="Status" className="flex flex-col gap-3">
-      {status.demo && <Note tone="warn">{DEMO_STATUS}</Note>}
-      {status.error && !status.demo && (
+      {status.error && (
         // The technical reason is in the tooltip; the words stay plain.
         <Note role="alert" tone="error" title={status.error}>
           {SYNC_FAILED}
         </Note>
       )}
 
-      {noRules ? <Starter onOpenCoach={onOpenCoach} onCustomise={onCustomise} onSaved={onSaved} /> : <Hero rules={status.demo ? undefined : status.activeRules} demo={status.demo} />}
+      {noRules ? <Starter onOpenCoach={onOpenCoach} onCustomise={onCustomise} onSaved={onSaved} /> : <Hero rules={status.activeRules} />}
 
       {activity !== null && <Today activity={activity} />}
 
@@ -86,21 +83,19 @@ export function StatusTab({ status, onOpenCoach, onCustomise, onSaved }: { statu
         </div>
       </Disclosure>
 
-      <Footer wallet={status.wallet!} synced={status.demo ? "Demo: not synced" : status.lastSyncAt ? `Synced ${ago(status.lastSyncAt)}` : undefined} />
+      <Footer wallet={status.wallet!} synced={status.lastSyncAt ? `Synced ${ago(status.lastSyncAt)}` : undefined} />
     </div>
   );
 }
 
 /** "Protected · 5 rules active" with a ring in the accent colour. `rules` undefined = not known yet. */
-function Hero({ rules, demo }: { rules?: number; demo: boolean }) {
+function Hero({ rules }: { rules?: number }) {
   return (
     <Card className="flex items-center gap-4">
       <Ring />
       <div className="min-w-0">
-        <p className="text-xl font-semibold tracking-tight text-ink">{demo ? "Demo protection" : "Protected"}</p>
-        {demo ? (
-          <p className="text-body text-muted">Made-up rules check jup.ag trades</p>
-        ) : rules === undefined ? (
+        <p className="text-xl font-semibold tracking-tight text-ink">Protected</p>
+        {rules === undefined ? (
           <div aria-busy="true" className="mt-1 flex flex-col gap-1">
             <span className="sr-only">Checking your rules</span>
             <Skeleton className="h-4 w-32" />
@@ -203,7 +198,7 @@ function Today({ activity }: { activity?: Activity }) {
 }
 const LAST_VERB = { remind: "Reminded you about", pause: "Paused", block: "Blocked" } as const;
 
-/** SOL / ETH / BTC: conditions in words, freshness, (demo) price; then the CoinGecko credit. */
+/** SOL / ETH / BTC: conditions in words, freshness; then the CoinGecko credit. */
 function Market({ status }: { status: Status }) {
   return (
     <>
@@ -217,7 +212,6 @@ function Market({ status }: { status: Status }) {
             <li key={a} className="flex items-start justify-between gap-3 py-2" title={f?.reason ?? (f ? "" : "no answer from the server yet")}>
               <span className="min-w-0">
                 <span className="text-body font-semibold text-ink">{a}</span>
-                {status.prices?.[a] !== undefined && <span className="ml-1.5 text-body tabular-nums text-muted">${status.prices[a].toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>}
                 <span className="block text-xs text-muted">{(c && assetLine(c)) || "no conditions yet"}</span>
                 <span className="block text-[11px] text-faint">
                   {f?.updatedAt ? ago(f.updatedAt) : "never"} · {f?.source ?? "CoinGecko"}

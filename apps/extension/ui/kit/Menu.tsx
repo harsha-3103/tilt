@@ -1,5 +1,5 @@
 // The "⋯" menu: a small floating panel under its button. Closes on Escape, on a click outside, and
-// after an item runs. Items can be plain actions or a switch (Demo mode).
+// after an item runs. Items can be plain actions or a switch.
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { IconButton } from "./Button";
 

@@ -575,3 +575,13 @@ Read first: `doRefresh` and `status` in `apps/extension/entrypoints/background.t
 **Read first.** `apps/server/test/coach-delete.test.ts`.
 
 **Change it yourself.** What counts as an overlap is in `overlapping()`: same fact, at least one shared action, and shared markets.
+
+## Rules-critical 6: no Demo mode in the extension
+
+**What changed.** The extension has no Demo mode switch, no made-up account or rules, and no built-in `demo.html`. On jup.ag it only ever checks your REAL rules. "Try the demo" and the ⋯ menu's "Open the demo" open the website's `/demo/` (`DEMO_URL` in `entrypoints/popup/Popup.tsx`). The demo page's code (`ui/demo`, `lib/demo-page`) stays: the website builds it.
+
+**Why.** A Demo switch left on would quietly swap your rules for made-up ones. That wasn't the cause on 15 Dec, but it's the same kind of risk: rules you saved that jup.ag doesn't use.
+
+**How.** `background.ts` lost every `demoMode` branch. On start it removes the old `demoMode` key and its caches, so an old switch can't come back. The tests' made-up trader moved to `test/helpers/context.ts`.
+
+**Read first.** The "Demo mode is gone" tests in `test/background-sync.test.ts`.

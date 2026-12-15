@@ -75,7 +75,6 @@ export type RuntimeMessage =
   | { type: "verdict"; report: VerdictReport }
   // popup
   | { type: "status" }
-  | { type: "set-demo"; demo: boolean }
   | { type: "sign-out" }
   // popup: the coach (the background adds the token; the AI is only ever called by our server)
   | { type: "coach"; call: CoachCall }
@@ -93,7 +92,7 @@ export type RecordCall =
   | { kind: "rule-enable"; id: string }
   | { kind: "rule-delete"; id: string; reason: string };
 
-/** GET /v1/record/activity: what Tilt did (counts from stored verdicts). In Demo mode: made-up. */
+/** GET /v1/record/activity: what Tilt did (counts from stored verdicts). */
 export interface Activity {
   today: { checked: number; remind: number; pause: number; block: number };
   last: { verdict: "remind" | "pause" | "block"; what: string; at: number } | null;
@@ -119,7 +118,6 @@ export type CoachAnswer = { ok: true; data: unknown } | { ok: false; error: stri
 export interface Status {
   /** Signed-in wallet; absent = not signed in. */
   wallet?: string;
-  demo: boolean;
   /** Active rules in the last server answer. */
   activeRules?: number;
   lastSyncAt?: number;
@@ -127,8 +125,6 @@ export interface Status {
   error?: string;
   /** Per asset (SOL, ETH, BTC): how fresh the CoinGecko data is, from the last server answer. */
   freshness?: Record<string, AssetFreshness>;
-  /** Demo mode: each asset's latest price from the public GET /v1/weather (real market data, no sign-in). */
-  prices?: Record<string, number>;
   /** Market conditions per asset (CoinGecko weather) and fear & greed, for the Status tab's one-line summary. */
   conditions?: Conditions;
 }

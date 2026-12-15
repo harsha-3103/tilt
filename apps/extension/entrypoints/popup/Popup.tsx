@@ -13,10 +13,12 @@ import { OPEN_TRADE_KEY, Record } from "./Record";
 import { StatusTab } from "./StatusTab";
 import { POPUP_POLL_MS } from "../../lib/config";
 
-export { DEMO_STATUS, SYNC_FAILED } from "./StatusTab";
+export { SYNC_FAILED } from "./StatusTab";
 
 const ask = (msg: RuntimeMessage) => browser.runtime.sendMessage(msg) as Promise<Status>;
-const openDemo = () => void browser.tabs.create({ url: browser.runtime.getURL("/demo.html") });
+/** The demo lives on the website only (the extension has no Demo mode since 16 Dec). */
+export const DEMO_URL = `${SERVER_URL}/demo/`;
+const openDemo = () => void browser.tabs.create({ url: DEMO_URL });
 
 type Tab = "status" | "coach" | "record";
 const TABS: { id: Tab; label: string }[] = [
@@ -57,19 +59,8 @@ export function Popup({ place = "popup" }: { place?: Place }) {
     return () => clearInterval(t);
   }, []);
 
-  // The "⋯" menu: Demo mode lives here, and the demo page.
-  const menu: MenuItem[] = status
-    ? [
-        {
-          kind: "switch",
-          label: "Demo mode",
-          hint: "Made-up account and rules; nothing about you is sent.",
-          checked: status.demo,
-          onChange: (demo) => void ask({ type: "set-demo", demo }).then(setStatus),
-        },
-        { kind: "action", label: "Open the demo page", hint: "Try every scenario, no wallet needed.", onSelect: openDemo },
-      ]
-    : [];
+  // The "⋯" menu: a link to the demo website (no Demo mode in the extension).
+  const menu: MenuItem[] = status ? [{ kind: "action", label: "Open the demo", hint: "Try every scenario on the website, no wallet needed.", onSelect: openDemo }] : [];
 
   if (!status)
     return (

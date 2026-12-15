@@ -1,5 +1,5 @@
 // The demo page: the REAL checker (decide → the same cards as on jup.ag) on a made-up trader.
-// Used twice: inside the extension (demo.html) and as the hosted /demo page. Nothing is signed or
+// The hosted /demo page (the extension has no demo of its own since 16 Dec). Nothing is signed or
 // sent; the network calls are GET /v1/weather (public market weather, with a bundled snapshot when
 // the server can't be reached) and the demo coach (POST /demo-api/coach, made-up trader only).
 // Built for a judge with 10 seconds: one line, one button ("Try a revenge trade"), then three steps.

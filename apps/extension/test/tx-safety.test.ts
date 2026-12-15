@@ -6,7 +6,7 @@ import { generateKeyPairSync } from "node:crypto";
 import bs58 from "bs58";
 import { describe, expect, it } from "vitest";
 import { RULE_ACTION_TYPES, RuleSchema, classifyTx, positionPdas, type DecodedTx, type FactPosition, type RawInstruction } from "@tilt/core";
-import { demoContext } from "../lib/demo";
+import { testContext as demoContext } from "./helpers/context";
 import { decide, decideDecoded, type Decision } from "../lib/decide";
 import { PassBook } from "../lib/pass";
 import { loadFixture, toBytes } from "../../../packages/core/test/helpers/fixtures";
