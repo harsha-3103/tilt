@@ -148,6 +148,10 @@
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: none; }
 }
+@keyframes tilt-pop {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
 @keyframes tilt-shimmer {
   from { background-position: 200% 0; }
   to { background-position: -200% 0; }
@@ -160,6 +164,9 @@
 .tilt-fade { animation: tilt-fade 0.35s ease-out both; }
 /* A tab's or a disclosure's content arriving. */
 .tilt-enter { animation: tilt-rise var(--tilt-normal) cubic-bezier(0.2, 0, 0, 1) both; }
+/* The cards on jup.ag: a short fade + scale in, and a backdrop that fades. */
+.tilt-pop { animation: tilt-pop 180ms cubic-bezier(0.2, 0, 0, 1) both; }
+.tilt-fade-fast { animation: tilt-fade 180ms ease-out both; }
 .tilt-pulse { animation: tilt-pulse 1.4s ease-in-out infinite; }
 .tilt-shimmer {
   background-image: linear-gradient(90deg, var(--sb) 0%, var(--sb) 35%, var(--sh) 50%, var(--sb) 65%, var(--sb) 100%);
@@ -178,6 +185,6 @@
 .tilt-collapse[data-open="true"] { grid-template-rows: 1fr; }
 .tilt-collapse > * { overflow: hidden; min-height: 0; }
 @media (prefers-reduced-motion: reduce) {
-  .tilt-word, .tilt-fade, .tilt-enter, .tilt-pulse, .tilt-shimmer { animation: none; }
+  .tilt-word, .tilt-fade, .tilt-enter, .tilt-pop, .tilt-fade-fast, .tilt-pulse, .tilt-shimmer { animation: none; }
   .tilt-shimmer { color: var(--sb); background: none; }
 }

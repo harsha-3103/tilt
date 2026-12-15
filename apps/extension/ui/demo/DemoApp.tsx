@@ -81,7 +81,6 @@ export function DemoApp({ weatherUrl, coachUrl }: { weatherUrl: string; coachUrl
   const setCard = (spec: CardSpec | undefined) => setCardState(spec ? { spec, key: ++cardKey.current } : undefined);
   const [passReady, setPassReady] = useState(false);
   const passes = useRef(new PassBook());
-  const lastClick = useRef({ x: window.innerWidth / 2, y: 200 });
   // The result panel sits below the scenarios: after each run, bring it into view and highlight it,
   // so a judge sees the outcome without scrolling (the card pops up in the corner as well).
   const resultRef = useRef<HTMLElement>(null);
@@ -127,7 +126,7 @@ export function DemoApp({ weatherUrl, coachUrl }: { weatherUrl: string; coachUrl
         });
       } else if (decision.kind === "remind") {
         const items = views("remind");
-        setCard({ kind: "remind", at: lastClick.current, items, receipt: receipt(items) });
+        setCard({ kind: "remind", items, receipt: receipt(items) });
       }
       // Nothing fired: no rule card, so a short line says what would happen.
       else if (exit && releases(decision.kind)) setCard({ kind: "toast", text: EXIT_NOTE, tone: "ok" });
@@ -143,7 +142,6 @@ export function DemoApp({ weatherUrl, coachUrl }: { weatherUrl: string; coachUrl
     <CardPlace.Provider value="demo">
       <div
         className="min-h-screen bg-canvas font-sans text-sm text-muted antialiased"
-        onPointerDownCapture={(e) => (lastClick.current = { x: e.clientX, y: e.clientY })}
       >
         <div role="note" className="sticky top-0 z-20 bg-amber-300 px-4 py-1.5 text-center text-xs font-semibold text-zinc-900">
           {DEMO_BANNER}

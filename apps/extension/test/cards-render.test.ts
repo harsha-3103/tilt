@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
-// The cards as the trader sees them: header names (Paused / Blocked / Reminder), the reading order
-// (rule → Now → receipt → reason box → buttons), the Proceed wording, and no "pass" jargon.
+// The cards as the trader sees them: a toast for a reminder, a centred modal for Paused / Blocked,
+// the strictest rule leading, "+N more rules", the Proceed wording, and no "pass" jargon.
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { APP_NAME } from "@tilt/core/name";
-import { Card, CardPlace, EXIT_NOTE, PROCEED_LABEL, PROCEED_REASON_CHARS, type CardSpec, type FiredView } from "../ui/cards";
+import { Card, CardPlace, COINGECKO_CREDIT, EXIT_NOTE, PROCEED_LABEL, PROCEED_REASON_CHARS, REFRESH_TEXT, REFRESH_TOAST_MS, isModal, type CardSpec, type FiredView } from "../ui/cards";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -14,6 +16,20 @@ const ITEM: FiredView = {
   rule: "Pause me if I open a trade within 15 minutes of a loss.",
   traderWords: "I revenge trade after losses",
   reason: "your last loss closed 5 minutes ago",
+  strength: "pause",
+  title: "Time since last losing close below your 15 min limit",
+  fact: "Time since last losing close 5 min · your limit 15 min",
+  meter: { fact: "cooldown_min", value: 5, limit: 15, over: false, valueText: "5 min", limitText: "15 min" },
+};
+const LEVERAGE: FiredView = {
+  ruleId: "lev",
+  rule: "Remind me if my leverage goes above 2x.",
+  traderWords: "I get greedy",
+  reason: "leverage after this trade is 4x",
+  strength: "remind",
+  title: "Leverage above your 2x limit",
+  fact: "Leverage 4x · your limit 2x",
+  meter: { fact: "leverage", value: 4, limit: 2, over: true, valueText: "4x", limitText: "2x" },
 };
 const RECEIPT = "Your record: 13 of 17 quick re-entries ended in a severe loss. An observation, not proof.";
 
@@ -40,18 +56,74 @@ function type(el: HTMLTextAreaElement, value: string) {
   el.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
-describe("Paused card", () => {
-  it("reads in order: header, rule, Now, receipt, reason box, buttons", () => {
-    const text = render({ kind: "pause", items: [ITEM], receipt: RECEIPT, onProceed: () => {}, onCancel: () => {} });
-    const order = ["Paused", ITEM.rule, `Now: ${ITEM.reason}`, RECEIPT, "Why take this trade anyway?", "Don't trade", PROCEED_LABEL];
-    const at = order.map((s) => text.indexOf(s));
+const pause = (items = [ITEM], extra: Partial<Extract<CardSpec, { kind: "pause" }>> = {}): CardSpec => ({ kind: "pause", items, onProceed: () => {}, onCancel: () => {}, ...extra });
+const press = (key: string) => act(() => void document.body.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })));
+
+describe("toast vs modal, by strength", () => {
+  it("a reminder is a small toast: no dialog, no backdrop, top-right, the trade continues", () => {
+    render({ kind: "remind", items: [LEVERAGE] });
+    expect(host.querySelector("[role=alertdialog]")).toBeNull();
+    expect(host.querySelector(".inset-0")).toBeNull();
+    expect(host.querySelector("[role=status]")?.className).toContain("right-4");
+    expect(host.querySelector("[role=status]")?.className).toContain("top-4");
+    expect(host.textContent).toContain("Leverage above your 2x limit");
+    expect(host.textContent).toContain("This trade: 4x");
+  });
+
+  it("a reminder hides itself after about 6 s, and × closes it at once", () => {
+    vi.useFakeTimers();
+    try {
+      const onClose = vi.fn();
+      render({ kind: "remind", items: [LEVERAGE] }, "jup", onClose);
+      act(() => void vi.advanceTimersByTime(5_000));
+      expect(onClose).not.toHaveBeenCalled();
+      act(() => void vi.advanceTimersByTime(1_500));
+      expect(onClose).toHaveBeenCalledTimes(1);
+      const onClose2 = vi.fn();
+      render({ kind: "remind", items: [LEVERAGE] }, "jup", onClose2);
+      act(() => host.querySelector<HTMLButtonElement>("button[aria-label=Close]")!.click());
+      expect(onClose2).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("Paused and Blocked are centred modals over a dim backdrop; only they take over", () => {
+    for (const spec of [pause(), { kind: "block", items: [ITEM] } as CardSpec]) {
+      render(spec);
+      expect(host.querySelector("[role=alertdialog]")).toBeTruthy();
+      const backdrop = host.querySelector(".inset-0")!;
+      expect(backdrop.className).toContain("items-center");
+      expect(backdrop.className).toContain("justify-center");
+      expect(backdrop.className).toContain("backdrop-blur");
+      expect(backdrop.className).not.toContain("bg-black/90");
+    }
+    expect(["remind", "toast"].some((k) => isModal(k as CardSpec["kind"]))).toBe(false);
+    expect(isModal("pause") && isModal("block")).toBe(true);
+  });
+});
+
+describe("Paused modal", () => {
+  it("says Paused (amber) with 'Take a breath.', the one fact, the bar, the receipt, then the reason box and buttons", () => {
+    const text = render(pause([ITEM], { receipt: RECEIPT }));
+    const order = ["Paused", "Take a breath.", ITEM.fact!, RECEIPT, "Details", "Why take this trade anyway?", "Don't trade", PROCEED_LABEL];
+    const at = order.map((x) => text.indexOf(x));
     expect(at.every((i) => i >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(host.querySelector("h2")?.className).toContain("text-amber");
+    expect(host.querySelector("[data-testid=meter]")).toBeTruthy();
+  });
+
+  it("no receipt line when there's no finding; no bar when value or limit is missing", () => {
+    render(pause([{ ...ITEM, meter: undefined }]));
+    expect(host.querySelector("[data-testid=receipt]")).toBeNull();
+    expect(host.querySelector("[data-testid=meter]")).toBeNull();
+    expect(host.textContent).toContain(ITEM.fact!);
   });
 
   it("'Proceed with this trade' unlocks after the reason, and hands the reason over", () => {
     const onProceed = vi.fn();
-    render({ kind: "pause", items: [ITEM], onProceed, onCancel: () => {} });
+    render(pause([ITEM], { onProceed }));
     expect(button(PROCEED_LABEL).disabled).toBe(true);
     act(() => type(host.querySelector("textarea")!, "x".repeat(PROCEED_REASON_CHARS)));
     expect(button(PROCEED_LABEL).disabled).toBe(false);
@@ -60,52 +132,109 @@ describe("Paused card", () => {
   });
 
   it("says how long Proceed unlocks the trade, on jup.ag and on the demo page", () => {
-    expect(render({ kind: "pause", items: [ITEM], onProceed: () => {}, onCancel: () => {} })).toContain("Proceeding unlocks this trade for 60 seconds. Then click again on Jupiter.");
-    expect(render({ kind: "pause", items: [ITEM], onProceed: () => {}, onCancel: () => {} }, "demo")).toContain("Proceeding unlocks this trade for 60 seconds. Then run it again.");
+    expect(render(pause())).toContain("Proceeding unlocks this trade for 60 seconds. Then click again on Jupiter.");
+    expect(render(pause(), "demo")).toContain("Proceeding unlocks this trade for 60 seconds. Then run it again.");
   });
 
-  it("'Don't trade' cancels and closes", () => {
+  it("'Don't trade' is the focused primary button; it cancels and closes", () => {
     const onCancel = vi.fn();
     const onClose = vi.fn();
-    render({ kind: "pause", items: [ITEM], onProceed: () => {}, onCancel }, "jup", onClose);
+    render(pause([ITEM], { onCancel }), "jup", onClose);
+    expect(button("Don't trade").className).toContain("bg-accent-600");
     act(() => button("Don't trade").click());
     expect(onCancel).toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
   });
+});
 
-  it("is a corner panel, not a screen-covering overlay", () => {
-    render({ kind: "pause", items: [ITEM], onProceed: () => {}, onCancel: () => {} });
-    expect(host.querySelector(".inset-0")).toBeNull();
-    expect(host.querySelector("[role=alertdialog]")?.className).toContain("w-[360px]");
+describe("Blocked modal", () => {
+  it("red 'Blocked', the fact, a bar, the receipt, one primary OK", () => {
+    const text = render({ kind: "block", items: [ITEM], receipt: RECEIPT });
+    expect(host.querySelector("h2")?.textContent).toBe("Blocked");
+    expect(host.querySelector("h2")?.className).toContain("text-red");
+    expect(text).toContain(ITEM.fact!);
+    expect(text).toContain(RECEIPT);
+    expect(text).not.toContain("Take a breath");
+    expect(button("OK").className).toContain("bg-accent-600");
+    expect(host.querySelectorAll("textarea").length).toBe(0);
   });
 });
 
-describe("Blocked and Reminder cards", () => {
-  it("Blocked: red header, rule, Now, receipt, OK", () => {
-    const text = render({ kind: "block", items: [ITEM], receipt: RECEIPT });
-    expect(text.startsWith("Blocked")).toBe(true);
-    expect(text).toContain(`Now: ${ITEM.reason}`);
-    expect(text).toContain(RECEIPT);
-    expect(button("OK")).toBeTruthy();
-    expect(host.querySelector(".dark\\:text-red-400")?.textContent).toBe("Blocked");
+describe("strictest rule and '+N more rules'", () => {
+  const BLOCK_ITEM: FiredView = { ...LEVERAGE, ruleId: "hard", strength: "block", fact: "Leverage 9x · your limit 5x", reason: "leverage is 9x" };
+  const SMALL: FiredView = { ...LEVERAGE, ruleId: "small", strength: "pause", fact: "Leverage 2.2x · your limit 2x", meter: { ...LEVERAGE.meter!, value: 2.2 } };
+
+  it("shows only the strictest rule up front; the others wait under '+N more rules'", () => {
+    const text = render({ kind: "block", items: [SMALL, ITEM, BLOCK_ITEM] });
+    expect(host.querySelector("[data-testid=fact]")?.textContent).toBe("Leverage 9x · your limit 5x");
+    expect(text).toContain("+2 more rules");
+    expect(host.querySelector(".tilt-collapse")?.getAttribute("data-open")).toBe("false");
   });
 
-  it("Reminder: sky header, and says the trade goes ahead", () => {
-    const text = render({ kind: "remind", at: { x: 100, y: 100 }, items: [ITEM] });
-    expect(text.startsWith("Reminder")).toBe(true);
-    expect(text).toContain("A reminder only: the trade goes ahead.");
+  it("'+N more rules' opens Details, which lists every rule in full (rule, own words, numbers)", () => {
+    render({ kind: "block", items: [BLOCK_ITEM, ITEM] });
+    expect(host.textContent).toContain("+1 more rule");
+    expect(host.textContent).not.toContain("+1 more rules");
+    act(() => button("+1 more rule").click());
+    expect(host.querySelector(".tilt-collapse")?.getAttribute("data-open")).toBe("true");
+    const details = host.querySelector(".tilt-collapse")!.textContent!;
+    for (const f of [BLOCK_ITEM, ITEM]) {
+      expect(details).toContain(f.rule);
+      expect(details).toContain(`“${f.traderWords}”`);
+      expect(details).toContain(`Now: ${f.reason}`);
+    }
   });
 
-  it("every card credits CoinGecko", () => {
-    for (const spec of [{ kind: "block", items: [ITEM] }, { kind: "remind", at: { x: 0, y: 0 }, items: [ITEM] }] as CardSpec[]) expect(render(spec)).toContain("Data by Coingecko API");
+  it("a single rule has no '+N more' link, and 'Details' still opens the full rule", () => {
+    render({ kind: "block", items: [ITEM] });
+    expect(host.textContent).not.toMatch(/more rule/);
+    act(() => button("Details").click());
+    expect(host.querySelector(".tilt-collapse")?.getAttribute("data-open")).toBe("true");
+  });
+
+  it("a reminder toast also shows one rule and counts the rest", () => {
+    render({ kind: "remind", items: [LEVERAGE, { ...LEVERAGE, ruleId: "b", title: "Other" }] });
+    expect(host.textContent).toContain("+1 more rule");
+  });
+});
+
+describe("footnotes", () => {
+  it("replaces the long Jupiter text with one small footnote", () => {
+    const text = render({ kind: "block", items: [ITEM] });
+    expect(text).toContain("Jupiter will show 'request rejected'. That was Tilt.".replace("Tilt", APP_NAME));
+    expect(text).not.toContain("User rejected the request");
+    expect(render({ kind: "block", items: [ITEM] }, "demo")).toContain("Demo: nothing is signed or sent.");
+  });
+
+  it("credits CoinGecko only when a market fact is involved", () => {
+    expect(render({ kind: "block", items: [ITEM] })).not.toContain(COINGECKO_CREDIT);
+    expect(render({ kind: "block", items: [{ ...ITEM, market: true }] })).toContain(COINGECKO_CREDIT);
+    expect(render({ kind: "remind", items: [LEVERAGE] })).not.toContain(COINGECKO_CREDIT);
+    expect(render({ kind: "remind", items: [{ ...LEVERAGE, market: true }] })).toContain(COINGECKO_CREDIT);
+  });
+});
+
+describe("the refresh toast", () => {
+  it("says the extension was updated, and stays about 10 s", () => {
+    vi.useFakeTimers();
+    try {
+      const onClose = vi.fn();
+      expect(render({ kind: "toast", text: REFRESH_TEXT, ms: REFRESH_TOAST_MS }, "jup", onClose)).toContain(`${APP_NAME} was updated. Refresh this page.`);
+      act(() => void vi.advanceTimersByTime(9_000));
+      expect(onClose).not.toHaveBeenCalled();
+      act(() => void vi.advanceTimersByTime(1_500));
+      expect(onClose).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
 describe("no 'pass' jargon on any card", () => {
   it.each([
-    ["pause", { kind: "pause", items: [ITEM], receipt: RECEIPT, onProceed: () => {}, onCancel: () => {} }],
+    ["pause", pause([ITEM], { receipt: RECEIPT })],
     ["block", { kind: "block", items: [ITEM], receipt: RECEIPT }],
-    ["remind", { kind: "remind", at: { x: 0, y: 0 }, items: [ITEM], receipt: RECEIPT }],
+    ["remind", { kind: "remind", items: [ITEM], receipt: RECEIPT }],
     ["exit note", { kind: "toast", text: EXIT_NOTE, tone: "ok" }],
   ] as [string, CardSpec][])("%s", (_n, spec) => {
     for (const place of ["jup", "demo"] as const) expect(render(spec, place)).not.toMatch(/\bpass(es)?\b|one-time/i);
@@ -117,28 +246,42 @@ describe("no 'pass' jargon on any card", () => {
   });
 });
 
-describe("keyboard and contrast", () => {
-  it("Escape closes a Paused card (as 'Don't trade') and a Blocked card", () => {
+describe("keyboard, motion and contrast", () => {
+  it("Escape cancels a Paused card (as 'Don't trade') and closes a Blocked one, wherever the focus is", () => {
     const onCancel = vi.fn();
     const onClose = vi.fn();
-    render({ kind: "pause", items: [ITEM], onProceed: () => {}, onCancel }, "jup", onClose);
-    act(() => host.querySelector("textarea")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    render(pause([ITEM], { onCancel }), "jup", onClose);
+    press("Escape");
     expect(onCancel).toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
     const onClose2 = vi.fn();
     render({ kind: "block", items: [ITEM] }, "jup", onClose2);
-    act(() => button("OK").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    press("Escape");
     expect(onClose2).toHaveBeenCalled();
   });
 
+  it("Escape does nothing on a reminder toast (the trade already went ahead)", () => {
+    const onClose = vi.fn();
+    render({ kind: "remind", items: [LEVERAGE] }, "jup", onClose);
+    press("Escape");
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("every animation class is switched off under reduced motion (theme.css)", () => {
+    const css = readFileSync(resolve(process.cwd(), "apps/extension/ui/theme.css"), "utf8");
+    const reduced = css.slice(css.indexOf("prefers-reduced-motion: reduce) {\n  .tilt-word"));
+    for (const c of [".tilt-pop", ".tilt-fade-fast"]) expect(reduced).toContain(c);
+    expect(css).toMatch(/\.tilt-pop \{ animation: tilt-pop 1[5-9]\dms|\.tilt-pop \{ animation: tilt-pop 2[01]\dms/);
+  });
+
   it("the close button is labelled, and the focus ring is never switched off", () => {
-    render({ kind: "pause", items: [ITEM], onProceed: () => {}, onCancel: () => {} });
+    render({ kind: "remind", items: [LEVERAGE] });
     expect(host.querySelector("button[aria-label=Close]")).toBeTruthy();
     expect(host.innerHTML).not.toContain("outline-none");
   });
 
   it("no low-contrast grey text on the dark card (zinc-500 on zinc-900 is 3.7:1)", () => {
-    render({ kind: "pause", items: [ITEM], receipt: RECEIPT, onProceed: () => {}, onCancel: () => {} });
+    render(pause([ITEM], { receipt: RECEIPT }));
     expect(host.innerHTML).not.toMatch(/(?<![:\w-])text-zinc-500\b/);
   });
 });

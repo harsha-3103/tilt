@@ -17,6 +17,7 @@ import {
   stopsInRequest,
   type Action,
   type DecodedTx,
+  type FactValues,
   type TxInput,
   type TxSafety,
   type Verdict,
@@ -30,6 +31,8 @@ export interface ActionResult {
   /** The safety class of the transaction this action came from. */
   tx: TxSafety;
   verdict: Verdict;
+  /** The facts computed for this action, kept so a card can show the number next to the limit. Display only. */
+  facts?: Partial<FactValues>;
   /** A one-time pass waived every pause rule that fired. */
   passed: boolean;
   /** Paused, there were passes, and none fitted: why each one didn't (for the console). */
@@ -108,7 +111,8 @@ export function decideDecoded(decoded: (DecodedTx | { error: string })[], ctx: D
   // A tx with no Perps instructions (e.g. a swap) just passes; one we couldn't decode is released.
   let kind: VerdictKind = error !== undefined ? "unreadable" : "pass";
   const results = perTx.flatMap(({ actions, safety }) => actions.map((action) => ({ action, safety }))).map(({ action, safety }): ActionResult => {
-    const verdict = capVerdict(check(computeFacts(action, factCtx), rules), safety);
+    const facts = computeFacts(action, factCtx);
+    const verdict = capVerdict(check(facts, rules), safety);
     // Passes are only looked at for a pause. A block is final: the pass isn't touched.
     const pass = verdict.verdict === "pause" ? passes.check(action, pauseRuleIds(verdict), now) : undefined;
     const passed = pass?.ok === true;
@@ -120,6 +124,7 @@ export function decideDecoded(decoded: (DecodedTx | { error: string })[], ctx: D
       action,
       tx: safety,
       verdict,
+      facts: facts.values,
       passed,
       passRefused: refused?.refused.length ? refused.refused : undefined,
       acknowledged: refused?.acknowledged.length ? refused.acknowledged : undefined,

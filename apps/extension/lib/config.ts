@@ -4,7 +4,7 @@
 // Not here on purpose: the safety design (lib/pass.ts one-time pass, lib/sync.ts local hold) and the
 // Proceed reason length (ui/cards.tsx), which are product rules, not knobs.
 
-const SEC = 1_000;
+export const SEC = 1_000;
 const MIN = 60_000;
 
 // ---------- background ----------

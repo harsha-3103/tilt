@@ -14,7 +14,7 @@ import { PassBook } from "../lib/pass";
 import { applySigned } from "../lib/positions";
 import { verdictReport, worthReporting, type Choice } from "../lib/verdict-report";
 import { installWalletHooks, log } from "../lib/wallet-hooks";
-import { EXIT_NOTE, type FiredView } from "../ui/cards";
+import { EXIT_NOTE, REFRESH_TEXT, REFRESH_TOAST_MS, type FiredView } from "../ui/cards";
 import { hideCard, showCard } from "../ui/mount";
 
 export default defineContentScript({
@@ -27,6 +27,9 @@ export default defineContentScript({
     w.__tiltDoorway = true;
 
     let ctx: DoorwayContext | undefined; // cached; refreshed by the background every 60 s
+    // The extension was reloaded under this tab (the bridge told us). Rules still work from cache; the trader is asked to refresh.
+    let stale = false;
+    const refreshToast = { kind: "toast", text: REFRESH_TEXT, ms: REFRESH_TOAST_MS } as const;
     const passes = new PassBook();
     const post = (msg: DoorwayMessage) => window.postMessage(msg, location.origin);
 
@@ -38,6 +41,10 @@ export default defineContentScript({
       if (msg.type === "context") ctx = msg.context;
       // The bridge says the note hasn't been shown today (it keeps that in extension storage).
       else if (msg.type === "exit-note-show") showCard({ kind: "toast", text: EXIT_NOTE, tone: "ok" });
+      else if (msg.type === "stale") {
+        stale = true;
+        showCard(refreshToast);
+      }
     });
     // Ask at most once per page load and day; the bridge makes the real once-a-day decision.
     let askedDay = "";
@@ -62,14 +69,11 @@ export default defineContentScript({
     };
     window.addEventListener("pagehide", () => settlePause("cancelled"));
 
-    // ---- where the trader last clicked, so a reminder can appear next to it ----
-    let lastClick = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
-    window.addEventListener("pointerdown", (e) => (lastClick = { x: e.clientX, y: e.clientY }), { capture: true, passive: true });
-
     // ---- the decision, on every sign request ----
     installWalletHooks(async (via, txs, run) => {
       const t0 = performance.now();
       const now = Date.now();
+      post({ source: FROM_DOORWAY, type: "ping" }); // not awaited: the bridge answers "stale" if the extension is gone
       const d = decide(txs as Parameters<typeof decide>[0], ctx, passes, now);
       const ms = performance.now() - t0;
       log(`${via}: ${d.kind} in ${ms.toFixed(1)} ms`, summary(d), d.error ?? "");
@@ -91,9 +95,11 @@ export default defineContentScript({
       if (unchecked) log(`not fully checked: ${unchecked.text}`, unchecked.skipped);
       if (d.kind === "remind") {
         const items = fired(d.results, "remind");
-        showCard({ kind: "remind", at: lastClick, items, receipt: receipt(items), note: unchecked?.text });
+        showCard({ kind: "remind", items, receipt: receipt(items), note: unchecked?.text });
       }
       else if (unchecked) showCard({ kind: "toast", text: unchecked.text });
+      // Never silent: a stale tab says so again on the next trade, so the trader can't miss it.
+      else if (stale) showCard(refreshToast);
       // An exit or a tighter stop: a small friendly note, never a card, and only once a day.
       else if (d.kind === "pass" && d.txs.length > 0 && d.txs.every((t) => t.class === "reduces_only")) maybeExitNote();
 

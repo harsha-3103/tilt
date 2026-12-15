@@ -59,13 +59,17 @@ export type DoorwayMessage =
   // A decision and what the trader did (released / cancelled / proceeded + reason).
   | { source: typeof FROM_DOORWAY; type: "verdict"; report: VerdictReport }
   // "An exit just went through: may I show the 'never stops an exit' note?" `day` is the trader's local date.
-  | { source: typeof FROM_DOORWAY; type: "exit-note"; day: string };
+  | { source: typeof FROM_DOORWAY; type: "exit-note"; day: string }
+  // Sent on every sign request: "is the extension still alive?" The bridge answers "stale" if not (lib/stale.ts).
+  | { source: typeof FROM_DOORWAY; type: "ping" };
 
 /** Bridge -> page. */
 export type BridgeMessage =
   | { source: typeof FROM_BRIDGE; type: "context"; context: DoorwayContext }
   // The answer to "exit-note": sent only when the note hasn't been shown today.
-  | { source: typeof FROM_BRIDGE; type: "exit-note-show" };
+  | { source: typeof FROM_BRIDGE; type: "exit-note-show" }
+  // The extension was reloaded while this page stayed open: ask the trader to refresh.
+  | { source: typeof FROM_BRIDGE; type: "stale" };
 
 /** Bridge <-> background, and popup -> background (chrome.runtime messages). */
 export type RuntimeMessage =

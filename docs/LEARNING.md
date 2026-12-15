@@ -610,3 +610,23 @@ Read first: `doRefresh` and `status` in `apps/extension/entrypoints/background.t
 | trending | Needs the CoinGecko trending list in the last snapshot |
 
 **Change it yourself.** To hide a fact from the list, add `hidden: true` to it in `catalog.ts`; the test follows automatically.
+
+## Cards v3: toast for reminders, centred modal for Paused / Blocked
+
+**What it does.** A reminder is now a small toast in the top-right corner (Tilt mark, short heading,
+"This trade: 4x", × button, gone after about 6 s); the trade carries on. Paused and Blocked are a centred card over a
+soft dim: big heading, ONE fact ("Leverage 4x · your limit 2x") with a thin bar of value against limit, an optional
+record line, and a closed "Details". If several rules fired, only the strictest leads and "+N more rules" opens the
+rest in Details. Escape cancels; "Don't trade" / "OK" has the focus. Presentation only: the checker is untouched.
+
+**How data flows.** `decide.ts` keeps the facts it already computed on each result (`ActionResult.facts`) →
+`firedViews` in `lib/fired.ts` pairs the fact's value with the limit from the rule's own condition and builds the
+heading, fact line and bar (no number or no limit = no bar) → `splitStrictest` in `lib/strictest.ts` picks the lead
+rule (block > pause > remind, then the biggest overshoot) → `ui/cards.tsx` draws a toast or a modal by strength.
+CoinGecko is credited only when a rule uses a "Market" fact, chase score or trending.
+The refresh toast: the bridge (`bridge.content.ts`) notices `chrome.runtime.id` has gone after an extension reload
+(`lib/stale.ts`) and tells the doorway, which shows "Tilt was updated. Refresh this page." for about 10 s.
+
+**Read first:** `apps/extension/ui/cards.tsx`, then `lib/fired.ts`.
+
+**Change it yourself.** The toast's time on screen is `TOAST_MS` in `lib/config.ts`; the Paused sub-line "Take a breath." is in `Modal` in `cards.tsx`.
