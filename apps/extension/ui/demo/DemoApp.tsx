@@ -22,7 +22,7 @@ import { DEMO_UNLOCKED_TEXT } from "../../lib/labels";
 import type { DoorwayContext } from "../../lib/messages";
 import { DemoCoach } from "./DemoCoach";
 import { DemoNewTrader } from "./DemoNewTrader";
-import { buttonClass } from "../kit";
+import { buttonClass, TONE } from "../kit";
 import { DEMO_TICKET_LEVERAGE, DEMO_TICKET_MAX_SIZE_USD, DEMO_WEATHER_TIMEOUT_MS } from "../../lib/config";
 import { BADGE_PILL, FINDING_BADGE } from "../record/badges";
 
@@ -432,7 +432,7 @@ function MarketStrip({ market }: { market?: DemoMarket }) {
   return (
     <div data-testid="market-strip" className="flex flex-col gap-2 rounded-xl border border-line bg-surface px-4 py-2.5 text-xs sm:flex-row sm:items-center sm:gap-5">
       <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap font-medium text-faint">
-        <span aria-hidden="true" className={`size-1.5 rounded-full ${market?.from === "live" ? "bg-emerald-400" : "bg-zinc-500"}`} />
+        <span aria-hidden="true" className={`size-1.5 rounded-full ${market?.from === "live" ? TONE.pass.dot : TONE.neutral.dot}`} />
         {market ? (market.from === "live" ? "Live market" : "Saved market") : "Market…"}
       </span>
       {market && (
