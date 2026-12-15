@@ -31,7 +31,7 @@ export function DemoCoach({ coachUrl }: { coachUrl: string }) {
   );
   return (
     <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
-      <p className="mb-3 text-xs font-medium text-zinc-500">{DEMO_COACH_LABEL}</p>
+      <p className="mb-3 text-xs font-medium text-zinc-400">{DEMO_COACH_LABEL}</p>
       <CoachChat api={api} chips={COACH_CHIPS} tone="demo" heightClass="h-96" />
     </div>
   );

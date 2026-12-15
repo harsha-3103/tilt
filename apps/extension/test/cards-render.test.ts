@@ -116,3 +116,29 @@ describe("no 'pass' jargon on any card", () => {
     expect(host.querySelector("[role=alertdialog]")).toBeNull();
   });
 });
+
+describe("keyboard and contrast", () => {
+  it("Escape closes a Paused card (as 'Don't trade') and a Blocked card", () => {
+    const onCancel = vi.fn();
+    const onClose = vi.fn();
+    render({ kind: "pause", items: [ITEM], onProceed: () => {}, onCancel }, "jup", onClose);
+    act(() => host.querySelector("textarea")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    expect(onCancel).toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalled();
+    const onClose2 = vi.fn();
+    render({ kind: "block", items: [ITEM] }, "jup", onClose2);
+    act(() => button("OK").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    expect(onClose2).toHaveBeenCalled();
+  });
+
+  it("the close button is labelled, and the focus ring is never switched off", () => {
+    render({ kind: "pause", items: [ITEM], onProceed: () => {}, onCancel: () => {} });
+    expect(host.querySelector("button[aria-label=Close]")).toBeTruthy();
+    expect(host.innerHTML).not.toContain("outline-none");
+  });
+
+  it("no low-contrast grey text on the dark card (zinc-500 on zinc-900 is 3.7:1)", () => {
+    render({ kind: "pause", items: [ITEM], receipt: RECEIPT, onProceed: () => {}, onCancel: () => {} });
+    expect(host.innerHTML).not.toMatch(/(?<![:\w-])text-zinc-500\b/);
+  });
+});

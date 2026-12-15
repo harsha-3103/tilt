@@ -39,7 +39,7 @@ interface TradeRow {
 const when = (t: number) => new Date(t).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const pnl = (v: number | null) => (v === null ? "" : `${v < 0 ? "−" : "+"}$${Math.abs(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 export const UNREACHABLE = "Couldn't load your record right now. Your rules still protect you.";
-const HEADING = "mb-1.5 text-xs font-semibold uppercase tracking-wide text-zinc-500";
+const HEADING = "mb-1.5 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400";
 const BOX = "rounded-xl border border-zinc-200 p-3 dark:border-zinc-800";
 
 export function Record({ onAskCoach }: { onAskCoach?: () => void }) {
@@ -82,7 +82,7 @@ export function Record({ onAskCoach }: { onAskCoach?: () => void }) {
           {rules?.rules.map((r) => (
             <div key={r.id} className={BOX}>
               <p className="font-medium">{r.readback}</p>
-              {r.backtest ? <BacktestView backtest={r.backtest} /> : rules.note && <p className="mt-1 text-xs text-zinc-500">{rules.note}</p>}
+              {r.backtest ? <BacktestView backtest={r.backtest} /> : rules.note && <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{rules.note}</p>}
             </div>
           ))}
         </div>
@@ -122,15 +122,15 @@ function TradeItem({ t }: { t: TradeRow }) {
             {t.asset} <span className="capitalize">{t.side}</span>
           </span>{" "}
           · {when(t.openAt)} ·{" "}
-          <span className={`tabular-nums ${t.liquidated || (t.netPnl ?? 0) < 0 ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"}`}>{t.liquidated ? "liquidated" : pnl(t.netPnl)}</span>
-          {t.severeLoss && !t.liquidated && <span className="text-zinc-500"> · severe loss</span>}
+          <span className={`tabular-nums ${t.liquidated || (t.netPnl ?? 0) < 0 ? "text-red-600 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}>{t.liquidated ? "liquidated" : pnl(t.netPnl)}</span>
+          {t.severeLoss && !t.liquidated && <span className="text-zinc-500 dark:text-zinc-400"> · severe loss</span>}
         </span>
         <button onClick={toggle} aria-expanded={open} className="shrink-0 rounded-md border border-zinc-300 px-2.5 py-1 font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">
           {open ? "Hide" : "Replay"}
         </button>
       </div>
       {chart === "loading" && <Skeleton className="mt-2 h-32" />}
-      {chart === "none" && <p className="mt-2 text-zinc-500">No price data for this period.</p>}
+      {chart === "none" && <p className="mt-2 text-zinc-500 dark:text-zinc-400">No price data for this period.</p>}
       {chart && typeof chart === "object" && (
         <div className="mt-2">
           <ReplayChart chart={chart} />

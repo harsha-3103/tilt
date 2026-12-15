@@ -29,7 +29,7 @@ const TONES = {
     bubbleCoach: "bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100",
     resting: "border-zinc-200 bg-zinc-50 text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400",
     card: "border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900",
-    muted: "text-zinc-500",
+    muted: "text-zinc-500 dark:text-zinc-400",
     input: "border-zinc-300 bg-white text-zinc-900 placeholder:text-zinc-400 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100",
     chip: "border-zinc-300 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800",
     primary: "bg-accent-600 text-white hover:bg-accent-700",

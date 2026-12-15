@@ -163,7 +163,7 @@ export function DemoApp({ weatherUrl, coachUrl }: { weatherUrl: string; coachUrl
               >
                 {market ? DEMO_HERO_BUTTON : "Loading market…"}
               </button>
-              <span className="text-xs text-zinc-500">{hero.title}</span>
+              <span className="text-xs text-zinc-400">{hero.title}</span>
             </div>
             <Steps />
             <MarketStrip market={market} />
@@ -188,7 +188,7 @@ export function DemoApp({ weatherUrl, coachUrl }: { weatherUrl: string; coachUrl
             <DemoCoach coachUrl={coachUrl} />
           </Section>
 
-          <footer className="border-t border-zinc-900 pt-6 text-xs text-zinc-500">
+          <footer className="border-t border-zinc-900 pt-6 text-xs text-zinc-400">
             {APP_NAME} demo · made-up account of {money(DEMO_ACCOUNT_USD)} · {COINGECKO_CREDIT}
           </footer>
         </main>
@@ -240,7 +240,7 @@ function Section({ id, step, title, sub, children }: { id: string; step: number;
 function Why({ children, label = "Why?" }: { children: ReactNode; label?: string }) {
   return (
     <details className="group mt-2 text-xs">
-      <summary className="inline-flex list-none items-center gap-1 rounded text-zinc-500 hover:text-zinc-300 [&::-webkit-details-marker]:hidden">
+      <summary className="inline-flex list-none items-center gap-1 rounded text-zinc-400 hover:text-zinc-300 [&::-webkit-details-marker]:hidden">
         <span aria-hidden="true" className="transition-transform group-open:rotate-90">
           ›
         </span>
@@ -287,7 +287,7 @@ function Result({ run, passReady, ref, highlight }: { run: Run; passReady: boole
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs text-zinc-500">Last run</p>
+          <p className="text-xs text-zinc-400">Last run</p>
           <h3 className="font-medium text-zinc-100">{run.label}</h3>
         </div>
         <OutcomeBadge kind={d.kind} />
@@ -366,7 +366,7 @@ function TicketPanel({ onRun, disabled }: { onRun: (t: Ticket) => void; disabled
       >
         Check this trade
       </button>
-      {!valid && <p className="mt-1 text-xs text-zinc-500">Size above 0, leverage {DEMO_TICKET_LEVERAGE.min} to {DEMO_TICKET_LEVERAGE.max}, stop above 0 (or empty).</p>}
+      {!valid && <p className="mt-1 text-xs text-zinc-400">Size above 0, leverage {DEMO_TICKET_LEVERAGE.min} to {DEMO_TICKET_LEVERAGE.max}, stop above 0 (or empty).</p>}
     </details>
   );
 }
@@ -394,7 +394,7 @@ function MarketStrip({ market }: { market?: DemoMarket }) {
           ))}
         </ul>
       )}
-      <span className="shrink-0 whitespace-nowrap text-zinc-500 sm:ml-auto" title={market ? (market.from === "live" ? `Hour of ${fmtDate(market.at)}` : `Saved ${fmtDate(market.at)}${SNAPSHOT.source === "synthetic" ? " (synthetic prices)" : ""}`) : undefined}>
+      <span className="shrink-0 whitespace-nowrap text-zinc-400 sm:ml-auto" title={market ? (market.from === "live" ? `Hour of ${fmtDate(market.at)}` : `Saved ${fmtDate(market.at)}${SNAPSHOT.source === "synthetic" ? " (synthetic prices)" : ""}`) : undefined}>
         {COINGECKO_CREDIT}
       </span>
     </div>
@@ -470,7 +470,7 @@ function Replays({ charts }: { charts: Chart[] }) {
   return (
     <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
       <h3 className="font-medium text-zinc-100">Replay a trade</h3>
-      <p className="mt-1 text-xs text-zinc-500">Watch the price around the entry and what happened after the exit.</p>
+      <p className="mt-1 text-xs text-zinc-400">Watch the price around the entry and what happened after the exit.</p>
       <ul className="mt-3 flex flex-col gap-2">
         {charts.map((c) => (
           <li key={c.tradeId} className="rounded-lg bg-zinc-800/60 p-3 text-xs">

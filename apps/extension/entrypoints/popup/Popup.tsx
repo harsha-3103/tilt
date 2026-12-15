@@ -33,7 +33,7 @@ function ago(t: number) {
 
 const ASSETS = ["SOL", "ETH", "BTC"];
 const MARK = {
-  usable: { icon: "✓", text: "usable", cls: "text-emerald-600 dark:text-emerald-400" },
+  usable: { icon: "✓", text: "usable", cls: "text-emerald-700 dark:text-emerald-400" },
   stale: { icon: "!", text: "stale", cls: "text-amber-700 dark:text-amber-400" },
   unavailable: { icon: "✕", text: "unavailable", cls: "text-red-600 dark:text-red-400" },
 } as const;
@@ -44,7 +44,7 @@ const FACT_GROUPS = factsByCategory((f) => !f.legacy);
 export const BTN = {
   primary: "w-full rounded-lg bg-accent-600 px-3 py-2 text-sm font-medium text-white hover:bg-accent-700",
   secondary: "w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800",
-  quiet: "rounded-md px-2 py-1 text-xs font-medium text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800 dark:hover:bg-zinc-800 dark:hover:text-zinc-200",
+  quiet: "rounded-md px-2 py-1 text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 hover:text-zinc-800 dark:hover:bg-zinc-800 dark:hover:text-zinc-200",
 };
 
 export function Popup() {
@@ -74,7 +74,7 @@ export function Popup() {
     return (
       <Shell>
         <p className="text-sm font-medium">Catch the risky trade before your wallet signs.</p>
-        <p className="mt-1 text-xs text-zinc-500">Connect once: sign a free message, no transaction. Then trade on jup.ag as usual.</p>
+        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Connect once: sign a free message, no transaction. Then trade on jup.ag as usual.</p>
         <button onClick={() => void browser.tabs.create({ url: `${SERVER_URL}${CONNECT_PATH}/` })} className={`mt-4 ${BTN.primary}`}>
           Connect wallet
         </button>
@@ -176,7 +176,7 @@ function Shell({ children }: { children?: ReactNode }) {
 function Row({ label, value }: { label: string; value?: string }) {
   return (
     <div className="flex items-center justify-between py-0.5 text-sm">
-      <span className="text-zinc-500">{label}</span>
+      <span className="text-zinc-500 dark:text-zinc-400">{label}</span>
       {value === undefined ? <Skeleton className="h-4 w-14" /> : <span className="font-medium tabular-nums">{value}</span>}
     </div>
   );
@@ -187,7 +187,7 @@ function DemoToggle({ status, setStatus }: { status: Status; setStatus: (s: Stat
     <label className="mt-4 flex items-center justify-between gap-3 border-t border-zinc-200 pt-3 text-sm dark:border-zinc-800">
       <span>
         Demo mode
-        <span className="block text-xs text-zinc-500">Made-up account and rules; nothing about you is sent.</span>
+        <span className="block text-xs text-zinc-500 dark:text-zinc-400">Made-up account and rules; nothing about you is sent.</span>
       </span>
       <input type="checkbox" checked={status.demo} onChange={(e) => void ask({ type: "set-demo", demo: e.target.checked }).then(setStatus)} className="size-4 accent-accent-600" />
     </label>
@@ -199,7 +199,7 @@ function DemoToggle({ status, setStatus }: { status: Status; setStatus: (s: Stat
 function Freshness({ freshness, prices }: { freshness?: Record<string, AssetFreshness>; prices?: Record<string, number> }) {
   return (
     <section aria-label="Market data" className="mt-4">
-      <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-zinc-500">Market data</p>
+      <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">Market data</p>
       <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
         {ASSETS.map((a) => {
           const f = freshness?.[a] ? freshnessNow(freshness[a], Date.now()) : undefined;
@@ -215,16 +215,16 @@ function Freshness({ freshness, prices }: { freshness?: Record<string, AssetFres
                   <span aria-hidden="true">{m.icon}</span> {m.text}
                 </span>
               </div>
-              <p className="text-xs text-zinc-500">
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
                 {prices?.[a] !== undefined ? "hourly close · " : ""}
                 {f?.updatedAt ? ago(f.updatedAt) : "never"} · {f?.source ?? "CoinGecko"}
               </p>
-              {f?.reason && f.status !== "usable" && <p className="text-xs text-zinc-500">{f.reason}</p>}
+              {f?.reason && f.status !== "usable" && <p className="text-xs text-zinc-500 dark:text-zinc-400">{f.reason}</p>}
             </li>
           );
         })}
       </ul>
-      <p className="mt-1 text-[11px] text-zinc-500">{COINGECKO_CREDIT}</p>
+      <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">{COINGECKO_CREDIT}</p>
     </section>
   );
 }
@@ -233,11 +233,11 @@ function Freshness({ freshness, prices }: { freshness?: Record<string, AssetFres
 function Facts() {
   return (
     <details className="mt-3 border-t border-zinc-200 pt-2 text-sm dark:border-zinc-800">
-      <summary className="text-xs font-semibold uppercase tracking-wide text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300">What it checks</summary>
+      <summary className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300">What it checks</summary>
       {FACT_GROUPS.map((g) => (
         <div key={g.category} className="mt-1.5">
           <p className="text-xs font-medium">{g.category}</p>
-          <p className="text-xs text-zinc-500">{g.facts.map((f) => f.label).join(" · ")}</p>
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">{g.facts.map((f) => f.label).join(" · ")}</p>
         </div>
       ))}
     </details>

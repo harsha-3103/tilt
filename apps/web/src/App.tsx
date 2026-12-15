@@ -66,7 +66,7 @@ export function App() {
         <ul className="mt-3 flex flex-col gap-1 text-xs text-zinc-600 dark:text-zinc-400">
           {["No transaction, no fee", "Nothing moves from your wallet", "Sign out any time from the extension"].map((t) => (
             <li key={t} className="flex items-center gap-2">
-              <span aria-hidden="true" className="text-emerald-600 dark:text-emerald-400">
+              <span aria-hidden="true" className="text-emerald-700 dark:text-emerald-400">
                 ✓
               </span>
               {t}

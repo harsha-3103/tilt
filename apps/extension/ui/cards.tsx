@@ -77,7 +77,7 @@ function Rules({ items }: { items: FiredView[] }) {
           <p className="font-medium text-zinc-50">{f.rule}</p>
           {f.traderWords && <p className="mt-0.5 text-zinc-400 italic">“{f.traderWords}”</p>}
           <p className="mt-1 text-zinc-300">
-            <span className="text-zinc-500">Now: </span>
+            <span className="text-zinc-400">Now: </span>
             {f.reason}
           </p>
         </li>
@@ -104,6 +104,8 @@ function Panel({ kind, onClose, className = "", style, children }: { kind: "paus
       role={kind === "remind" ? "status" : "alertdialog"}
       aria-label={`${APP_NAME}: ${o.label}`}
       style={style}
+      // Escape closes it, as with any dialog (the same as "Don't trade" on a Paused card).
+      onKeyDown={onClose ? (e) => e.key === "Escape" && onClose() : undefined}
       className={`fixed z-[2147483647] w-[360px] max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-xl border border-zinc-800 bg-zinc-900 p-4 font-sans text-[13px] leading-relaxed text-zinc-300 shadow-2xl shadow-black/60 ring-1 ${o.ring} ${className}`}
     >
       <div className="mb-3 flex items-center justify-between gap-2">
@@ -112,16 +114,16 @@ function Panel({ kind, onClose, className = "", style, children }: { kind: "paus
           {o.label}
         </span>
         <span className="flex items-center gap-1">
-          <Wordmark className="text-xs text-zinc-500" />
+          <Wordmark className="text-xs text-zinc-400" />
           {onClose && (
-            <button onClick={onClose} aria-label="Close" className="-mr-1 ml-1 rounded-md px-1.5 text-base leading-none text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200">
+            <button onClick={onClose} aria-label="Close" className="-mr-1 ml-1 rounded-md px-1.5 text-base leading-none text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">
               ×
             </button>
           )}
         </span>
       </div>
       {children}
-      <p className="mt-3 text-[11px] text-zinc-500">{COINGECKO_CREDIT}</p>
+      <p className="mt-3 text-[11px] text-zinc-400">{COINGECKO_CREDIT}</p>
     </div>
   );
 }
@@ -130,7 +132,7 @@ function Panel({ kind, onClose, className = "", style, children }: { kind: "paus
 function PlaceLine() {
   const place = useContext(CardPlace);
   return (
-    <p className="mt-3 text-xs text-zinc-500">
+    <p className="mt-3 text-xs text-zinc-400">
       {place === "demo" ? "Demo: nothing is signed or sent." : `Jupiter will say "User rejected the request". That was ${APP_NAME}, not an error.`}
     </p>
   );
@@ -162,10 +164,10 @@ function Paused({ spec, onClose }: { spec: Extract<CardSpec, { kind: "pause" }>;
         value={reason}
         onChange={(e) => setReason(e.target.value)}
         aria-describedby="tilt-reason-count"
-        className="mt-1.5 w-full resize-none rounded-lg border border-zinc-700 bg-zinc-950 p-2 text-zinc-100 placeholder:text-zinc-600 focus:border-zinc-500 focus:outline-none"
+        className="mt-1.5 w-full resize-none rounded-lg border border-zinc-700 bg-zinc-950 p-2 text-zinc-100 placeholder:text-zinc-500 focus:border-zinc-500"
         placeholder="In your own words…"
       />
-      <p id="tilt-reason-count" className={`mt-1 text-xs tabular-nums ${ready ? "text-emerald-400" : "text-zinc-500"}`}>
+      <p id="tilt-reason-count" className={`mt-1 text-xs tabular-nums ${ready ? "text-emerald-400" : "text-zinc-400"}`}>
         {ready ? "Thanks. You can proceed." : `${length} / ${PROCEED_REASON_CHARS} characters to unlock`}
       </p>
       {/* "Don't trade" is the easy, filled button: the calm choice should be the obvious one. */}
@@ -181,7 +183,7 @@ function Paused({ spec, onClose }: { spec: Extract<CardSpec, { kind: "pause" }>;
           {PROCEED_LABEL}
         </button>
       </div>
-      <p className="mt-2 text-xs text-zinc-500">
+      <p className="mt-2 text-xs text-zinc-400">
         Proceeding unlocks this trade for {UNLOCK_SECONDS}. {place === "demo" ? "Then run it again." : "Then click again on Jupiter."}
       </p>
       <PlaceLine />
@@ -194,7 +196,7 @@ function Blocked({ items, receipt, onClose }: { items: FiredView[]; receipt?: st
     <Panel kind="block" onClose={onClose} className={CORNER}>
       <Rules items={items} />
       <Receipt text={receipt} />
-      <button onClick={onClose} className="mt-4 w-full rounded-lg bg-zinc-800 px-3 py-2 font-medium text-zinc-100 hover:bg-zinc-700">
+      <button autoFocus onClick={onClose} className="mt-4 w-full rounded-lg bg-zinc-800 px-3 py-2 font-medium text-zinc-100 hover:bg-zinc-700">
         OK
       </button>
       <PlaceLine />
@@ -225,7 +227,7 @@ function Remind({ spec, onClose }: { spec: Extract<CardSpec, { kind: "remind" }>
     <Panel kind="remind" style={{ left, top }}>
       <Rules items={spec.items} />
       <Receipt text={spec.receipt} />
-      <p className="mt-3 text-xs text-zinc-500">A reminder only: the trade goes ahead.</p>
+      <p className="mt-3 text-xs text-zinc-400">A reminder only: the trade goes ahead.</p>
     </Panel>
   );
 }

@@ -2,7 +2,7 @@
 // Shown on coach cards, the demo page's rules, and the popup's Record tab.
 import type { Backtest } from "@tilt/core";
 
-export function BacktestView({ backtest, muted = "text-zinc-500" }: { backtest: Backtest; muted?: string }) {
+export function BacktestView({ backtest, muted = "text-zinc-500 dark:text-zinc-400" }: { backtest: Backtest; muted?: string }) {
   return (
     <div className="mt-2 rounded-lg border border-dashed border-zinc-400/40 px-2 py-1.5 text-xs">
       <p className={`text-[10px] font-semibold uppercase tracking-wide ${muted}`}>{backtest.label}</p>
