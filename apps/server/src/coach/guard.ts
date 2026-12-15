@@ -83,3 +83,26 @@ export function strip(text: string, allowed: Allowed): { text: string; removed: 
   );
   return { text: lines.join("\n").replace(/\n{3,}/g, "\n\n").trim(), removed };
 }
+
+/**
+ * Keep at most `max` sentences (a list item counts as one), cutting the rest. Line breaks are kept
+ * for what stays. The coach's text sits on top of visual blocks: two short sentences, then the blocks.
+ */
+export function limitSentences(text: string, max: number): { text: string; dropped: number } {
+  let kept = 0;
+  let dropped = 0;
+  const lines: string[] = [];
+  for (const line of text.split("\n")) {
+    if (!line.trim()) {
+      if (kept < max) lines.push(line);
+      continue;
+    }
+    const parts = sentences(line.trim());
+    const room = Math.max(0, max - kept);
+    const keep = parts.slice(0, room);
+    dropped += parts.length - keep.length;
+    kept += keep.length;
+    if (keep.length) lines.push(line.slice(0, line.length - line.trimStart().length) + keep.join(" "));
+  }
+  return { text: lines.join("\n").replace(/\n{3,}/g, "\n\n").trim(), dropped };
+}

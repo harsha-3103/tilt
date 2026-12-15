@@ -126,7 +126,7 @@ describe("context", () => {
     expect(b[0]).toBe(STABLE_SYSTEM);
     expect(STABLE_SYSTEM.cache_control).toEqual({ type: "ephemeral" });
     expect(STABLE_SYSTEM.text).not.toMatch(/202\d-\d\d-\d\d/); // no dates in the cached part
-    expect(TOOLS.map((t) => t.name)).toEqual(["propose_rule", "show_replay", "cant_track"]);
+    expect(TOOLS.map((t) => t.name)).toEqual(["show_snapshot", "show_findings", "show_rule_activity", "suggest", "propose_rule", "show_replay", "cant_track"]);
   });
 
   it("no key, no model: the coach rests", () => {
@@ -165,9 +165,9 @@ describe("recent activity (stored rows only)", () => {
     expect(c!.after).toContain("15 min");
   });
 
-  it("live state from stored data: minutes since the last losing close and the cooldown still running", () => {
+  it("live state from stored data: when the last losing close was and the cooldown still running, in relative words", () => {
     const b = activityBlock(a, DEMO_PAGE_RULES);
-    expect(b.liveState).toMatchObject({ minutesSinceLastLosingClose: 6, activeCooldowns: [{ ruleId: "demo-cooldown", minutesLeft: 9 }] });
+    expect(b.liveState).toMatchObject({ lastLosingClose: "within the last hour", activeCooldowns: [{ ruleId: "demo-cooldown", ends: "in under an hour" }] });
     expect(b.liveState.lastLosingCloseSource).toContain("a loss after that isn't seen");
     expect(activeCooldowns(DEMO_PAGE_RULES, NOW - 20 * 60_000, NOW)).toEqual([]); // over
     expect(activeCooldowns(DEMO_PAGE_RULES, null, NOW)).toEqual([]); // no loss known
@@ -180,7 +180,7 @@ describe("recent activity (stored rows only)", () => {
 
   it("the guard accepts the activity's numbers when quoted back", async () => {
     const context = buildContext({ findings: FINDINGS, rules: DEMO_PAGE_RULES, weather: null, declarations: {}, activity: a });
-    const reply = "You traded anyway once in the last 30 days, 6 min after a losing close, with 9 min of cooldown left.";
+    const reply = "You traded anyway once in the last 30 days, within the last hour of a losing close.";
     const { run } = turn([{ text: reply }], { context });
     expect((await run).reply).toBe(reply);
   });
@@ -192,7 +192,7 @@ describe("recent activity (stored rows only)", () => {
 
 describe("one turn", () => {
   it("explain my record: numbers from the context pass untouched", async () => {
-    const reply = "Trades opened within 15 min of a losing close: 13 of 17 (76%) had a severe loss, vs 25 of 217 (12%) otherwise. Label: pattern. An observation from your history, not proof.";
+    const reply = "Trades opened within 15 min of a losing close: 13 of 17 (76%) had a severe loss, vs 25 of 217 (12%) otherwise, a pattern. An observation from your history, not proof.";
     const { model, run } = turn([{ text: reply }]);
     const r = await run;
     expect(r).toMatchObject({ reply, cards: [], resting: false, guard: { retried: false } });

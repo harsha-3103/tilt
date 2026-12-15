@@ -14,6 +14,7 @@ import DEMO_PAST from "@tilt/core/demo/history.json";
 import { DEMO_PAGE_RULES } from "@tilt/core/demo-rules";
 import { runTurn } from "../coach/coach";
 import { withBacktests } from "../coach/backtest";
+import { finishBlocks } from "../coach/blocks";
 import { buildContext, type ReplayableGroup, type WeatherSummary } from "../coach/context";
 import { weatherSummary, type CoachDeps } from "./coach";
 import { DEMO_BODY_MAX_MESSAGES, DEMO_BODY_MESSAGE_CHARS, DEMO_HISTORY, DEMO_PER_IP_PER_DAY, MAX_MESSAGE_CHARS, coachLimits } from "../config";
@@ -85,8 +86,10 @@ export function demoCoachRoutes(deps: CoachDeps, now: () => number) {
     if (!perIp(ipOf((n) => c.req.header(n)), t)) return c.json(resting());
     if (!global(t)) return c.json(resting());
 
+    const findings = DEMO_FINDINGS.findings as unknown as Findings;
     const context = buildContext({
-      findings: DEMO_FINDINGS.findings as unknown as Findings,
+      now: t,
+      findings,
       rules: DEMO_PAGE_RULES,
       weather: (await weatherSummary(deps.weather)) ?? snapshotWeather(),
       declarations: DEMO_DECLARATIONS,
@@ -96,7 +99,10 @@ export function demoCoachRoutes(deps: CoachDeps, now: () => number) {
       .slice(-DEMO_HISTORY)
       .filter((m) => m.text !== COACH_RESTING)
       .map((m) => ({ role: m.role === "user" ? ("user" as const) : ("assistant" as const), text: m.text }));
-    const r = await runTurn({ model: deps.model, route: "demo", context, history, userText: parsed.data.text, activeRules: DEMO_PAGE_RULES, newId: randomUUID, replayable: new Set(DEMO_REPLAYABLE.flatMap((g) => g.trades.map((t) => t.episodeId))) });
+    const r = await runTurn({ model: deps.model, route: "demo", context, history, userText: parsed.data.text, activeRules: DEMO_PAGE_RULES, newId: randomUUID, replayable: new Set(DEMO_REPLAYABLE.flatMap((g) => g.trades.map((t) => t.episodeId))),
+      // Blocks are filled from the same bundled demo record the context was built from.
+      sources: { findings, replayable: DEMO_REPLAYABLE },
+    });
     if (r.resting) return c.json(resting());
     // Demo: logs only, no database. Never the visitor's text.
     if (r.guard.removed.length) console.log(JSON.stringify({ coach_guard: { route: "demo", removed: r.guard.removed.length } }));
@@ -104,7 +110,8 @@ export function demoCoachRoutes(deps: CoachDeps, now: () => number) {
     // The backtest line, by code, on the demo trader's own (synthetic) past trades.
     const cards = withBacktests(r.cards, DEMO_PAST.trades as PastTrade[], { marketSource: "synthetic" });
     const replay = r.replayId ? DEMO_CHARTS.get(r.replayId) : undefined;
-    return c.json({ reply: r.reply, cards, ...(replay ? { replay } : {}) } satisfies CoachTurn);
+    const blocks = await finishBlocks(r.blocks, (cs) => withBacktests(cs, DEMO_PAST.trades as PastTrade[], { marketSource: "synthetic" }), (id) => DEMO_CHARTS.get(id));
+    return c.json({ reply: r.reply, cards, ...(replay ? { replay } : {}), ...(blocks.length ? { blocks } : {}) } satisfies CoachTurn);
   });
   return app;
 }

@@ -10,7 +10,7 @@ import { randomUUID } from "node:crypto";
 import { and, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { COACH_RESTING, STARTER_LIMITS, STARTER_QUESTIONS, type CoachCard, type CoachMessage, type CoachTurn, type Findings, type RecordTrade, type ReplayChart, type Rule } from "@tilt/core";
+import { COACH_RESTING, STARTER_LIMITS, STARTER_QUESTIONS, type CoachBlock, type CoachCard, type CoachMessage, type CoachTurn, type Findings, type RecordTrade, type ReplayChart, type Rule } from "@tilt/core";
 import type { AuthVars } from "../auth";
 import type { Db } from "../db/client";
 import { coachGuardLog, coachMessages, coachProposals, missingFactRequests, recordFindings, ruleChanges, rules, userDeclarations, verdicts } from "../db/schema";
@@ -19,6 +19,7 @@ import { weatherInput } from "../jobs/marketWeather";
 import { startOfDay } from "../services/today";
 import { runTurn, type TurnResult } from "../coach/coach";
 import { withBacktests } from "../coach/backtest";
+import { blocksForModel, finishBlocks, storableBlocks, suggestionCards } from "../coach/blocks";
 import { ACTIVITY_DAYS, ACTIVITY_MAX, buildContext, type ActivityInput, type ReplayableGroup, type WeatherSummary } from "../coach/context";
 import type { PriceHours } from "../services/priceHours";
 import { chartFor } from "../services/replay";
@@ -91,11 +92,11 @@ export async function weatherSummary(weather: WeatherJob | undefined): Promise<R
   }
 }
 
-/** History line for the model: the coach's text plus what its cards said and what became of them. */
+/** History line for the model: the coach's text plus what its cards and blocks showed, and what became of the cards. */
 const forModel = (m: CoachMessage) =>
   m.role === "user"
     ? m.text
-    : [m.text, ...m.cards.map((c) => `(Card: ${c.oldReadback ? `${c.oldReadback} -> ` : ""}${c.readbacks[c.selected]} [${c.status ?? "pending"}])`)].join("\n");
+    : [m.text, ...m.cards.map((c) => `(Card: ${c.oldReadback ? `${c.oldReadback} -> ` : ""}${c.readbacks[c.selected]} [${c.status ?? "pending"}])`), ...blocksForModel(m.blocks)].join("\n");
 
 export function coachRoutes(db: Db, deps: CoachDeps, now: () => number) {
   const app = new Hono<AuthVars>();
@@ -115,16 +116,37 @@ export function coachRoutes(db: Db, deps: CoachDeps, now: () => number) {
   /** The last `historySize` messages (default 50), oldest first, each with its cards (status filled in). */
   async function history(userId: string): Promise<CoachMessage[]> {
     const rows = (await db.select().from(coachMessages).where(eq(coachMessages.userId, userId)).orderBy(desc(coachMessages.createdAt)).limit(historySize)).reverse();
-    const ids = rows.flatMap((r) => r.cardIds);
+    const ids = rows.flatMap((r) => [...r.cardIds, ...suggestionCards(r.blocks).map((c) => c.id)]);
     const props = ids.length ? await db.select().from(coachProposals).where(and(eq(coachProposals.userId, userId), inArray(coachProposals.id, ids))) : [];
     const byId = new Map(props.map((p) => [p.id, p]));
-    const charts = await replayCharts(userId, rows.flatMap((r) => (r.replayId ? [r.replayId] : [])));
+    const exampleIds = rows.flatMap((r) => r.blocks.flatMap((b) => (b.type === "suggestions" ? b.items.flatMap((i) => (i.exampleId ? [i.exampleId] : [])) : [])));
+    const charts = await replayCharts(userId, [...rows.flatMap((r) => (r.replayId ? [r.replayId] : [])), ...exampleIds]);
     const t = now();
+    const statusOf = (id: string): CoachCard["status"] => {
+      const p = byId.get(id);
+      if (!p) return undefined;
+      return p.status === "pending" && p.expiresAt.getTime() < t ? "expired" : p.status;
+    };
+    /** Stored blocks, with each suggestion card's status now and its example chart rebuilt. */
+    const liveBlocks = (blocks: CoachBlock[]): CoachBlock[] =>
+      blocks.map((b) =>
+        b.type !== "suggestions"
+          ? b
+          : {
+              ...b,
+              items: b.items.map((i) => {
+                const status = i.card ? statusOf(i.card.id) : undefined;
+                const example = i.exampleId ? charts.get(i.exampleId) : undefined;
+                return { ...i, ...(i.card && status ? { card: { ...i.card, status } } : {}), ...(example ? { example } : {}) };
+              }),
+            },
+      );
     return rows.map((r) => ({
       role: r.role,
       text: r.text,
       at: r.createdAt.getTime(),
       ...(r.replayId && charts.has(r.replayId) ? { replay: charts.get(r.replayId)! } : {}),
+      ...(r.blocks.length ? { blocks: liveBlocks(r.blocks) } : {}),
       cards: r.cardIds.flatMap((id) => {
         const p = byId.get(id);
         if (!p) return [];
@@ -182,13 +204,16 @@ export function coachRoutes(db: Db, deps: CoachDeps, now: () => number) {
       recordComputedAt: rec ? rec.computedAt.getTime() : null,
     };
     const activeRules: Rule[] = active.map((r) => r.rule);
+    const findings = (rec?.json as Findings | undefined) ?? null;
+    const replayable = replayableFrom(findings, rec?.trades);
     const context = buildContext({
-      findings: (rec?.json as Findings | undefined) ?? null,
+      now: activity.now,
+      findings,
       rules: activeRules,
       weather,
       declarations: Object.fromEntries(decl.map((d) => [d.key, d.value])),
       activity,
-      replayable: replayableFrom(rec?.json as Findings | undefined, rec?.trades),
+      replayable,
     });
 
     const result: TurnResult = await runTurn({
@@ -202,6 +227,7 @@ export function coachRoutes(db: Db, deps: CoachDeps, now: () => number) {
       newId: randomUUID,
       // show_replay may only name this trader's own trades.
       replayable: new Set((rec?.trades ?? []).map((x) => x.id)),
+      sources: { findings, activity, replayable },
     });
 
     const at = now();
@@ -212,15 +238,23 @@ export function coachRoutes(db: Db, deps: CoachDeps, now: () => number) {
     }
     // The backtest line is code's, added after the AI is done and stored with the card.
     const cards = withBacktests(result.cards, rec?.trades);
-    if (cards.length)
-      await db.insert(coachProposals).values(cards.map((card) => ({ id: card.id, userId, card, expiresAt: new Date(at + PROPOSAL_TTL_MS) })));
+    // Suggestion cards: backtested the same way, example charts built from stored data.
+    const chartOf = async (id: string) => {
+      const x = rec?.trades?.find((tr) => tr.id === id);
+      return x ? chartFor(x, deps.priceHours) : undefined;
+    };
+    const blocks = await finishBlocks(result.blocks, (cs) => withBacktests(cs, rec?.trades), chartOf);
+    // Every card the trader can confirm is stored, so confirm works on the STORED copy (never the client's).
+    const confirmable = [...cards, ...suggestionCards(blocks)];
+    if (confirmable.length)
+      await db.insert(coachProposals).values(confirmable.map((card) => ({ id: card.id, userId, card, expiresAt: new Date(at + PROPOSAL_TTL_MS) })));
     // The chart is code's: stored events + stored hourly prices. The AI only named the trade.
     const trade = result.replayId ? rec?.trades?.find((x) => x.id === result.replayId) : undefined;
     const replay = trade ? await chartFor(trade, deps.priceHours) : undefined;
-    await db.insert(coachMessages).values({ userId, role: "coach", text: result.reply, cardIds: cards.map((c) => c.id), replayId: trade?.id ?? null, createdAt: new Date(at + 1) });
+    await db.insert(coachMessages).values({ userId, role: "coach", text: result.reply, cardIds: cards.map((c) => c.id), replayId: trade?.id ?? null, blocks: storableBlocks(blocks), createdAt: new Date(at + 1) });
     if (result.cantTrack.length) await db.insert(missingFactRequests).values(result.cantTrack.map((m) => ({ userId, wish: m.wish, closestFact: m.closestFact })));
     if (result.guard.removed.length) await db.insert(coachGuardLog).values(result.guard.removed.map((r) => ({ userId, numbers: r.numbers, removed: r.sentence })));
-    return { reply: result.reply, cards, ...(replay ? { replay } : {}), left: dailyLimit - used - 1 };
+    return { reply: result.reply, cards, ...(replay ? { replay } : {}), ...(blocks.length ? { blocks } : {}), left: dailyLimit - used - 1 };
   }
 
   app.get("/history", async (c) => c.json({ messages: await history(c.get("userId")), starter: STARTER_QUESTIONS }));

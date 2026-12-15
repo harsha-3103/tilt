@@ -1,7 +1,7 @@
 // The database tables. Drizzle turns this file into SQL migrations (pnpm db:generate).
 // Rules are stored as validated JSON (the same Rule type the checker reads), never as code.
 import { bigint, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import type { Action, CoachCard, FiredRule, Findings, MarketSnapshot, RecordTrade, Rule, VerdictKind, engine } from "@tilt/core";
+import type { Action, CoachBlock, CoachCard, FiredRule, Findings, MarketSnapshot, RecordTrade, Rule, VerdictKind, engine } from "@tilt/core";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
@@ -242,6 +242,11 @@ export const coachMessages = pgTable(
     resting: integer("resting").notNull().default(0),
     /** The past trade the coach showed with this reply (show_replay), if any (migration 0005). */
     replayId: text("replay_id"),
+    /**
+     * Visual blocks shown with this reply, as code filled them then (migration 0006). Suggestion
+     * example charts are NOT stored (only their exampleId): history rebuilds them like replays.
+     */
+    blocks: jsonb("blocks").$type<CoachBlock[]>().notNull().default([]),
     createdAt: createdAt(),
   },
   (t) => [index("coach_messages_user_idx").on(t.userId, t.createdAt)],

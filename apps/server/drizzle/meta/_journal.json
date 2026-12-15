@@ -43,6 +43,13 @@
       "when": 1797290620524,
       "tag": "0005_coach_replay",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797344273494,
+      "tag": "0006_coach_blocks",
+      "breakpoints": true
     }
   ]
 }
