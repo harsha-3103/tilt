@@ -1,7 +1,7 @@
 // The trader's record, for the popup's Record tab (mounted under /v1: a session is required).
 //   GET /v1/record/rules               active rules, each with its backtest on the trader's past trades
 //   GET /v1/record/trades              the latest closed trades (newest first)
-//   GET /v1/record/trades/:id/replay   one trade's hourly price chart: 24 h before entry to 24 h after exit
+//   GET /v1/record/trades/:id/replay   one trade's hourly price chart: 24 h before entry to 72 h after exit
 // Pure computation on stored data: no AI. The replay may fetch missing CoinGecko hours once (priceHours).
 // Fail open: no record / no prices = a plain line ("No price data for this period"), never an error page.
 import { and, desc, eq } from "drizzle-orm";

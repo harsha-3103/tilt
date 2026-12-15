@@ -113,13 +113,14 @@ describe("stored trades and replay data", () => {
     expect(trades.some((t) => t.liquidated && t.events.at(-1)!.kind === "liquidation")).toBe(true);
   });
 
-  it("window is 24 h before entry to 24 h after exit, on whole hours", () => {
+  it("window is 24 h before entry to 72 h after exit, on whole hours", () => {
     const t = trades[0]!;
     const w = replayWindow(t);
     expect(w.from % 3_600_000).toBe(0);
     expect(w.to % 3_600_000).toBe(0);
     expect(t.openAt - w.from).toBeGreaterThanOrEqual(24 * 3_600_000);
-    expect(w.to - t.closeAt).toBeGreaterThanOrEqual(24 * 3_600_000);
+    expect(w.to - t.closeAt).toBeGreaterThanOrEqual(72 * 3_600_000);
+    expect(w.to - t.closeAt).toBeLessThan(73 * 3_600_000);
     expect(t.openAt - w.from).toBeLessThan(25 * 3_600_000);
   });
 

@@ -99,7 +99,7 @@ describe("GET /v1/record/trades/:id/replay", () => {
   const trade = TRADES.find((t) => t.asset === "SOL" && t.events.some((e) => e.kind === "stop_move"))!;
   const path = `/v1/record/trades/${encodeURIComponent(trade.id)}/replay`;
 
-  it("hourly prices from 24 h before entry to 24 h after exit, events, stop steps, CoinGecko credit", async () => {
+  it("hourly prices from 24 h before entry to 72 h after exit, events, stop steps, CoinGecko credit", async () => {
     const s = await setup();
     const { status, body } = await s.get<ReplayChart>(path);
     expect(status).toBe(200);

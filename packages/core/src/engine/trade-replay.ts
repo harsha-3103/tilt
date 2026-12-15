@@ -1,12 +1,16 @@
-// Trade replay: one closed trade on an hourly price chart, from 24 h before the entry to 24 h after
-// the exit, with the entry, every stop set/move, and the exit (or liquidation) marked.
+// Trade replay: one closed trade on an hourly price chart, from 24 h before the entry to 72 h after
+// the exit, with the entry, every stop set/move, and the exit (or liquidation) marked; plus what the
+// price did after the trader left (afterExit). Hindsight, not a verdict.
 // Pure: the server passes in the hourly prices it has stored; nothing here fetches.
 // Light on purpose (type-only imports): the popup and the demo page import it for the chart's types.
 import type { Episode } from "./record/episodes";
 
 const H = 3_600_000;
-/** How much price to show before the entry and after the exit. */
-export const REPLAY_PAD_MS = 24 * H;
+/** How much price to show before the entry. */
+export const REPLAY_BEFORE_MS = 24 * H;
+/** How much price to show after the exit: what happened once the trader left is the point. */
+export const REPLAY_AFTER_MS = 72 * H;
+export const REPLAY_HINDSIGHT = "Hindsight, not a verdict.";
 /** What the chart says instead of an error when there are no prices. */
 export const REPLAY_NO_DATA = "No price data for this period";
 export const REPLAY_COINGECKO = "Data by Coingecko API";
@@ -90,9 +94,9 @@ export function replayTradeOf(ep: Episode): ReplayTrade | null {
   return { id: ep.id, asset: ep.asset, side: ep.side, openAt: ep.openAt, closeAt, liquidated: ep.liquidated, events };
 }
 
-/** The hours to show: from the hour before (entry − 24 h) to the hour after (exit + 24 h). */
+/** The hours to show: from the hour before (entry − 24 h) to the hour after (exit + 72 h). */
 export function replayWindow(trade: Pick<ReplayTrade, "openAt" | "closeAt">): { from: number; to: number } {
-  return { from: Math.floor((trade.openAt - REPLAY_PAD_MS) / H) * H, to: Math.ceil((trade.closeAt + REPLAY_PAD_MS) / H) * H };
+  return { from: Math.floor((trade.openAt - REPLAY_BEFORE_MS) / H) * H, to: Math.ceil((trade.closeAt + REPLAY_AFTER_MS) / H) * H };
 }
 
 /** Every whole hour in [from, to]. */
@@ -165,4 +169,102 @@ export function replayProblems(chart: ReplayChart): string[] {
   const s = exit ? stopAt(chart, exit.t - 1) : null;
   if (exit && exit.price !== null && s !== null && beyond(exit.price, s)) out.push(`exit ${wrongSide} (not a liquidation)`);
   return out;
+}
+
+/** Price at time t, straight between the points (null outside them). Points sorted by time. */
+export function priceAt(points: readonly PricePoint[], t: number): number | null {
+  if (!points.length || t < points[0]!.t || t > points.at(-1)!.t) return null;
+  let i = 1;
+  while (i < points.length && points[i]!.t < t) i++;
+  const a = points[i - 1]!, b = points[Math.min(i, points.length - 1)]!;
+  return b.t === a.t ? a.p : a.p + ((b.p - a.p) * (t - a.t)) / (b.t - a.t);
+}
+
+/**
+ * The move from the exit price to `price`, in %. `change` is the plain price change; `forYou` is the
+ * same for the trader's side (+ = the price moved in the trade's favour: up for a long, down for a short).
+ */
+export function moveSinceExit(side: ReplayChart["side"], exitPrice: number, price: number): { change: number; forYou: number } {
+  const change = (price / exitPrice - 1) * 100;
+  return { change, forYou: side === "long" ? change : -change };
+}
+
+export interface ExitMove {
+  t: number;
+  hoursAfter: number;
+  price: number;
+  change: number;
+  forYou: number;
+}
+
+/** What the price did after the trader exited, from the chart's own prices. Null without an exit price. */
+export interface AfterExit {
+  exitAt: number;
+  exitPrice: number;
+  /** Whole hours of price data after the exit (at most 72). */
+  hours: number;
+  at24h: ExitMove | null;
+  at72h: ExitMove | null;
+  /** The latest point (≤ 72 h after). */
+  last: ExitMove | null;
+  /** The best point for the trader's side after the exit (null if it never moved their way). */
+  peak: ExitMove | null;
+  /** The worst point for the trader's side after the exit (null if it never moved against them). */
+  trough: ExitMove | null;
+}
+
+export function afterExit(chart: ReplayChart): AfterExit | null {
+  const exit = chart.events.find((e) => (e.kind === "exit" || e.kind === "liquidation") && e.price !== null);
+  if (!exit || exit.price === null || exit.price <= 0) return null;
+  const exitPrice = exit.price;
+  const end = chart.closeAt + REPLAY_AFTER_MS;
+  // Exits fall between whole hours: the first hourly point past exit + 72 h is kept, only to read the
+  // price AT exit + 72 h (straight between the two hours around it).
+  const avail = chart.prices.filter((p) => p.t > chart.closeAt && p.t <= end + H);
+  const at = (t: number, p: number): ExitMove => ({ t, hoursAfter: (t - chart.closeAt) / H, price: p, ...moveSinceExit(chart.side, exitPrice, p) });
+  // The line runs from the exit's own fill to the hourly points after it.
+  const line = [{ t: chart.closeAt, p: exitPrice }, ...avail];
+  const pointAt = (t: number) => {
+    const p = priceAt(line, t);
+    return p === null ? null : at(t, p);
+  };
+  const at72h = pointAt(end);
+  const moves = [...avail.filter((p) => p.t <= end).map((p) => at(p.t, p.p)), ...(at72h ? [at72h] : [])];
+  const best = moves.reduce<ExitMove | null>((m, x) => (x.forYou > 0 && (!m || x.forYou > m.forYou) ? x : m), null);
+  const worst = moves.reduce<ExitMove | null>((m, x) => (x.forYou < 0 && (!m || x.forYou < m.forYou) ? x : m), null);
+  return {
+    exitAt: chart.closeAt,
+    exitPrice,
+    hours: avail.length ? Math.min(REPLAY_AFTER_MS / H, Math.floor((avail.at(-1)!.t - chart.closeAt) / H)) : 0,
+    at24h: pointAt(chart.closeAt + 24 * H),
+    at72h,
+    last: at72h ?? moves.at(-1) ?? null,
+    peak: best,
+    trough: worst,
+  };
+}
+
+/** The after-exit moves to mark on the chart: the peak, and the trough too when it's bigger (against you). */
+export function afterExitMarks(a: AfterExit): { kind: "peak" | "trough"; move: ExitMove }[] {
+  const out: { kind: "peak" | "trough"; move: ExitMove }[] = [];
+  if (a.peak) out.push({ kind: "peak", move: a.peak });
+  if (a.trough && -a.trough.forYou > (a.peak?.forYou ?? 0)) out.push({ kind: "trough", move: a.trough });
+  return out;
+}
+
+/** "+8.4%", "−3.0%" (a real minus sign), one decimal. */
+export const signedPct = (v: number) => `${v >= 0.05 ? "+" : v <= -0.05 ? "\u2212" : ""}${Math.abs(v).toFixed(1)}%`;
+const hrs = (h: number) => `${Math.round(h)}h`;
+
+/**
+ * The one line under the chart. Plain price changes ("price went"), so a short's numbers are what the
+ * price did; the sentence then says which way favours a short.
+ */
+export function afterExitSummary(side: ReplayChart["side"], a: AfterExit | null): string {
+  if (!a || !a.last) return "No price data after the exit yet.";
+  const parts: string[] = [];
+  if (a.at24h) parts.push(`${signedPct(a.at24h.change)} in 24h`);
+  if (a.at72h) parts.push(`${signedPct(a.at72h.change)} in 72h`);
+  else if (a.hours > 24 || !a.at24h) parts.push(`${signedPct(a.last.change)} in the ${hrs(a.last.hoursAfter)} since`);
+  return `After you exited: price went ${parts.join(", ")}.${side === "short" ? " For a short, a fall is in your favour." : ""}`;
 }
