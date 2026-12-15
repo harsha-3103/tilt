@@ -16,7 +16,7 @@ import { ruleListView } from "../../lib/rule-list";
 import { BacktestView } from "../../ui/record/BacktestView";
 import { ReplayChart } from "../../ui/record/ReplayChart";
 import { Sparkline, sinceLeft, type SparkData } from "../../ui/record/Sparkline";
-import { Button, Empty, ErrorState, ExpandRow, Pill, Skeleton, STRENGTH, TONE, Tabs } from "../../ui/kit";
+import { Button, Empty, ErrorState, ExpandRow, Pill, RedundantBadge, Skeleton, STRENGTH, TONE, Tabs } from "../../ui/kit";
 import { openSidePanel, usePlace, useWindowId } from "../../ui/app/Shell";
 
 /** No active rules yet: where to get some (the Status tab says the same). */
@@ -103,6 +103,9 @@ export function Record({ onAskCoach, openTrade }: { onAskCoach?: () => void; ope
 /** Characters of reason the server needs to turn a rule off or delete it (apps/server/src/routes/rules.ts). */
 export const RULE_REASON_CHARS = 10;
 
+/** The hover text (and screen-reader label) for the "3× · 30 d" label. */
+export const firedTip = (n: number | undefined) => (n ? `Fired ${n} ${n === 1 ? "time" : "times"} in the last 30 days` : "Did not fire in the last 30 days");
+
 function Rules({ data, fired, onAskCoach, onChanged }: { data?: { note: string | null; rules: RuleRow[] }; fired?: Activity["fired"]; onAskCoach?: () => void; onChanged?: () => void }) {
   const [open, setOpen] = useState<string>();
   if (!data)
@@ -149,6 +152,7 @@ function Rules({ data, fired, onAskCoach, onChanged }: { data?: { note: string |
           ))}
         </ul>
       )}
+      {data.rules.some((r) => r.rule?.starter) && <RemoveStarter onChanged={onChanged} />}
       <ul className="-mx-1 flex flex-col">
         {data.rules.map((r) => {
           const n = fired?.[r.id];
@@ -172,11 +176,11 @@ function Rules({ data, fired, onAskCoach, onChanged }: { data?: { note: string |
                   <span className={`min-w-0 flex-1 truncate text-body font-semibold ${r.status === "disabled" ? "text-faint line-through" : "text-ink"}`}>{r.rule ? ruleTitle(r.rule) : r.readback}</span>
                   {view.coveredBy.has(r.id) && (
                     <span className="shrink-0" title="Another rule already covers this one: it never changes the outcome">
-                      <Pill tone="neutral">covered by #{view.coveredBy.get(r.id)}</Pill>
+                      <RedundantBadge label={`covered by #${view.coveredBy.get(r.id)}`} />
                     </span>
                   )}
                   {fired !== undefined && (
-                    <span className="shrink-0 text-[11px] tabular-nums text-faint" title="Times it fired in the last 30 days">
+                    <span className="shrink-0 text-[11px] tabular-nums text-faint" title={firedTip(n)} aria-label={firedTip(n)}>
                       {n ? `${n}× · 30 d` : "quiet"}
                     </span>
                   )}
@@ -201,6 +205,48 @@ function Rules({ data, fired, onAskCoach, onChanged }: { data?: { note: string |
         })}
       </ul>
     </>
+  );
+}
+
+/** "Remove all starter rules": one click, then a confirm. Only rules saved from the starter pack go; the rest stay. */
+export function RemoveStarter({ onChanged }: { onChanged?: () => void }) {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  async function remove() {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await ask({ kind: "rule-starter-remove" });
+      setAsking(false);
+      onChanged?.();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't reach the server. Nothing changed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (!asking)
+    return (
+      <div className="mb-2">
+        <Button size="sm" kind="quiet" onClick={() => setAsking(true)}>
+          Remove all starter rules
+        </Button>
+      </div>
+    );
+  return (
+    <div role="alertdialog" aria-label="Remove all starter rules?" className="mb-2 rounded-lg border border-line bg-sunken p-2.5">
+      <p className="text-xs font-semibold text-ink">Delete every rule you added from the starter pack? Rules you made yourself stay.</p>
+      <div className="mt-2 flex gap-1.5">
+        <Button size="sm" kind="secondary" busy={busy} onClick={() => void remove()}>
+          Remove them
+        </Button>
+        <Button size="sm" kind="quiet" onClick={() => setAsking(false)}>
+          Keep them
+        </Button>
+      </div>
+      {error && <p className="mt-1 text-xs font-semibold text-muted">{error}</p>}
+    </div>
   );
 }
 

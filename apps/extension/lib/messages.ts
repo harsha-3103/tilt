@@ -96,7 +96,9 @@ export type RecordCall =
   // My rules: change a rule (each needs the background to sync right after, so jup.ag follows at once).
   | { kind: "rule-disable"; id: string; reason: string }
   | { kind: "rule-enable"; id: string }
-  | { kind: "rule-delete"; id: string; reason: string };
+  | { kind: "rule-delete"; id: string; reason: string }
+  // Deletes every rule saved from the starter pack (the server logs a fixed reason for each).
+  | { kind: "rule-starter-remove" };
 
 /** GET /v1/record/activity: what Tilt did (counts from stored verdicts). */
 export interface Activity {

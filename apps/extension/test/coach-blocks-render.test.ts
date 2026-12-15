@@ -105,7 +105,7 @@ async function demoTurn(turn: CoachTurn) {
 }
 
 describe("demo: 'Explain my record'", () => {
-  it("short text, then snapshot + findings (cooldown highlighted, pattern) + 'Keep your cooldown rule' → Show example → replay", async () => {
+  it("short text, then snapshot + findings (cooldown highlighted, pattern) + 'Keep your cooldown rule' (no example button)", async () => {
     await demoTurn(EXPLAIN);
     expect(host.textContent).toContain("Your quick re-entries after a loss stand out.");
 
@@ -126,12 +126,9 @@ describe("demo: 'Explain my record'", () => {
 
     const sug = host.querySelector("[data-block=suggestions]")!;
     expect(sug.textContent).toContain("Keep your cooldown rule");
-    expect(sug.textContent).toContain("13 of 17");
     expect(button(/Make this a rule/, sug)).toBeUndefined(); // already a rule
+    expect(button(/Show example/, sug)).toBeUndefined(); // examples are gone from suggestion cards
     expect(host.querySelectorAll("figure")).toHaveLength(0);
-    await click(button(/Show example/, sug));
-    expect(host.querySelectorAll("figure")).toHaveLength(1);
-    expect(host.textContent).toContain("Example from your record");
 
     await act(async () => root.unmount());
     expect(errors).toEqual([]);

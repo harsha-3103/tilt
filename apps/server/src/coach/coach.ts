@@ -5,7 +5,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { APP_NAME, type CoachBlock, type CoachCard, type Rule } from "@tilt/core";
 import { catalogBlock, type CoachContext } from "./context";
 import { systemBlocks, TOOLS } from "./prompt";
-import { buildCard, buildDeleteCards, cardNumbers } from "./proposals";
+import { buildCard, buildDeleteCards, buildTightenCards, cardNumbers } from "./proposals";
 import { intentStrength } from "./policy";
 import { Allowed, collectNumbers, limitSentences, numbersIn, strip, unbacked } from "./guard";
 import { blockNumbers, findingsBlock, ruleActivityBlock, snapshotBlock, suggestBlock, type BlockSources } from "./blocks";
@@ -49,7 +49,16 @@ interface Attempt {
   cantTrack: TurnResult["cantTrack"];
   replayId: string | null;
   blocks: CoachBlock[];
+  /** Set by code when a tighten request had no match, or would loosen: this sentence is the whole reply. */
+  fixed?: string;
 }
+
+/** What the trader is told when a "make it stricter" request can't become a card. Written by code. */
+export const FIXED_TIGHTEN = {
+  none: "I couldn't find a rule like that. You can see all your rules in Record → My rules.",
+  loosen: "I can only make rules stricter. To loosen or turn one off, use Record → My rules, where you'll give a reason.",
+  same: "That rule is already at that level.",
+} as const;
 
 class Resting extends Error {}
 
@@ -100,6 +109,21 @@ async function attempt(i: TurnInput, model: CoachModel, correction?: string): Pr
             : made.cards.length === 1
               ? `One match: a delete card is shown for "${made.cards[0]!.oldReadback}". Nothing is deleted until they tap Confirm.`
               : `${made.cards.length} rules could match, shown as numbered cards: ${made.cards.map((c) => `${c.number}. ${c.oldReadback}`).join(" | ")}. Ask which one they mean; nothing is deleted until they tap Confirm on one.`,
+        });
+      } else if (b.name === "propose_tighten") {
+        // Code finds the rule(s) and checks the direction. Weaker or equal = no card, and a fixed sentence replaces the reply.
+        const made = buildTightenCards(b.input, i.activeRules, i.newId);
+        if (made.ok) out.cards.push(...made.cards);
+        else if (made.reason !== "invalid") out.fixed = FIXED_TIGHTEN[made.reason];
+        results.push({
+          type: "tool_result",
+          tool_use_id: b.id,
+          is_error: !made.ok,
+          content: !made.ok
+            ? `Not shown: ${made.error}. Code will show the trader the right sentence; don't add to it.`
+            : made.cards.length === 1
+              ? `One match: a card is shown for "${made.cards[0]!.oldReadback}". Nothing changes until they tap Confirm.`
+              : `${made.cards.length} rules could match, shown as options to pick from: ${made.cards.map((c) => `${c.number}. ${c.oldReadback}`).join(" | ")}. Nothing changes until they pick one and tap Confirm.`,
         });
       } else if (b.name === "cant_track") {
         const input = (b.input ?? {}) as { wish?: unknown; closestFact?: unknown };
@@ -161,7 +185,19 @@ function short(i: TurnInput, text: string): { reply: string; trimmed: number } {
   return { reply: r.text, trimmed: r.dropped };
 }
 
+/** What the coach says above a redundant card: the card explains why, so the chat doesn't. */
+export const REDUNDANT_REPLY = "This is already covered by one of your rules.";
+
+/** One redundant proposal = one short sentence in the chat (enforced by code, not left to the AI). */
 export async function runTurn(i: TurnInput): Promise<TurnResult> {
+  const { fixed, ...r } = (await runTurnInner(i)) as TurnResult & { fixed?: string };
+  if (fixed && !r.resting) return { ...r, reply: fixed };
+  const [only] = r.cards;
+  if (!r.resting && r.cards.length === 1 && only!.kind === "new" && only!.coveredBy?.[only!.selected]) return { ...r, reply: REDUNDANT_REPLY };
+  return r;
+}
+
+async function runTurnInner(i: TurnInput): Promise<TurnResult> {
   if (!i.model) return RESTING;
   const model = i.model;
   let first: Attempt;
@@ -204,4 +240,4 @@ export function relatedCards(cards: CoachCard[], cantTrack: TurnResult["cantTrac
   return cards.filter((c) => c.rule.if.some((cond) => closest.has(cond.fact)));
 }
 
-const pick = (a: Attempt) => ({ cards: relatedCards(a.cards, a.cantTrack), cantTrack: a.cantTrack, replayId: a.replayId, blocks: a.blocks });
+const pick = (a: Attempt) => ({ ...(a.fixed ? { fixed: a.fixed } : {}), cards: relatedCards(a.cards, a.cantTrack), cantTrack: a.cantTrack, replayId: a.replayId, blocks: a.blocks });

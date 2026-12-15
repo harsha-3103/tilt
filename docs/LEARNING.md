@@ -702,3 +702,36 @@ missing, it prints the plain short readback of the rule instead, never a guess.
 
 **Change it yourself.** Reword one fact's sentences in its `TEMPLATES` entry (e.g. `day_loss_pct`); the test for it is
 in `packages/core/test/details.test.ts`. The short rule form is `scopeWords` in `facts/catalog.ts`.
+
+## Polish: starter rules in the chat, plain suggestion cards
+
+**What it does.** "What should my first rules be?" now answers inside the coach chat with the 5 starter rules as
+cards (change a strength, remove any, then "Add these N rules"; nothing is saved before that). Saved starter rules
+carry `starter: true`, so My rules can offer "Remove all starter rules" (one confirm; deletes only tagged rules, each
+logged with the reason "Removed all starter rules"). With 0 rules and no coach messages ever, the question is a chip
+above the input; otherwise it lives only in the Ideas menu, whose first item is "Suggest ideas based on my track
+record" (with no trade history the coach says so and points to the starter rules). Suggestion cards show one plain
+sentence per fact (no "Show example" button), and the "3× · 30 d" label has a hover tooltip.
+
+**How data flows.** Chip/Ideas → `CoachChat.ask` → `GET /v1/coach/starter-pack` (starter rules the trader isn't
+already covered for) → cards under the reply → `POST /v1/coach/starter-pack` saves them through the normal confirm
+path with the tag. Status tab's "Set up your first rules" opens the Coach tab with `autoAsk` set to the same question.
+
+**Read first:** `apps/extension/ui/coach/CoachChat.tsx` (search `firstRun`), then `apps/server/src/coach/starter-pack.ts`.
+
+**Change it yourself.** The suggestion sentences are `PLAIN_REASON` in `apps/server/src/coach/blocks.ts`; the starter
+rules are the `STARTER_PACK` list in `starter-pack.ts`.
+
+## Coach: make a rule stricter, in place
+
+**What it does.** "Make my 5x rule a block" shows a card "Remind → Block" with Confirm / Cancel. Confirm raises the same rule's
+strength; nothing else changes. Several possible rules = small options, you pick one, then its Confirm card shows. No
+matching rule, or a request to loosen or turn one off, gets one fixed sentence and no card.
+
+**How data flows.** AI calls `propose_tighten(fact, value?, to)` → `buildTightenCards` (proposals.ts) finds the rules and
+only builds a card where `to` is stronger → Confirm → `confirmStored` → `tightenStrength` (routes/rules.ts) re-checks
+against the rule in the database (409 if not stronger) and logs "Tightened by coach: remind → block".
+
+**Read first:** `apps/server/src/coach/proposals.ts` (`buildTightenCards`).
+
+**Change it yourself.** The fixed sentences are `FIXED_TIGHTEN` in `coach/coach.ts`.

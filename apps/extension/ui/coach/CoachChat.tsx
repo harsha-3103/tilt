@@ -5,14 +5,15 @@
 // was written by code (readback), not by the AI. Nothing is saved until the trader taps Confirm.
 // Look: like the big chat apps. Coach replies are plain full-width text (no bubble) with a small mark;
 // the trader's messages are a quiet pill on the right.
-import { useCallback, useEffect, useRef, useState } from "react";
-import { COACH_RESTING, STARTER_QUESTIONS, type CoachCard, type CoachMessage, type CoachTurn, type Outcome, type StarterAnswers } from "@tilt/core/coach-types";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { COACH_RESTING, FIRST_RULES_QUESTION, STARTER_QUESTIONS, type CoachCard, type CoachMessage, type CoachTurn, type Outcome, type StarterAnswers } from "@tilt/core/coach-types";
+import { coverReason, coveringRules, type Rule } from "@tilt/core";
 import { COINGECKO_CREDIT } from "../cards";
 import { Mark } from "../brand";
 import { BacktestView } from "../record/BacktestView";
 import { ReplayChart } from "../record/ReplayChart";
 import { Markdown, revealFor } from "./markdown";
-import { Button, Collapse, Chevron, Pill, STRENGTH, TONE } from "../kit";
+import { Button, Collapse, Chevron, Pill, RedundantBadge, STRENGTH, TONE } from "../kit";
 import { BlockView } from "./Blocks";
 import { StarterPack, type StarterAdd } from "./StarterPack";
 
@@ -25,8 +26,12 @@ export interface CoachApi {
   dismiss?: (card: CoachCard) => Promise<void>;
   /** The starter plan for traders with little history (popup only). */
   starter?: (answers: StarterAnswers) => Promise<CoachTurn>;
-  /** The "Start with 5 safe rules" pack: [] once the trader has any rule (popup only). */
+  /** The starter rules the trader doesn't have yet (popup only). */
   starterPack?: { load: () => Promise<CoachCard[]>; add: StarterAdd };
+  /** How many active rules the trader has (popup only): decides where "What should my first rules be?" shows. */
+  ruleCount?: () => Promise<number>;
+  /** The trader's active rules, in My rules order (popup only). A card's "redundant" check runs against these when it's drawn. */
+  rules?: () => Promise<Rule[]>;
 }
 
 const LABEL: Record<Outcome, string> = { remind: "Remind", pause: "Pause", block: "Block" };
@@ -130,6 +135,7 @@ export function CoachChat({
   tone = "popup",
   heightClass = "h-80",
   openStarter = false,
+  autoAsk,
 }: {
   api: CoachApi;
   chips?: readonly string[];
@@ -137,6 +143,8 @@ export function CoachChat({
   heightClass?: string;
   /** Open the starter-plan questions straight away ("Customise with the coach" on the Status tab). */
   openStarter?: boolean;
+  /** Ask this once the history has loaded (the Status tab's "Set up your first rules"). */
+  autoAsk?: string;
 }) {
   const t = TONES[tone];
   const reduced = useReducedMotion();
@@ -147,7 +155,10 @@ export function CoachChat({
   const [askedRule, setAskedRule] = useState(false);
   const [left, setLeft] = useState<number>();
   const [showStarter, setShowStarter] = useState(openStarter && !!api.starter);
-  const [pack, setPack] = useState<CoachCard[]>([]);
+  /** The starter rules shown under the coach's reply to "What should my first rules be?". */
+  const [packFor, setPackFor] = useState<{ at: number; cards: CoachCard[] }>();
+  const pendingPack = useRef<CoachCard[] | undefined>(undefined);
+  const [rules, setRules] = useState<number>();
   /** The `at` of the reply that just arrived: only that one is revealed word by word. */
   const [freshAt, setFreshAt] = useState<number>();
   const scroller = useRef<HTMLDivElement>(null);
@@ -164,13 +175,10 @@ export function CoachChat({
       .finally(() => setLoaded(true));
   }, [api]);
 
-  // The starter pack, for a trader with no rules yet. A failure just leaves it out.
+  // How many rules they have: with none (and no chat yet) the starter question is a chip above the input.
   useEffect(() => {
-    if (!api.starterPack) return;
-    api.starterPack
-      .load()
-      .then((c) => setPack(Array.isArray(c) ? c : []))
-      .catch(() => setPack([]));
+    if (!api.ruleCount) return;
+    api.ruleCount().then(setRules, () => setRules(undefined));
   }, [api]);
 
   const toBottom = useCallback(() => {
@@ -209,6 +217,8 @@ export function CoachChat({
     if (turn.left !== undefined) setLeft(turn.left);
     const at = Date.now();
     setFreshAt(at);
+    if (pendingPack.current) setPackFor({ at, cards: pendingPack.current });
+    pendingPack.current = undefined;
     setMessages((m) => [...m, { role: "coach", text: turn.reply, cards: turn.cards, ...(turn.replay ? { replay: turn.replay } : {}), ...(turn.blocks?.length ? { blocks: turn.blocks } : {}), at }]);
   }
 
@@ -218,8 +228,31 @@ export function CoachChat({
     setText("");
     if (field.current) field.current.style.height = "auto";
     const before = messages;
+    // The starter rules come from the server's fixed list (no AI call), shown as cards: nothing is saved until the trader agrees.
+    if (s === FIRST_RULES_QUESTION && api.starterPack) {
+      const pack = api.starterPack;
+      void run(s, async () => {
+        const cards = await pack.load().catch(() => [] as CoachCard[]);
+        pendingPack.current = cards.length ? cards : undefined;
+        return {
+          reply: cards.length
+            ? `Here are ${cards.length} safe rules most traders start with. Change the strength or remove any you don't want. Nothing is saved until you tap Add.`
+            : "You already have rules covering all of the starter ones. Ask me to suggest ideas based on your track record if you want more.",
+          cards: [],
+        };
+      });
+      return;
+    }
     void run(s, () => api.send(s, before));
   };
+
+  const autoAsked = useRef(false);
+  useEffect(() => {
+    if (!autoAsk || !loaded || autoAsked.current) return;
+    autoAsked.current = true;
+    ask(autoAsk);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoAsk, loaded]);
 
   /** A card changed (saved, dismissed): wherever it sits, a plain card or inside a suggestion. */
   const setCard = (id: string, patch: Partial<CoachCard>) =>
@@ -238,6 +271,9 @@ export function CoachChat({
     );
 
   const empty = loaded && messages.length === 0;
+  // 0 rules and no coach message ever: the starter question is a chip above the input, not in Ideas. Otherwise only in Ideas.
+  const firstRun = !!api.starterPack && rules === 0 && empty;
+  const ideas = firstRun ? chips.filter((q) => q !== FIRST_RULES_QUESTION) : chips;
 
   return (
     <div className="flex flex-col gap-2 text-sm">
@@ -249,18 +285,20 @@ export function CoachChat({
               <div className={`ml-auto h-8 w-1/2 animate-pulse rounded-full ${t.skeleton}`} />
             </div>
           )}
-          {empty && pack.length > 0 && api.starterPack && (
-            <div className="mb-3">
-              <StarterPack cards={pack} t={t} onAdd={api.starterPack.add} {...(api.starter ? { onCustomise: () => setShowStarter(true) } : {})} />
-            </div>
-          )}
           {empty && (
             <div className={`rounded-xl border border-dashed p-3 text-xs ${t.card} ${t.muted}`}>
               Ask about your record, or tell me a rule you want. I only use your own numbers, and nothing is saved until you tap Confirm.
             </div>
           )}
           {messages.map((m, i) => (
-            <MessageView key={i} m={m} t={t} tone={tone} api={api} fresh={m.at === freshAt && !reduced} onCard={setCard} />
+            <Fragment key={i}>
+              <MessageView m={m} t={t} tone={tone} api={api} fresh={m.at === freshAt && !reduced} onCard={setCard} />
+              {packFor?.at === m.at && api.starterPack && (
+                <div className="mb-3">
+                  <StarterPack cards={packFor.cards} t={t} onAdd={api.starterPack.add} {...(api.starter ? { onCustomise: () => setShowStarter(true) } : {})} />
+                </div>
+              )}
+            </Fragment>
           ))}
           {busy && <Thinking t={t} rule={askedRule} reduced={reduced} />}
         </div>
@@ -290,6 +328,13 @@ export function CoachChat({
         />
       ) : (
         <>
+          {firstRun && (
+            <div className="flex">
+              <button type="button" disabled={busy} onClick={() => ask(FIRST_RULES_QUESTION)} className={`rounded-full border px-3 py-1.5 text-xs font-medium disabled:opacity-40 ${t.chip}`}>
+                {FIRST_RULES_QUESTION}
+              </button>
+            </div>
+          )}
           <form
             className="flex items-end gap-1.5"
             onSubmit={(e) => {
@@ -298,7 +343,7 @@ export function CoachChat({
             }}
           >
             <Ideas
-              ideas={chips}
+              ideas={ideas}
               disabled={busy}
               onPick={ask}
               {...(api.starter ? { onStarter: () => setShowStarter(true) } : {})}
@@ -387,12 +432,42 @@ function MessageView({ m, t, tone, api, fresh, onCard }: { m: CoachMessage; t: T
             <ReplayChart chart={m.replay} tone={tone === "demo" ? "dark" : "auto"} />
           </div>
         )}
-        {m.cards.map((c) => (
-          <div key={c.id} className={`w-full ${later(blocks.length).className}`} style={later(blocks.length).style}>
-            {renderCard(c)}
-          </div>
-        ))}
+        <StrengthPick cards={m.cards} t={t} renderCard={renderCard} />
+        {m.cards
+          .filter((c) => !(c.kind === "strength" && c.number))
+          .map((c) => (
+            <div key={c.id} className={`w-full ${later(blocks.length).className}`} style={later(blocks.length).style}>
+              {renderCard(c)}
+            </div>
+          ))}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Several rules could be the one the trader meant ("make my leverage rule stronger"): each is a small option,
+ * and only the one they pick opens its Confirm card. Nothing changes until that Confirm.
+ */
+export function StrengthPick({ cards, t, renderCard }: { cards: CoachCard[]; t: Tone; renderCard: (c: CoachCard) => React.ReactNode }) {
+  const options = cards.filter((c) => c.kind === "strength" && c.number);
+  const [picked, setPicked] = useState<string>();
+  if (!options.length) return null;
+  const chosen = options.find((c) => c.id === picked);
+  return (
+    <div data-testid="strength-pick" className="flex w-full flex-col gap-1.5">
+      {!chosen && (
+        <ul className="flex flex-col gap-1" aria-label="Which rule?">
+          {options.map((c) => (
+            <li key={c.id}>
+              <button type="button" onClick={() => setPicked(c.id)} className={`w-full rounded-lg border px-3 py-2 text-left text-xs ${t.chip}`}>
+                <span className="font-semibold">{c.number}.</span> {c.oldReadback} <span className="text-faint">({c.from ? LABEL[c.from] : ""} → {LABEL[c.selected]})</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {chosen && renderCard(chosen)}
     </div>
   );
 }
@@ -419,9 +494,25 @@ function Thinking({ t, rule, reduced }: { t: Tone; rule: boolean; reduced: boole
  * One proposed rule, short by default: ONE sentence (code-written readback for the chosen strength), the
  * strength picker, Confirm. "Details" opens the before/after, the why and the backtest.
  */
+/** Is this card's rule redundant at `choice`? From the live rules when we have them, else from what the card carried. */
+export function coveredNow(card: CoachCard, choice: Outcome, live: Rule[] | undefined): { reason: string } | undefined {
+  if (live) {
+    const all = coveringRules({ when: card.rule.when, if: card.rule.if, then: choice, ...(card.rule.assets ? { assets: card.rule.assets } : {}) }, live);
+    const by = all[0];
+    return by ? { reason: coverReason(live.findIndex((r) => r.id === by.id) + 1, by, choice, all.length - 1) } : undefined;
+  }
+  const stored = card.coveredBy?.[choice];
+  return stored ? { reason: stored.reason ?? `Rule #${stored.number} already covers this.` } : undefined;
+}
+
 function RuleCard({ card, t, api, onChange }: { card: CoachCard; t: Tone; api: CoachApi; onChange: (p: Partial<CoachCard>) => void }) {
   const [choice, setChoice] = useState<Outcome>(card.selected);
-  const covered = card.kind === "new" ? card.coveredBy?.[choice] : undefined;
+  // Redundancy is worked out HERE, against the rules as they are now (the stored copy can be old, or from an older server).
+  const [live, setLive] = useState<Rule[]>();
+  useEffect(() => {
+    if (card.kind === "new" && (card.status ?? "pending") === "pending") api.rules?.().then(setLive, () => {});
+  }, [api, card.kind, card.status]);
+  const covered = card.kind === "new" ? coveredNow(card, choice, live) : undefined;
   const [note, setNote] = useState<string>();
   const [saving, setSaving] = useState(false);
   const [details, setDetails] = useState(false);
@@ -441,7 +532,7 @@ function RuleCard({ card, t, api, onChange }: { card: CoachCard; t: Tone; api: C
       <div className="flex items-center justify-between gap-2">
         <p className="text-[11px] font-semibold text-faint">
           {card.number ? `${card.number}. ` : ""}
-          {card.kind === "delete" ? "Delete a rule" : card.kind === "tighten" ? "Replace a rule" : "New rule"}
+          {card.kind === "delete" ? "Delete a rule" : card.kind === "tighten" ? "Replace a rule" : card.kind === "strength" ? "Make a rule stricter" : covered && !done ? <RedundantBadge /> : "New rule"}
         </p>
         {done && (
           <Pill tone={status === "confirmed" ? "pass" : "neutral"}>
@@ -458,18 +549,21 @@ function RuleCard({ card, t, api, onChange }: { card: CoachCard; t: Tone; api: C
               <span className="line-through">{card.oldReadback}</span> →
             </p>
           )}
-          <p className="mt-1 text-body font-semibold text-ink">{card.readbacks[choice]}</p>
+          {card.kind === "strength" && card.from && (
+            <p data-testid="strength-change" className="mt-1 text-xs font-semibold text-muted">
+              {LABEL[card.from]} → {LABEL[card.selected]}
+            </p>
+          )}
+          <p className={`mt-1 text-body font-semibold ${covered && !done ? "text-muted" : "text-ink"}`}>{card.readbacks[choice]}</p>
         </>
       )}
-      {!done && card.overlaps?.length ? (
+      {/* Redundant: ONE line, written by code (coverReason). Otherwise a plain overlap, listed as before. */}
+      {!done && covered ? (
+        <p data-testid="redundant-reason" className="mt-1 text-xs text-muted">{covered.reason}</p>
+      ) : !done && card.overlaps?.length ? (
         <p className="mt-1 text-xs text-muted">Overlaps your rule{card.overlaps.length > 1 ? "s" : ""}: {card.overlaps.map((o) => o.readback).join(" · ")}</p>
       ) : null}
-      {!done && covered ? (
-        <p className="mt-1 text-xs font-semibold text-muted">
-          Already covered by #{covered.number}: {covered.readback} You can skip this one.
-        </p>
-      ) : null}
-      {!done && card.kind !== "delete" && (
+      {!done && card.kind !== "delete" && card.kind !== "strength" && (
         <p className="mt-1 text-xs text-muted">
           Strength: <span className={`font-semibold ${TONE[STRENGTH[choice].tone].text}`}>{LABEL[choice]}</span>
           {card.intent && choice === card.intent.outcome ? <> · set from your words “{card.intent.words}”</> : null}
@@ -478,7 +572,7 @@ function RuleCard({ card, t, api, onChange }: { card: CoachCard; t: Tone; api: C
 
       {!done && (
         <div className="mt-2.5 flex flex-wrap items-center gap-2">
-          {card.kind !== "delete" && (
+          {card.kind !== "delete" && card.kind !== "strength" && (
           <div className="flex gap-1 rounded-lg bg-sunken p-0.5" role="radiogroup" aria-label="What should happen">
             {card.options.map((o) => (
               <button
@@ -496,7 +590,7 @@ function RuleCard({ card, t, api, onChange }: { card: CoachCard; t: Tone; api: C
           <span className="ml-auto flex gap-1.5">
             {api.dismiss && (
               <Button size="sm" kind={covered ? "primary" : "quiet"} disabled={saving} onClick={() => void api.dismiss!(card).then(() => onChange({ status: "dismissed" }))}>
-                {covered ? "Skip" : "Not now"}
+                {covered ? "Skip" : card.kind === "strength" ? "Cancel" : "Not now"}
               </Button>
             )}
             {/* Covered = Skip leads; Confirm still works (the trader decides). */}

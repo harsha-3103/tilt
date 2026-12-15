@@ -46,9 +46,34 @@ export function redundantRules(rules: readonly RuleLike[]): Covered[] {
 
 /** Would adding `draft` give nothing new? Returns the active rule that already covers it. */
 export function coveringRule(draft: Omit<RuleLike, "id">, active: readonly RuleLike[]): RuleLike | undefined {
+  return coveringRules(draft, active)[0];
+}
+
+/** Every active rule that already covers `draft`, strictest first. */
+export function coveringRules(draft: Omit<RuleLike, "id">, active: readonly RuleLike[]): RuleLike[] {
   const candidate = { ...draft, id: "\u0000draft" };
   // The draft comes last, so an identical active rule counts as covering it.
-  return active.filter((s) => covers(s, candidate, true)).sort((a, b) => strength(b) - strength(a))[0];
+  return active.filter((s) => covers(s, candidate, true)).sort((a, b) => strength(b) - strength(a));
+}
+
+const VERB: Record<Outcome, string> = { remind: "reminds", pause: "pauses", block: "blocks" };
+const AT: Record<string, (v: string) => string> = {
+  ">": (v) => `above ${v}`,
+  ">=": (v) => `at ${v} or more`,
+  "<": (v) => `below ${v}`,
+  "<=": (v) => `at ${v} or less`,
+};
+
+/**
+ * The one line a redundant card shows, written by code: "Rule #3 already blocks at 5x or more, so this would
+ * never fire." `by` = the strictest covering rule, `number` = its place in My rules, `more` = how many other
+ * rules cover it too. Yes/no rules have no threshold to name.
+ */
+export function coverReason(number: number, by: RuleLike, draftThen: Outcome, more = 0): string {
+  const num = by.if.find((c) => typeof c.value === "number" && AT[c.op]);
+  const tail = more > 0 ? ` (+${more} more)` : "";
+  if (!num) return `Rule #${number} already covers this${strength(by) > OUTCOMES.indexOf(draftThen) ? " at a stronger level" : ""}${tail}.`;
+  return `Rule #${number} already ${VERB[by.then]} ${AT[num.op]!(formatValue(num.fact, num.value as number))}, so this would never fire${tail}.`;
 }
 
 /** Active rules that `draft` would make redundant (it fires wherever they do, at least as strong). */

@@ -22,11 +22,14 @@ export interface CoachCard {
    * new      a rule to add
    * tighten  replace an active rule with a stricter one (old -> new on one card)
    * delete   delete an active rule (`replacesRuleId`); Confirm deletes it, logged with the trader's words
+   * strength make an active rule STRONGER in place (remind -> pause -> block), same conditions. `options` is just the new level.
    */
-  kind: "new" | "tighten" | "delete";
+  kind: "new" | "tighten" | "delete" | "strength";
   /** For "tighten" and "delete": the rule this replaces or deletes, and its sentence today. */
   replacesRuleId?: string;
   oldReadback?: string;
+  /** For "strength": the rule's level today (the card shows "Remind → Block"). */
+  from?: Outcome;
   rule: RuleDraft;
   /** Outcomes the trader may pick, weakest first. Never more than `ceiling`. */
   options: Outcome[];
@@ -43,9 +46,9 @@ export interface CoachCard {
   /**
    * For "new", per strength: an active rule that already covers this one at that strength (fires
    * wherever it would, at least as strong; rules/redundant.ts). `number` = its place in My rules.
-   * The card says "Already covered by #N" and offers Skip first; Confirm still works.
+   * The card shows the redundant badge and `reason`, and offers Skip first; Confirm still works.
    */
-  coveredBy?: Partial<Record<Outcome, { ruleId: string; number: number; readback: string }>>;
+  coveredBy?: Partial<Record<Outcome, { ruleId: string; number: number; readback: string; /** The one line the card shows (coverReason). Older stored cards lack it: the extension works it out when drawing the card. */ reason?: string }>>;
   /** Why the card opened on `selected`: the trader's words that set it. Absent = the default (weakest). */
   intent?: { outcome: Outcome; words: string };
   /** The strongest outcome the policy allows for these facts. */
@@ -101,9 +104,13 @@ export type StarterKey = (typeof STARTER_QUESTIONS)[number]["key"];
 export type StarterAnswers = Partial<Record<StarterKey, string | number>>;
 
 /** The coach's "Ideas" drop-up (popup, side panel, demo): a mix for new and experienced traders. */
+export const FIRST_RULES_QUESTION = "What should my first rules be?";
+/** First in the list on purpose: the coach reads the record and suggests rules from it. */
+export const TRACK_RECORD_IDEAS = "Suggest ideas based on my track record";
 export const COACH_IDEAS = [
+  TRACK_RECORD_IDEAS,
   "Explain my record",
-  "What should my first rules be?",
+  FIRST_RULES_QUESTION,
   `Why does ${APP_NAME} flag my cooldown?`,
   "Show my worst trade",
 ] as const;

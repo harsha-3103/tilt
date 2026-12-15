@@ -8,7 +8,7 @@ import { COACH_CHIPS } from "@tilt/core/coach-types";
 import DEMO from "@tilt/core/demo/findings.json";
 import DEMO_PAST from "@tilt/core/demo/history.json";
 import { DEMO_PAGE_RULES } from "@tilt/core/demo-rules";
-import { findingsBlock, reasonFor, ruleActivityBlock, snapshotBlock, suggestBlock, type BlockSources } from "../src/coach/blocks";
+import { PLAIN_REASON, SUGGEST_FACTS, findingsBlock, reasonFor, ruleActivityBlock, snapshotBlock, suggestBlock, type BlockSources } from "../src/coach/blocks";
 import { buildContext, type ActivityInput } from "../src/coach/context";
 import { runTurn, type TurnInput } from "../src/coach/coach";
 import { limitSentences } from "../src/coach/guard";
@@ -116,7 +116,8 @@ describe("suggest", () => {
     const r = suggestBlock({ items: [{ kind: "keep_rule", factId: "cooldown_min" }] }, SOURCES, DEMO_PAGE_RULES, newId);
     const [s] = r.block!.items;
     expect(s).toMatchObject({ kind: "keep_rule", title: "Keep your cooldown rule", exampleId: DEMO_REPLAYABLE.find((g) => g.test === "T1")!.trades[0]!.episodeId });
-    expect(s!.reason).toBe("Pattern: severe loss in 13 of 17 trades opened within 15 min of a losing close, vs 25 of 217 otherwise.");
+    // One plain sentence; the evidence (13 of 17 trades...) stays on the card's "why".
+    expect(s!.reason).toBe(PLAIN_REASON.cooldown_min);
     expect(s!.card).toBeUndefined();
   });
 
@@ -124,8 +125,9 @@ describe("suggest", () => {
     const r = suggestBlock({ items: [{ kind: "add_rule", factId: "size_ratio" }, { kind: "add_rule", factId: "cooldown_min", minutes: 30 }] }, SOURCES, DEMO_PAGE_RULES, newId);
     const [size, cool] = r.block!.items;
     expect(size).toMatchObject({ title: "Watch size jumps (2× your usual)", card: { kind: "new", selected: "remind", rule: { if: [{ fact: "size_ratio", op: ">=", value: 2 }] } } });
-    // T2 did no worse in the demo record: the reason says so plainly instead of selling the rule.
-    expect(size!.reason).toBe("Your record shows no link here so far: this would be a guard, not a fix.");
+    // T2 did no worse in the demo record: the card's evidence line says so plainly; the visible sentence stays plain.
+    expect(size!.reason).toBe(PLAIN_REASON.size_ratio);
+    expect(size!.card!.why).toBe("Your record shows no link here so far: this would be a guard, not a fix.");
     expect(cool).toMatchObject({ title: "Make your cooldown rule stricter", card: { kind: "tighten", replacesRuleId: "demo-cooldown" } });
   });
 
@@ -136,6 +138,15 @@ describe("suggest", () => {
     const four = Array.from({ length: 4 }, () => ({ kind: "add_rule", factId: "chase_z" }));
     expect(suggestBlock({ items: four }, SOURCES, [], newId).block).toBeNull();
     expect(suggestBlock({ items: [{ kind: "add_rule", factId: "chase_z", reason: "90% of your chases lose" }] }, SOURCES, [], newId).block).toBeNull();
+  });
+
+  it("every suggestion sentence is one short, jargon-free sentence", () => {
+    for (const f of SUGGEST_FACTS) {
+      const t = PLAIN_REASON[f];
+      expect(t.length).toBeLessThan(110);
+      expect(t.match(/[.!?]/g)).toHaveLength(1); // one sentence
+      expect(t).not.toMatch(/_|[<>=]|\d|\bz\b|score|ratio|chase_z/i); // no fact names, thresholds or maths
+    }
   });
 
   it("honest reasons for weak findings", () => {

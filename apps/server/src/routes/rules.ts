@@ -11,7 +11,7 @@ import { randomUUID } from "node:crypto";
 import { and, asc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { compareRules, readback, RuleSchema, type Rule, type RuleDraft } from "@tilt/core";
+import { compareRules, OUTCOMES, readback, RuleSchema, type Outcome, type Rule, type RuleDraft } from "@tilt/core";
 import type { AuthVars } from "../auth";
 import type { Db } from "../db/client";
 import { ruleChanges, rules } from "../db/schema";
@@ -90,6 +90,22 @@ export async function deleteRule(db: Db, userId: string, id: string, reason: str
   return { status: 200 as const, deleted: view(current) };
 }
 
+/**
+ * The coach's "make it stricter in place": ONLY a stronger level is accepted, judged against the rule as it is
+ * in the database right now (never the client's or the card's idea of it). Logged as a tighten with the old and new level.
+ */
+export async function tightenStrength(db: Db, now: () => number, userId: string, id: string, to: Outcome) {
+  const current = await findActiveRule(db, userId, id);
+  if (!current) return { status: 404 as const, error: "no active rule with that id" };
+  const from = current.rule.then;
+  if (OUTCOMES.indexOf(to) <= OUTCOMES.indexOf(from))
+    return { status: 409 as const, error: `the coach can only make a rule stronger: it is already ${from}` };
+  const next: Rule = RuleSchema.parse({ ...current.rule, then: to, updatedAt: new Date(now()).toISOString() });
+  const [row] = await db.update(rules).set({ rule: next, updatedAt: new Date(now()) }).where(eq(rules.id, id)).returning();
+  await db.insert(ruleChanges).values({ ruleId: id, userId, kind: "tighten", oldRule: current.rule, newRule: next, reason: `Tightened by coach: ${from} → ${to}` });
+  return { status: 200 as const, rule: view(row!) };
+}
+
 export function ruleRoutes(db: Db, now: () => number) {
   const app = new Hono<AuthVars>();
   const body = async (c: { req: { json(): Promise<unknown> } }) => c.req.json().catch(() => null);
@@ -150,6 +166,18 @@ export function ruleRoutes(db: Db, now: () => number) {
     const [row] = await db.update(rules).set({ status: "active", updatedAt: new Date(now()) }).where(eq(rules.id, id)).returning();
     await db.insert(ruleChanges).values({ ruleId: id, userId, kind: "enable", newRule: current.rule });
     return c.json({ rule: view(row!) });
+  });
+
+  // Deletes ONLY rules saved from the starter pack (tagged `starter`), each logged like any delete.
+  app.delete("/starter", async (c) => {
+    const userId = c.get("userId");
+    const rows = await db.select().from(rules).where(eq(rules.userId, userId));
+    const removed = [];
+    for (const row of rows.filter((r) => r.rule.starter === true)) {
+      const r = await deleteRule(db, userId, row.id, "Removed all starter rules");
+      if ("deleted" in r) removed.push(r.deleted);
+    }
+    return c.json({ removed: removed.length });
   });
 
   app.delete("/:id", async (c) => {

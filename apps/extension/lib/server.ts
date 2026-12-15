@@ -76,6 +76,8 @@ export function recordCall(token: string, c: RecordCall): Promise<unknown> {
       return post(token, `/v1/rules/${encodeURIComponent(c.id)}/disable`, { reason: c.reason });
     case "rule-enable":
       return post(token, `/v1/rules/${encodeURIComponent(c.id)}/enable`, {});
+    case "rule-starter-remove":
+      return call(token, "/v1/rules/starter", { method: "DELETE" });
     case "rule-delete":
       return call(token, `/v1/rules/${encodeURIComponent(c.id)}`, { method: "DELETE", body: JSON.stringify({ reason: c.reason }) });
   }

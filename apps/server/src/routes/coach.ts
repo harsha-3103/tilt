@@ -12,7 +12,7 @@ import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { COACH_RESTING, STARTER_LIMITS, STARTER_QUESTIONS, type CoachBlock, type CoachCard, type CoachMessage, type CoachTurn, type Findings, type Outcome, type RecordTrade, type ReplayChart, type Rule } from "@tilt/core";
+import { COACH_RESTING, coveringRule, FIRST_RULES_QUESTION, TRACK_RECORD_IDEAS, STARTER_LIMITS, STARTER_QUESTIONS, type CoachBlock, type CoachCard, type CoachMessage, type CoachTurn, type Findings, type Outcome, type RecordTrade, type ReplayChart, type Rule } from "@tilt/core";
 import type { AuthVars } from "../auth";
 import type { Db } from "../db/client";
 import { coachGuardLog, coachMessages, coachProposals, missingFactRequests, recordFindings, ruleChanges, rules, userDeclarations, verdicts } from "../db/schema";
@@ -26,7 +26,7 @@ import { ACTIVITY_DAYS, ACTIVITY_MAX, buildContext, type ActivityInput, type Rep
 import type { PriceHours } from "../services/priceHours";
 import { chartFor } from "../services/replay";
 import type { CoachModel } from "../coach/model";
-import { changeRule, createRule, deleteRule } from "./rules";
+import { changeRule, createRule, deleteRule, tightenStrength } from "./rules";
 import { STARTER_PACK, starterCard, starterCards } from "../coach/starter-pack";
 
 import { COACH_DAILY_LIMIT, MAX_MESSAGE_CHARS, PROPOSAL_TTL_MS, coachLimits } from "../config";
@@ -51,6 +51,9 @@ export function replayableFrom(findings: Findings | null | undefined, trades: re
     }),
   }));
 }
+
+/** Said when there is no trade history to base ideas on. */
+export const NO_HISTORY_REPLY = `I have no trade history for you yet, so I can't suggest ideas from it. Ask me "${FIRST_RULES_QUESTION}" and I'll show you a few safe starter rules.`;
 
 const MessageBody = z.object({ text: z.string().trim().min(1).max(MAX_MESSAGE_CHARS), tz: z.string().optional() });
 const ConfirmBody = z.object({ outcome: z.enum(["remind", "pause", "block"]) });
@@ -226,6 +229,15 @@ export function coachRoutes(db: Db, deps: CoachDeps, now: () => number) {
       replayable,
     });
 
+    // "Suggest ideas based on my track record" with no trades to read: say so plainly (no AI call, no invented ideas)
+    // and point to the starter rules.
+    if (text === TRACK_RECORD_IDEAS && !(findings?.record.closedWithOutcome)) {
+      const at = now();
+      await db.insert(coachMessages).values({ userId, role: "user", text, resting: 0, createdAt: new Date(at) });
+      await db.insert(coachMessages).values({ userId, role: "coach", text: NO_HISTORY_REPLY, resting: 0, createdAt: new Date(at + 1) });
+      return { reply: NO_HISTORY_REPLY, cards: [], left: dailyLimit - used - 1 };
+    }
+
     const result: TurnResult = await runTurn({
       model: deps.model,
       route: "user",
@@ -326,7 +338,12 @@ export function coachRoutes(db: Db, deps: CoachDeps, now: () => number) {
     let error: { status: 400 | 404 | 409; error: string } | undefined;
     try {
       if (p.card.kind === "new") saved = await createRule(db, now, userId, draft);
-      else if (p.card.kind === "delete") {
+      else if (p.card.kind === "strength") {
+        // Server guard: stronger than the rule is NOW, or 409. The client and the card are not trusted.
+        const r = await tightenStrength(db, now, userId, p.card.replacesRuleId!, outcome);
+        if (r.status === 200) saved = r.rule;
+        else error = { status: r.status, error: r.error };
+      } else if (p.card.kind === "delete") {
         // Logged with the trader's own words from the chat (deleting is the strongest loosening).
         const words = await lastUserWords(userId);
         const r = await deleteRule(db, userId, p.card.replacesRuleId!, `Deleted through the coach: "${words}"`.slice(0, 500));
@@ -358,17 +375,22 @@ export function coachRoutes(db: Db, deps: CoachDeps, now: () => number) {
     return r.ok ? c.json({ rule: r.rule }) : c.json({ error: r.error }, r.status);
   });
 
-  const activeCount = async (userId: string) =>
-    (await db.select({ id: rules.id }).from(rules).where(and(eq(rules.userId, userId), eq(rules.status, "active"))).limit(1)).length;
+  /** Starter entries the trader doesn't already have: one an active rule covers (same or stronger) is left out. */
+  async function freshStarterEntries(userId: string) {
+    const active = await db.select({ id: rules.id, rule: rules.rule }).from(rules).where(and(eq(rules.userId, userId), eq(rules.status, "active")));
+    return STARTER_PACK.filter((e) => !coveringRule({ when: e.rule.when, if: e.rule.if, then: starterCard(e).selected }, active.map((r) => r.rule)));
+  }
 
-  // The starter pack shows only while the trader has no active rule: once they have one, it's gone.
-  app.get("/starter-pack", async (c) => c.json({ cards: (await activeCount(c.get("userId"))) ? [] : starterCards() }));
+  // "What should my first rules be?": the starter rules not already covered, for anyone (empty = they have them all).
+  app.get("/starter-pack", async (c) => c.json({ cards: (await freshStarterEntries(c.get("userId"))).map(starterCard) }));
 
   app.post("/starter-pack", async (c) => {
     const parsed = StarterPackBody.safeParse(await body(c));
     if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? "invalid choice" }, 400);
     const userId = c.get("userId");
-    if (await activeCount(userId)) return c.json({ error: "you already have rules: the starter pack is for a fresh start" }, 409);
+    const fresh = new Set((await freshStarterEntries(userId)).map((e) => e.key));
+    if (parsed.data.items.some((it) => !fresh.has(it.key) && STARTER_PACK.some((e) => e.key === it.key)))
+      return c.json({ error: "you already have a rule that covers one of these" }, 409);
     // Rebuilt from the server's own list: the client only says WHICH entries and HOW strong.
     const chosen = [];
     for (const it of parsed.data.items) {
