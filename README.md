@@ -224,6 +224,8 @@ These are enforced in code and covered by tests. The full list of 21 is in [`doc
 - **Chrome desktop only.** No mobile yet.
 - **It hasn't had an external security audit.** The design keeps the attack surface small (no keys, no transaction building), but an audit is the first thing prize money would fund.
 - Tested with Phantom. Other Solana wallets (Solflare, Backpack) may work but haven't been tested yet.
+- When a new rule overlaps an existing one, the coach currently replaces it instead of building a ladder, and refuses if that would weaken the existing rule. Proposing ladders from chat is next.
+- The record tests can't control for everything. Each test looks at one habit at a time. Tilt can't see money held outside this wallet, what share of your total portfolio a trade really risks, other positions elsewhere, or news and personal circumstances. A pattern means "this habit and your severe losses tend to go together", not "this habit caused them".
 
 ## Roadmap
 
