@@ -25,24 +25,31 @@ const LABEL: Record<Outcome, string> = { remind: "Remind", pause: "Pause", block
 /** Light/dark for the popup; always dark on the demo page. */
 const TONES = {
   popup: {
-    bubbleUser: "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900",
+    bubbleUser: "bg-accent-600 text-white",
     bubbleCoach: "bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100",
-    card: "border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900",
+    resting: "border-zinc-200 bg-zinc-50 text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400",
+    card: "border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900",
     muted: "text-zinc-500",
-    input: "border-zinc-300 bg-white text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100",
-    chip: "border-zinc-300 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800",
-    primary: "bg-zinc-900 text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300",
+    input: "border-zinc-300 bg-white text-zinc-900 placeholder:text-zinc-400 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100",
+    chip: "border-zinc-300 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800",
+    primary: "bg-accent-600 text-white hover:bg-accent-700",
+    dot: "bg-zinc-400 dark:bg-zinc-500",
   },
   demo: {
-    bubbleUser: "bg-amber-300 text-zinc-900",
+    bubbleUser: "bg-accent-600 text-white",
     bubbleCoach: "bg-zinc-800 text-zinc-100",
-    card: "border-zinc-700 bg-zinc-950",
+    resting: "border-zinc-800 bg-zinc-900 text-zinc-400",
+    card: "border-zinc-800 bg-zinc-950",
     muted: "text-zinc-400",
-    input: "border-zinc-700 bg-zinc-950 text-zinc-100",
+    input: "border-zinc-700 bg-zinc-950 text-zinc-100 placeholder:text-zinc-600",
     chip: "border-zinc-700 text-zinc-300 hover:bg-zinc-800",
-    primary: "bg-amber-300 text-zinc-900 hover:bg-amber-200",
+    primary: "bg-accent-600 text-white hover:bg-accent-500",
+    dot: "bg-zinc-500",
   },
 } as const;
+
+/** Shown while the coach works: replies take 5 to 15 seconds, so say so. */
+export const COACH_THINKING = "Thinking…";
 type Tone = (typeof TONES)[keyof typeof TONES];
 
 export function CoachChat({ api, chips = [], tone = "popup", heightClass = "h-80" }: { api: CoachApi; chips?: readonly string[]; tone?: keyof typeof TONES; heightClass?: string }) {
@@ -98,18 +105,31 @@ export function CoachChat({ api, chips = [], tone = "popup", heightClass = "h-80
 
   return (
     <div className="flex flex-col gap-2 text-sm">
-      <div className={`${heightClass} overflow-y-auto pr-1`}>
-        {!loaded && <p className={t.muted}>Loading…</p>}
+      <div className={`${heightClass} overflow-y-auto pr-1`} role="log" aria-label="Coach conversation" aria-busy={busy || !loaded}>
+        {!loaded && (
+          <div className="flex flex-col gap-2" aria-label="Loading">
+            <div className={`h-9 w-3/4 animate-pulse rounded-2xl ${t.bubbleCoach}`} />
+            <div className={`ml-auto h-9 w-1/2 animate-pulse rounded-2xl ${t.bubbleCoach}`} />
+          </div>
+        )}
         {loaded && messages.length === 0 && (
-          <p className={`text-xs ${t.muted}`}>
+          <div className={`rounded-xl border border-dashed p-3 text-xs ${t.card} ${t.muted}`}>
             Ask about your record, or tell me a rule you want. I only use your own numbers, and nothing is saved until you tap Confirm.
-          </p>
+          </div>
         )}
         {messages.map((m, i) => (
-          <div key={i} className={`mb-2 flex flex-col ${m.role === "user" ? "items-end" : "items-start"}`}>
-            <p className={`max-w-[90%] whitespace-pre-wrap rounded-xl px-3 py-2 ${m.role === "user" ? t.bubbleUser : t.bubbleCoach}`}>{m.text}</p>
+          <div key={i} className={`mb-3 flex flex-col gap-1.5 ${m.role === "user" ? "items-end" : "items-start"}`}>
+            {m.role === "coach" && m.text === COACH_RESTING ? (
+              // The coach couldn't answer (server, network or daily limit): calm, never an error.
+              <p data-testid="coach-resting" className={`flex max-w-[88%] items-center gap-2 rounded-2xl rounded-bl-md border px-3 py-2 ${t.resting}`}>
+                <span aria-hidden="true">☾</span>
+                {m.text}
+              </p>
+            ) : (
+              <p className={`max-w-[88%] whitespace-pre-wrap rounded-2xl px-3 py-2 leading-relaxed ${m.role === "user" ? `rounded-br-md ${t.bubbleUser}` : `rounded-bl-md ${t.bubbleCoach}`}`}>{m.text}</p>
+            )}
             {m.replay && (
-              <div className={`mt-1 w-[95%] rounded-xl border p-3 ${t.card}`}>
+              <div className={`w-full rounded-xl border p-3 ${t.card}`}>
                 <p className={`mb-1 text-[11px] font-semibold uppercase tracking-wide ${t.muted}`}>Trade replay</p>
                 <ReplayChart chart={m.replay} tone={tone === "demo" ? "dark" : "auto"} />
               </div>
@@ -119,7 +139,17 @@ export function CoachChat({ api, chips = [], tone = "popup", heightClass = "h-80
             ))}
           </div>
         ))}
-        {busy && <p className={`text-xs ${t.muted}`}>Coach is thinking… (can take up to 30 s)</p>}
+        {busy && (
+          <div role="status" data-testid="coach-thinking" className={`mb-3 flex w-fit items-center gap-2 rounded-2xl rounded-bl-md px-3 py-2 ${t.bubbleCoach}`}>
+            <span aria-hidden="true" className="flex gap-1">
+              {[0, 150, 300].map((d) => (
+                <span key={d} style={{ animationDelay: `${d}ms` }} className={`size-1.5 rounded-full motion-safe:animate-bounce ${t.dot}`} />
+              ))}
+            </span>
+            <span>{COACH_THINKING}</span>
+            <span className={`text-xs ${t.muted}`}>usually 5 to 15 s</span>
+          </div>
+        )}
         <div ref={end} />
       </div>
 
@@ -137,12 +167,12 @@ export function CoachChat({ api, chips = [], tone = "popup", heightClass = "h-80
           {chips.length > 0 && (
             <div className="flex flex-wrap gap-1">
               {chips.map((c) => (
-                <button key={c} disabled={busy} onClick={() => ask(c)} className={`rounded-full border px-2 py-0.5 text-xs disabled:opacity-40 ${t.chip}`}>
+                <button key={c} disabled={busy} onClick={() => ask(c)} className={`rounded-full border px-2.5 py-1 text-xs disabled:opacity-40 ${t.chip}`}>
                   {c}
                 </button>
               ))}
               {api.starter && (
-                <button disabled={busy} onClick={() => setShowStarter(true)} className={`rounded-full border px-2 py-0.5 text-xs disabled:opacity-40 ${t.chip}`}>
+                <button disabled={busy} onClick={() => setShowStarter(true)} className={`rounded-full border px-2.5 py-1 text-xs disabled:opacity-40 ${t.chip}`}>
                   New here? Starter plan
                 </button>
               )}
@@ -155,8 +185,8 @@ export function CoachChat({ api, chips = [], tone = "popup", heightClass = "h-80
               ask(text);
             }}
           >
-            <input value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} placeholder="Ask the coach…" className={`min-w-0 flex-1 rounded-lg border px-2 py-1.5 ${t.input}`} />
-            <button disabled={busy || !text.trim()} className={`rounded-lg px-3 py-1.5 font-medium disabled:opacity-40 ${t.primary}`}>
+            <input value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} placeholder="Ask the coach…" aria-label="Message the coach" className={`min-w-0 flex-1 rounded-lg border px-3 py-2 ${t.input}`} />
+            <button disabled={busy || !text.trim()} className={`rounded-lg px-4 py-2 font-medium disabled:opacity-40 ${t.primary}`}>
               Send
             </button>
           </form>
@@ -186,7 +216,7 @@ function RuleCard({ card, t, api, onChange }: { card: CoachCard; t: Tone; api: C
   }
 
   return (
-    <div className={`mt-1 w-[95%] rounded-xl border p-3 ${t.card}`}>
+    <div className={`w-full rounded-xl border p-3 ${t.card}`}>
       <p className={`text-[11px] font-semibold uppercase tracking-wide ${t.muted}`}>{card.kind === "tighten" ? "Make a rule stricter" : "New rule"}</p>
       <p className="mt-1">
         <span className={t.muted}>Before: </span>

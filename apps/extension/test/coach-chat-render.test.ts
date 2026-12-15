@@ -8,7 +8,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { CoachCard, CoachMessage, CoachTurn } from "@tilt/core/coach-types";
+import { COACH_RESTING, type CoachCard, type CoachMessage, type CoachTurn } from "@tilt/core/coach-types";
 import { backtestRule, type PastTrade, type ReplayChart } from "@tilt/core";
 import { DEMO_PAGE_RULES } from "@tilt/core/demo-rules";
 import HISTORY from "@tilt/core/demo/history.json";
@@ -110,6 +110,35 @@ describe("CoachChat renders without errors in both homes", () => {
     expect(host.querySelectorAll("figure")).toHaveLength(1);
     expect(host.textContent).toContain("Would have fired on 17");
 
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+    expect(errors).toEqual([]);
+  });
+});
+
+describe("CoachChat states", () => {
+  it("shows a clear 'Thinking…' while waiting, gone when the reply lands", async () => {
+    let answer!: (r: Response) => void;
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((r) => (answer = r))));
+    await act(async () => root.render(createElement(DemoCoach, { coachUrl: "http://demo.invalid/v1/demo/coach" })));
+    await sendChip(/cooldown/i);
+    const thinking = host.querySelector("[data-testid=coach-thinking]");
+    expect(thinking?.getAttribute("role")).toBe("status");
+    expect(thinking?.textContent).toContain("Thinking…");
+    await act(async () => answer(new Response(JSON.stringify(TURN), { status: 200 })));
+    await settle();
+    expect(host.querySelector("[data-testid=coach-thinking]")).toBeNull();
+    expect(host.textContent).toContain("Here it is again.");
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  });
+
+  it("server down: a calm 'Coach is resting' bubble, never an error", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 503 })));
+    await act(async () => root.render(createElement(DemoCoach, { coachUrl: "http://demo.invalid/v1/demo/coach" })));
+    await sendChip(/cooldown/i);
+    expect(host.querySelector("[data-testid=coach-resting]")?.textContent).toContain(COACH_RESTING);
+    expect(host.textContent).not.toMatch(/error|503/i);
     await act(async () => root.unmount());
     vi.unstubAllGlobals();
     expect(errors).toEqual([]);
