@@ -13,7 +13,8 @@ import { freshnessNow, type AssetFreshness } from "@tilt/core/freshness";
 import { relativeAgo } from "@tilt/core/relative-time";
 import type { CoachCard } from "@tilt/core/coach-types";
 import type { Activity, CoachAnswer, RuntimeMessage, Status } from "../../lib/messages";
-import { assetLine, conditionsLine } from "../../lib/conditions";
+import { assetParts, conditionsParts } from "../../lib/conditions";
+import { ConditionsText } from "../../ui/ConditionsText";
 import { COINGECKO_CREDIT } from "../../ui/cards";
 import { Button, Card, Disclosure, Note, Pill, Skeleton, TONE, VERDICT } from "../../ui/kit";
 import { TONES } from "../../ui/coach/CoachChat";
@@ -66,7 +67,7 @@ export function StatusTab({ status, onSetup }: { status: Status; onSetup: () => 
 
       {activity !== null && <Today activity={activity} />}
 
-      <Disclosure title="Market conditions" summary={status.conditions || status.freshness ? conditionsLine(status.conditions) : <Skeleton className="h-4 w-40" />}>
+      <Disclosure title="Market conditions" summary={status.conditions || status.freshness ? <ConditionsText parts={conditionsParts(status.conditions)} /> : <Skeleton className="h-4 w-40" />}>
         <Market status={status} />
       </Disclosure>
 
@@ -135,7 +136,7 @@ function Starter({ onSetup }: { onSetup: () => void }) {
 /** Today's strip and the last thing Tilt did. `activity` undefined = loading (skeletons, same size). */
 function Today({ activity }: { activity?: Activity }) {
   const cells: { label: string; value?: number; tone?: "remind" | "pause" | "block" }[] = [
-    { label: "Checked", value: activity?.today.checked },
+    { label: "Trades checked", value: activity?.today.checked },
     { label: "Reminded", value: activity?.today.remind, tone: "remind" },
     { label: "Paused", value: activity?.today.pause, tone: "pause" },
     { label: "Blocked", value: activity?.today.block, tone: "block" },
@@ -192,7 +193,7 @@ function Market({ status }: { status: Status }) {
             <li key={a} className="flex items-start justify-between gap-3 py-2" title={f?.reason ?? (f ? "" : "no answer from the server yet")}>
               <span className="min-w-0">
                 <span className="text-body font-semibold text-ink">{a}</span>
-                <span className="block text-xs text-muted">{(c && assetLine(c)) || "no conditions yet"}</span>
+                <span className="block text-xs text-muted">{c && assetParts(c).length ? <ConditionsText parts={assetParts(c)} /> : "no conditions yet"}</span>
                 <span className="block text-[11px] text-faint">
                   {f?.updatedAt ? ago(f.updatedAt) : "never"} · {f?.source ?? "CoinGecko"}
                 </span>

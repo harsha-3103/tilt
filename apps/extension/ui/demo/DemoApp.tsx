@@ -23,6 +23,8 @@ import type { DoorwayContext } from "../../lib/messages";
 import { DemoCoach } from "./DemoCoach";
 import { DemoNewTrader } from "./DemoNewTrader";
 import { buttonClass, TONE } from "../kit";
+import { CONDITION_CLASS } from "../ConditionsText";
+import { moodMeaning, trendMeaning, volatilityMeaning } from "../../lib/conditions";
 import { DEMO_TICKET_LEVERAGE, DEMO_TICKET_MAX_SIZE_USD, DEMO_WEATHER_TIMEOUT_MS } from "../../lib/config";
 import { BADGE_PILL, FINDING_BADGE } from "../record/badges";
 
@@ -442,11 +444,11 @@ function MarketStrip({ market }: { market?: DemoMarket }) {
             <li key={a} className="text-faint">
               <span className="font-semibold text-ink">{a}</span> <span className="tabular-nums text-ink">{money(w.price)}</span>
               <span className="text-faint"> · </span>
-              <span title="volatility">{w.volatility ?? "?"} vol</span>
+              <span title="volatility" className={w.volatility ? CONDITION_CLASS[volatilityMeaning(w.volatility)] : ""}>{w.volatility ?? "?"} vol</span>
               <span className="text-faint"> · </span>
-              <span title="trend">{w.trend ?? "no trend"}</span>
+              <span title="trend" className={w.trend ? CONDITION_CLASS[trendMeaning(w.trend)] : ""}>{w.trend ?? "no trend"}</span>
               <span className="text-faint"> · </span>
-              <span title="mood (Fear & Greed)">{w.mood?.replace(/_/g, " ") ?? "?"}</span>
+              <span title="mood (Fear & Greed)" className={w.mood ? CONDITION_CLASS[moodMeaning(w.mood)] : ""}>{w.mood?.replace(/_/g, " ") ?? "?"}</span>
             </li>
           ))}
         </ul>
