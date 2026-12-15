@@ -387,3 +387,13 @@ Read first: `doRefresh` and `status` in `apps/extension/entrypoints/background.t
 **The icon (ui-polish).** The mark is one SVG: `apps/extension/public/icon.svg` (a white tilted bar on a pivot, on the accent square). `node scripts/icons.mjs` (run from `apps/extension`) draws it into `public/icon/16.png`, `32`, `48` and `128` with the Chrome already on your Mac; WXT puts those in the manifest. The demo page and the Connect page use the same SVG as their tab icon. **Change it yourself:** edit the SVG (and `Mark` in `ui/brand.tsx` to match), then rerun the script.
 
 **Accessibility (ui-polish).** Keyboard users see an accent focus ring on everything (`:focus-visible` in `ui/theme.css`; nothing switches it off). Escape closes a Paused or Blocked card, and a Blocked card puts focus on its OK button. Grey text on dark surfaces is `zinc-400` (6.9:1), not `zinc-500` (3.7:1, too faint), and green text on white is `emerald-700`. Tabs, the chat log and alerts carry screen-reader roles and labels.
+
+## Coach chat, chat-app style (ui-polish 9)
+
+**What it does.** The coach window now reads like Claude or ChatGPT. Coach replies are plain full-width text with a small Tilt mark (no bubble); your messages are a quiet grey pill on the right. While the coach works you see a pulsing mark and one shimmering line ("Reading your record…" → "Checking the numbers…", and "Drafting a rule card…" only if you asked for a rule). When the reply lands it fades in word by word (about 17 ms a word, 1.5 s at most), then any rule card or replay fades in. If you turned on "reduce motion" in your system, everything appears instantly.
+
+**How data flows.** Unchanged: `CoachChat` calls `api.send`, the server answers (already honesty-checked), and the reply is shown. The reveal is pure CSS: `ui/coach/markdown.tsx` gives each word a fade with a growing `animation-delay`, so the whole text is in the page from the first moment and no timers run. Reply text is turned into elements by our small markdown reader (bold, lists, `code`), never as HTML.
+
+**Read first.** `ui/coach/CoachChat.tsx` (the window, `Thinking`, `followUps`), then `ui/coach/markdown.tsx`. The keyframes are at the bottom of `ui/theme.css`.
+
+**Change it yourself.** The follow-up chips come from the fixed lists in `followUps()` in `CoachChat.tsx`; the three status lines are `COACH_STAGES`.

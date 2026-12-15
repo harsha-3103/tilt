@@ -29,3 +29,29 @@
     cursor: pointer;
   }
 }
+
+/* Coach chat motion. Only used when the user hasn't asked for reduced motion: the chat also checks
+   that in code and then doesn't add these classes at all. */
+@keyframes tilt-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes tilt-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+@keyframes tilt-pulse {
+  0%, 100% { opacity: 0.55; transform: scale(0.9); }
+  50% { opacity: 1; transform: scale(1); }
+}
+.tilt-word { animation: tilt-fade 0.28s ease-out both; }
+.tilt-fade { animation: tilt-fade 0.35s ease-out both; }
+.tilt-pulse { animation: tilt-pulse 1.4s ease-in-out infinite; }
+.tilt-shimmer {
+  background-image: linear-gradient(90deg, var(--sb) 0%, var(--sb) 35%, var(--sh) 50%, var(--sb) 65%, var(--sb) 100%);
+  background-size: 200% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  animation: tilt-shimmer 2.2s linear infinite;
+}
