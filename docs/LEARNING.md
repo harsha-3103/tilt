@@ -407,3 +407,17 @@ Read first: `doRefresh` and `status` in `apps/extension/entrypoints/background.t
 **Read first.** `lib/exit-note.ts` (two tiny functions, with tests), then the `exit-note` case in the bridge.
 
 **Change it yourself.** To make it once a week instead of once a day, change what `localDay()` returns (for example the date of that week's Monday).
+
+## The coach shows, not tells: visual blocks (coach-visual)
+
+**What it does.** Coach replies are now at most two short sentences plus pictures. Ask "Explain my record" and you get one line of text, then a **snapshot** (closed trades, severe losses, liquidations, sessions, date range), a **grid of the 8 record tests** (each tile: name, a coloured badge, "13 of 17 vs 25 of 217"; tap a tile to read its sentence; the one the coach is talking about is outlined and already open), and **suggestion cards** like "Keep your cooldown rule" with "Show example" (a replay) or, for a new rule, "Make this a rule" (the usual rule card with its backtest) and "Not now". There is also a **rule activity** timeline (what each rule did in the last 30 days and what you chose), always in relative time ("about 2 days ago").
+
+**The principle: the AI chooses, the code renders.** The AI only calls a tool (`show_snapshot`, `show_findings {focus?}`, `show_rule_activity`, `suggest {items}`) and at most names a test, a fact or a value. The server then fills every number, label, title and reason from stored data (`apps/server/src/coach/blocks.ts`). The tool schemas have no free-text field, so the AI has nowhere to put a number. That's why the honesty guard only reads the AI's text: blocks can't hold an invented number. The prompt tells the AI not to repeat a block's numbers, and code cuts any reply longer than two sentences (`limitSentences` in `guard.ts`, `COACH_MAX_SENTENCES` in `config.ts`) and logs only how many it cut.
+
+**Time.** The coach's CONTEXT no longer has timestamps or minute counts for recent events. Code turns them into words first (`packages/core/src/relative-time.ts`: "within the last hour", "about 5 hours ago", "yesterday", "about 3 weeks ago"). The chat uses the same function, so the coach and the screen agree.
+
+**How data flows.** The AI calls `suggest` → `blocks.ts` builds the rule from a fixed template per fact (for example, a cooldown uses the record test's own 15 minutes), runs it through the same `buildCard` checks as `propose_rule`, and writes the reason from the matching finding → the route adds the backtest and the example chart → signed in, the card is stored as a normal proposal (so Confirm saves the STORED copy) and the blocks are stored on the message (`coach_messages.blocks`, migration 0006; example charts are rebuilt when the history loads, not stored).
+
+**Read first.** `apps/server/src/coach/blocks.ts` (one builder per block), then `apps/extension/ui/coach/Blocks.tsx` (how each block is drawn). Badge colours live in one place: `ui/record/badges.ts` (pattern = amber like a pause, early sign = sky like a reminder, the rest grey). Tests: `apps/server/test/coach-visual.test.ts` and `apps/extension/test/coach-blocks-render.test.ts`.
+
+**Change it yourself.** To add a suggestion for another fact, add it to `SUGGEST_FACTS` and give it a case in `template()` in `blocks.ts` (its rule and its title). To allow three sentences instead of two, change `COACH_MAX_SENTENCES`.

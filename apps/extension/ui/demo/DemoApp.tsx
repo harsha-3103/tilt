@@ -23,6 +23,7 @@ import { DEMO_UNLOCKED_TEXT } from "../../lib/labels";
 import type { DoorwayContext } from "../../lib/messages";
 import { DemoCoach } from "./DemoCoach";
 import { DEMO_TICKET_LEVERAGE, DEMO_TICKET_MAX_SIZE_USD, DEMO_WEATHER_TIMEOUT_MS } from "../../lib/config";
+import { BADGE_PILL, FINDING_BADGE } from "../record/badges";
 
 export const DEMO_HERO = `${APP_NAME} stops the risky trade before your wallet signs`;
 export const DEMO_HERO_BUTTON = "Try a revenge trade";
@@ -445,7 +446,7 @@ function RecordPanel({ findings }: { findings: Findings }) {
             <li key={t.id} className="rounded-lg bg-zinc-800/60 p-3 text-xs">
               <div className="flex justify-between gap-2">
                 <span className="font-medium text-zinc-100">{sentence(t.name)}</span>
-                <span className="text-zinc-400" title={findingBadge(t) === "observation only" ? OBSERVATION_ONLY_NOTE : undefined}>
+                <span className={`${BADGE_PILL} ${FINDING_BADGE[findingBadge(t)].dark}`} title={findingBadge(t) === "observation only" ? OBSERVATION_ONLY_NOTE : undefined}>
                   {findingBadge(t)}
                 </span>
               </div>

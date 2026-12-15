@@ -12,6 +12,7 @@ import { Mark } from "../brand";
 import { BacktestView } from "../record/BacktestView";
 import { ReplayChart } from "../record/ReplayChart";
 import { Markdown, revealFor } from "./markdown";
+import { BlockView } from "./Blocks";
 
 export interface CoachApi {
   /** Earlier messages (popup). Absent: the chat starts empty (demo). */
@@ -55,12 +56,14 @@ const TONES = {
     floating: "border-zinc-700 bg-zinc-900 text-zinc-200 shadow",
   },
 } as const;
-type Tone = (typeof TONES)[keyof typeof TONES];
+export type Tone = (typeof TONES)[keyof typeof TONES];
 
 /** What the coach seems to be doing while it works (replies take 5 to 15 seconds). The third line
  *  only appears when the trader asked for a rule, so we never promise a card that isn't coming. */
 export const COACH_STAGES = ["Reading your record…", "Checking the numbers…", "Drafting a rule card…"] as const;
 const STAGE_MS = 2600;
+/** Gap between one block fading in and the next. */
+const BLOCK_STAGGER_MS = 120;
 const wantsRule = (text: string) => /\b(rule|block|pause|remind|stop me|make me|limit|cooldown)\b/i.test(text);
 
 /** Two follow-up chips that fit the last reply, from a fixed list (no extra server call). */
@@ -68,7 +71,7 @@ export function followUps(messages: CoachMessage[]): string[] {
   const last = messages[messages.length - 1];
   if (!last || last.role !== "coach" || last.text === COACH_RESTING) return [];
   const asked = new Set(messages.filter((m) => m.role === "user").map((m) => m.text));
-  const pool = last.cards.length > 0 ? [COACH_CHIPS[0], COACH_CHIPS[3], COACH_CHIPS[4]] : last.replay ? ["Make me a rule for that", COACH_CHIPS[0], COACH_CHIPS[2]] : [COACH_CHIPS[1], COACH_CHIPS[2], COACH_CHIPS[0]];
+  const pool = last.cards.length > 0 ? [COACH_CHIPS[0], COACH_CHIPS[3], COACH_CHIPS[4]] : last.blocks?.length ? [COACH_CHIPS[1], COACH_CHIPS[3], COACH_CHIPS[2]] : last.replay ? ["Make me a rule for that", COACH_CHIPS[0], COACH_CHIPS[2]] : [COACH_CHIPS[1], COACH_CHIPS[2], COACH_CHIPS[0]];
   return pool.filter((c) => !asked.has(c)).slice(0, 2);
 }
 
@@ -148,7 +151,7 @@ export function CoachChat({ api, chips = [], tone = "popup", heightClass = "h-80
     if (turn.left !== undefined) setLeft(turn.left);
     const at = Date.now();
     setFreshAt(at);
-    setMessages((m) => [...m, { role: "coach", text: turn.reply, cards: turn.cards, ...(turn.replay ? { replay: turn.replay } : {}), at }]);
+    setMessages((m) => [...m, { role: "coach", text: turn.reply, cards: turn.cards, ...(turn.replay ? { replay: turn.replay } : {}), ...(turn.blocks?.length ? { blocks: turn.blocks } : {}), at }]);
   }
 
   const ask = (q: string) => {
@@ -160,8 +163,21 @@ export function CoachChat({ api, chips = [], tone = "popup", heightClass = "h-80
     void run(s, () => api.send(s, before));
   };
 
+  /** A card changed (saved, dismissed): wherever it sits, a plain card or inside a suggestion. */
   const setCard = (id: string, patch: Partial<CoachCard>) =>
-    setMessages((ms) => ms.map((m) => ({ ...m, cards: m.cards.map((c) => (c.id === id ? { ...c, ...patch } : c)) })));
+    setMessages((ms) =>
+      ms.map((m) => ({
+        ...m,
+        cards: m.cards.map((c) => (c.id === id ? { ...c, ...patch } : c)),
+        ...(m.blocks
+          ? {
+              blocks: m.blocks.map((b) =>
+                b.type === "suggestions" ? { ...b, items: b.items.map((i) => (i.card?.id === id ? { ...i, card: { ...i.card, ...patch } } : i)) } : b,
+              ),
+            }
+          : {}),
+      })),
+    );
 
   // Starter chips only on an empty chat; after a reply, up to two that fit it.
   const empty = loaded && messages.length === 0;
@@ -290,22 +306,37 @@ function MessageView({ m, t, tone, api, fresh, onCard }: { m: CoachMessage; t: T
     );
   }
   const reveal = fresh ? revealFor(m.text) : undefined;
-  // Cards and replays wait for the words, then fade in.
-  const later = fresh ? { className: "tilt-fade", style: { animationDelay: `${reveal!.total}ms` } } : { className: "", style: undefined };
+  // Blocks, cards and replays wait for the words, then fade in one after another.
+  const later = (i = 0) => (fresh ? { className: "tilt-fade", style: { animationDelay: `${reveal!.total + i * BLOCK_STAGGER_MS}ms` } } : { className: "", style: undefined });
+  const blocks = m.blocks ?? [];
+  const renderCard = (c: CoachCard) => <RuleCard card={c} t={t} api={api} onChange={(p) => onCard(c.id, p)} />;
   return (
     <div className="mb-5 flex gap-2.5">
       <Mark className="mt-0.5 size-5" />
       <div className={`flex min-w-0 flex-1 flex-col gap-2 text-[14.5px] leading-[1.55] ${t.coachText}`}>
-        <Markdown text={m.text} {...(reveal ? { reveal: { step: reveal.step } } : {})} />
+        {m.text && <Markdown text={m.text} {...(reveal ? { reveal: { step: reveal.step } } : {})} />}
+        {blocks.map((b, i) => (
+          <div key={i} className={`w-full ${later(i).className}`} style={later(i).style}>
+            <BlockView
+              block={b}
+              t={t}
+              tone={tone}
+              renderCard={renderCard}
+              onDismiss={(c) => {
+                if (api.dismiss) void api.dismiss(c).then(() => onCard(c.id, { status: "dismissed" }));
+              }}
+            />
+          </div>
+        ))}
         {m.replay && (
-          <div className={`w-full rounded-xl border p-3 ${t.card} ${later.className}`} style={later.style}>
+          <div className={`w-full rounded-xl border p-3 ${t.card} ${later(blocks.length).className}`} style={later(blocks.length).style}>
             <p className={`mb-1 text-[11px] font-semibold uppercase tracking-wide ${t.muted}`}>Trade replay</p>
             <ReplayChart chart={m.replay} tone={tone === "demo" ? "dark" : "auto"} />
           </div>
         )}
         {m.cards.map((c) => (
-          <div key={c.id} className={`w-full ${later.className}`} style={later.style}>
-            <RuleCard card={c} t={t} api={api} onChange={(p) => onCard(c.id, p)} />
+          <div key={c.id} className={`w-full ${later(blocks.length).className}`} style={later(blocks.length).style}>
+            {renderCard(c)}
           </div>
         ))}
       </div>
