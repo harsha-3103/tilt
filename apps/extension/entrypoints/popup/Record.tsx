@@ -103,6 +103,9 @@ export function Record({ onAskCoach, openTrade }: { onAskCoach?: () => void; ope
 /** Characters of reason the server needs to turn a rule off or delete it (apps/server/src/routes/rules.ts). */
 export const RULE_REASON_CHARS = 10;
 
+/** The hover text (and screen-reader label) for the "3× · 30 d" label. */
+export const firedTip = (n: number | undefined) => (n ? `Fired ${n} ${n === 1 ? "time" : "times"} in the last 30 days` : "Did not fire in the last 30 days");
+
 function Rules({ data, fired, onAskCoach, onChanged }: { data?: { note: string | null; rules: RuleRow[] }; fired?: Activity["fired"]; onAskCoach?: () => void; onChanged?: () => void }) {
   const [open, setOpen] = useState<string>();
   if (!data)
@@ -176,7 +179,7 @@ function Rules({ data, fired, onAskCoach, onChanged }: { data?: { note: string |
                     </span>
                   )}
                   {fired !== undefined && (
-                    <span className="shrink-0 text-[11px] tabular-nums text-faint" title="Times it fired in the last 30 days">
+                    <span className="shrink-0 text-[11px] tabular-nums text-faint" title={firedTip(n)} aria-label={firedTip(n)}>
                       {n ? `${n}× · 30 d` : "quiet"}
                     </span>
                   )}

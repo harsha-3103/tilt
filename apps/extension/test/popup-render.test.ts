@@ -147,6 +147,10 @@ describe("Record tab", () => {
     expect(host.textContent).toContain("1 rule · 1 pause");
     expect(host.textContent).toContain("Cooldown 15 min after a loss");
     expect(host.textContent).toContain("3× · 30 d");
+    // Hover tooltip + aria-label spell it out; the label is plain text, not a button.
+    const label = [...host.querySelectorAll("span")].find((e) => e.textContent === "3× · 30 d")!;
+    expect(label.getAttribute("title")).toBe("Fired 3 times in the last 30 days");
+    expect(label.getAttribute("aria-label")).toBe("Fired 3 times in the last 30 days");
     await act(async () => button("My trades")!.click());
     await settle();
     expect(host.textContent).toContain("severe loss");
