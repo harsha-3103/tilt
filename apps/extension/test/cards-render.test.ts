@@ -7,7 +7,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { APP_NAME } from "@tilt/core/name";
-import { Card, CardPlace, COINGECKO_CREDIT, EXIT_NOTE, PROCEED_LABEL, PROCEED_REASON_CHARS, REFRESH_TEXT, REFRESH_TOAST_MS, isModal, type CardSpec, type FiredView } from "../ui/cards";
+import { Card, CardPlace, COINGECKO_CREDIT, EXIT_NOTE, PROCEED_LABEL, PROCEED_REASON_CHARS, PROCEED_WAIT_SECONDS, REFRESH_TEXT, REFRESH_TOAST_MS, isModal, type CardSpec, type FiredView } from "../ui/cards";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -49,7 +49,8 @@ function render(spec: CardSpec, place: "jup" | "demo" = "jup", onClose = () => {
   act(() => root.render(createElement(CardPlace.Provider, { value: place }, createElement(Card, { spec, onClose }))));
   return host.textContent ?? "";
 }
-const button = (label: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === label)!;
+// startsWith: the Proceed button carries its countdown ("Proceed with this trade (7 s)").
+const button = (label: string) => [...host.querySelectorAll("button")].find((b) => b.textContent?.startsWith(label))!;
 function type(el: HTMLTextAreaElement, value: string) {
   // React listens for the native setter + an input event.
   Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(el, value);
@@ -121,14 +122,49 @@ describe("Paused modal", () => {
     expect(host.textContent).toContain(ITEM.fact!);
   });
 
-  it("'Proceed with this trade' unlocks after the reason, and hands the reason over", () => {
-    const onProceed = vi.fn();
-    render(pause([ITEM], { onProceed }));
-    expect(button(PROCEED_LABEL).disabled).toBe(true);
-    act(() => type(host.querySelector("textarea")!, "x".repeat(PROCEED_REASON_CHARS)));
-    expect(button(PROCEED_LABEL).disabled).toBe(false);
-    act(() => button(PROCEED_LABEL).click());
-    expect(onProceed).toHaveBeenCalledWith("x".repeat(PROCEED_REASON_CHARS));
+  // A real reason: 120+ characters, many different words.
+  const GOOD = "I planned this entry last night, the level held twice and my stop sits under the range low, so the size is half my usual on purpose.";
+
+  it("'Proceed with this trade' unlocks after a real reason AND 10 seconds, with a visible countdown", () => {
+    vi.useFakeTimers();
+    try {
+      const onProceed = vi.fn();
+      render(pause([ITEM], { onProceed }));
+      expect(button(PROCEED_LABEL).disabled).toBe(true);
+      expect(button(PROCEED_LABEL).textContent).toBe(`${PROCEED_LABEL} (${PROCEED_WAIT_SECONDS} s)`);
+      act(() => type(host.querySelector("textarea")!, GOOD));
+      expect(GOOD.length).toBeGreaterThanOrEqual(PROCEED_REASON_CHARS);
+      for (let i = 0; i < PROCEED_WAIT_SECONDS - 1; i++) act(() => vi.advanceTimersByTime(1000));
+      // 9 s: still locked, a good reason doesn't skip the wait.
+      expect(button(PROCEED_LABEL).disabled).toBe(true);
+      expect(host.textContent).toContain("Proceed unlocks in 1 s");
+      act(() => vi.advanceTimersByTime(1000));
+      expect(button(PROCEED_LABEL).disabled).toBe(false);
+      expect(button(PROCEED_LABEL).textContent).toBe(PROCEED_LABEL);
+      act(() => button(PROCEED_LABEL).click());
+      expect(onProceed).toHaveBeenCalledWith(GOOD);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a weak reason keeps Proceed locked and shows a calm hint, even after the wait", () => {
+    vi.useFakeTimers();
+    try {
+      render(pause([ITEM], { recentReasons: [GOOD] }));
+      for (let i = 0; i < PROCEED_WAIT_SECONDS; i++) act(() => vi.advanceTimersByTime(1000));
+      const box = host.querySelector("textarea")!;
+      act(() => type(box, "x".repeat(PROCEED_REASON_CHARS)));
+      expect(button(PROCEED_LABEL).disabled).toBe(true);
+      expect(host.textContent).toContain("key held down");
+      act(() => type(box, "ok ".repeat(PROCEED_REASON_CHARS / 3 + 1)));
+      expect(host.textContent).toContain("a few more of your own words");
+      act(() => type(box, GOOD.toUpperCase()));
+      expect(host.textContent).toContain("same as a recent reason");
+      expect(button(PROCEED_LABEL).disabled).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("says how long Proceed unlocks the trade, on jup.ag and on the demo page", () => {

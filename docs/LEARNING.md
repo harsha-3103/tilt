@@ -666,3 +666,21 @@ oldest first) → `CoachChat.tsx` shows it. My rules: `lib/rule-list.ts` → `po
 **Read first:** `packages/core/src/rules/redundant.ts` and its tests (`packages/core/test/redundant.test.ts`).
 
 **Change it yourself.** The ladder wording ("above", "from", "below") is in `ladders()` in `redundant.ts`.
+
+## Rules-smart 3: a real reason, and 10 seconds
+
+**What it does.** On the Paused card, "Proceed with this trade" now needs three things: 120 characters (as before),
+a reason that passes three simple checks, and 10 seconds on the card. The checks are not AI:
+at least 6 different words; no 5 of the same character in a row ("aaaaa", "!!!!!"); not the same as one of your
+last 3 reasons (case and spacing ignored). If a check fails, a calm hint replaces the character count. The button
+shows its countdown: "Proceed with this trade (7 s)".
+
+**How data flows.** `lib/reason-quality.ts` (`reasonIssue`, `rememberReason`) → `Paused` in `ui/cards.tsx`
+checks the reason once it's long enough and runs the countdown. Recent reasons: the doorway reports "proceeded" +
+reason → the background keeps the last 3 in `chrome.storage.local` (`recentReasons`, this computer only) → they
+ride along in `DoorwayContext.recentReasons` to every jup.ag tab.
+
+**Read first:** `apps/extension/lib/reason-quality.ts`, then `Paused` in `apps/extension/ui/cards.tsx`.
+
+**Change it yourself.** The wait is `PROCEED_WAIT_SECONDS` in `cards.tsx`; the word count, run length and how many
+recent reasons count are the three constants at the top of `reason-quality.ts`; the hints are `REASON_HINT`.

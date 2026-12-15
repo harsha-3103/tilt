@@ -9,6 +9,7 @@ import type { FactId, Outcome, VerdictKind } from "@tilt/core";
 import { TOAST_MS } from "../lib/config";
 import { PASS_TTL_MS } from "../lib/pass";
 import { splitStrictest } from "../lib/strictest";
+import { REASON_HINT, reasonIssue } from "../lib/reason-quality";
 import { Mark, Wordmark } from "./brand";
 import { Button, Chevron, Collapse, CloseButton, TONE, VERDICT } from "./kit";
 
@@ -65,13 +66,15 @@ export interface FiredView {
 export type CardSpec =
   /** `note`: rules this trade couldn't be checked against (lib/unchecked.ts), shown under the reminder. */
   | { kind: "remind"; items: FiredView[]; receipt?: string; note?: string }
-  | { kind: "pause"; items: FiredView[]; receipt?: string; onProceed: (reason: string) => void; onCancel: () => void }
+  | { kind: "pause"; items: FiredView[]; receipt?: string; recentReasons?: string[]; onProceed: (reason: string) => void; onCancel: () => void }
   | { kind: "block"; items: FiredView[]; receipt?: string }
   /** A short line in the corner. `tone: "ok"` for good news (exits, unlocked, allowed). `ms` = how long it stays. */
   | { kind: "toast"; text: string; tone?: "ok" | "info"; ms?: number };
 
 /** Characters the trader must write before Proceed unlocks. */
 export const PROCEED_REASON_CHARS = 120;
+/** Seconds the Paused card must be open before Proceed unlocks, on top of the reason. */
+export const PROCEED_WAIT_SECONDS = 10;
 
 /** Which shape a card takes: only Paused and Blocked take over the screen. */
 export const isModal = (k: CardSpec["kind"]) => k === "pause" || k === "block";
@@ -238,8 +241,24 @@ function Modal({ kind, items, receipt, onEscape, children }: { kind: "pause" | "
 function Paused({ spec, onClose }: { spec: Extract<CardSpec, { kind: "pause" }>; onClose: () => void }) {
   const place = useContext(CardPlace);
   const [reason, setReason] = useState("");
+  const [wait, setWait] = useState(PROCEED_WAIT_SECONDS);
+  useEffect(() => {
+    if (wait <= 0) return;
+    const t = setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
   const length = reason.trim().length;
-  const ready = length >= PROCEED_REASON_CHARS;
+  const long = length >= PROCEED_REASON_CHARS;
+  // Checked only once the length is there, so the hint doesn't nag while they're still typing.
+  const issue = long ? reasonIssue(reason, spec.recentReasons) : undefined;
+  const ready = long && !issue && wait <= 0;
+  const status = !long
+    ? `${length} / ${PROCEED_REASON_CHARS} characters to unlock`
+    : issue
+      ? REASON_HINT[issue]
+      : wait > 0
+        ? `Thanks. Proceed unlocks in ${wait} s.`
+        : "Thanks. You can proceed.";
   const cancel = () => {
     spec.onCancel();
     onClose();
@@ -258,8 +277,8 @@ function Paused({ spec, onClose }: { spec: Extract<CardSpec, { kind: "pause" }>;
         className="mt-1.5 w-full resize-none rounded-lg border border-line-strong bg-sunken p-2 text-ink placeholder:text-faint focus:border-accent-500"
         placeholder="In your own words…"
       />
-      <p id="tilt-reason-count" className={`mt-1 text-xs tabular-nums ${ready ? TONE.pass.text : "text-faint"}`}>
-        {ready ? "Thanks. You can proceed." : `${length} / ${PROCEED_REASON_CHARS} characters to unlock`}
+      <p id="tilt-reason-count" aria-live="polite" className={`mt-1 text-xs tabular-nums ${ready ? TONE.pass.text : issue ? "text-muted" : "text-faint"}`}>
+        {status}
       </p>
       {/* "Don't trade" is the filled, focused button: the calm choice should be the obvious one. */}
       <div className="mt-3 flex flex-col gap-2">
@@ -268,6 +287,7 @@ function Paused({ spec, onClose }: { spec: Extract<CardSpec, { kind: "pause" }>;
         </Button>
         <Button kind="secondary" block disabled={!ready} onClick={() => spec.onProceed(reason.trim())}>
           {PROCEED_LABEL}
+          {wait > 0 && <span className="tabular-nums"> ({wait} s)</span>}
         </Button>
       </div>
       <p className="mt-2 text-xs text-faint">
